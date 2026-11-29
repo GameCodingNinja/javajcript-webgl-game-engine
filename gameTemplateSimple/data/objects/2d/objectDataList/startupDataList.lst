@@ -21,7 +21,7 @@
 
         <object name="logo">
           <visual>
-            <texture file="data/textures/startup/logo-720.png"/>
+            <texture file="data/textures/startup/logo-720.jpg"/>
           </visual>
         </object>
         
