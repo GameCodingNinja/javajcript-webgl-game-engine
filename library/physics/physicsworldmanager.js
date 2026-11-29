@@ -9,6 +9,8 @@
 import { ManagerBase } from '../managers/managerbase';
 import { PhysicsWorld2D } from './physicsworld2d';
 import { PhysicsWorld3D } from './physicsworld3d';
+import { PhysicsComponent2D } from './physicscomponent2d';
+import { setPhysicsComponent2D } from '../sprite/sprite';
 import * as genFunc from '../utilities/genfunc';
 
 const LOAD_2D = 0;
@@ -21,6 +23,10 @@ class PhysicsWorldManager extends ManagerBase
         super();
         
         this.worldMap = new Map;
+
+        // Let sprites create physics components. Physics is opt-in: only the games that import
+        // this manager bundle planck-js.
+        setPhysicsComponent2D( PhysicsComponent2D );
     }
     
     //

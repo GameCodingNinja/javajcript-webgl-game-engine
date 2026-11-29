@@ -6,7 +6,7 @@
 
 "use strict";
 
-import * as planck from 'planck-js';
+import { Point } from '../common/point';
 
 export class Fixture
 {
@@ -71,7 +71,7 @@ export class Fixture
         for( let i = 0; i < obj.vertAry.length; ++i )
         {
             let vert = obj.vertAry[i];
-            this.vertAry.push( new planck.Vec2( vert.x, vert.y ) );
+            this.vertAry.push( new Point( vert.x, vert.y ) );
         }
     }
 
@@ -212,13 +212,14 @@ export class ObjectPhysicsData2D
                 if( attr )
                     fixture.sensor = (attr === 'true');
 
-                // See if there is a vert list
+                // See if there is a vert list. The physics component converts them to planck vectors in
+                // meters, so this data doesn't need planck-js (only games that use physics bundle it).
                 let vertNode = fixtureNode[i].getElementsByTagName( 'vert' );
 
                 for( let j = 0; j < vertNode.length; ++j )
                 {
                     fixture.vertAry.push( 
-                        new planck.Vec2(
+                        new Point(
                             Number( vertNode[j].getAttribute('x') ),
                             Number( vertNode[j].getAttribute('y') ) ) );
                 }

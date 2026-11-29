@@ -13,10 +13,21 @@ import { VisualComponentScaledFrame } from '../2d/visualcomponentscaledframe';
 import { VisualComponentFont } from '../2d/visualcomponentfont';
 import { VisualComponent3D } from '../3d/visualcomponent3d';
 import { NullVisualComponent } from '../common/nullvisualcomponent';
-import { PhysicsComponent2D } from '../physics/physicscomponent2d';
 import { CollisionComponent } from '../collision/collisioncomponent';
 import { Matrix } from '../utilities/matrix';
 import * as defs from '../common/defs';
+
+// The 2D physics component class. Set by the physics world manager, so only the games that
+// import it bundle planck-js.
+var gPhysicsComponent2D = null;
+
+// 
+//  DESC: Set the class used for the physics part of the 2D sprites
+//
+export function setPhysicsComponent2D( componentClass )
+{
+    gPhysicsComponent2D = componentClass;
+}
 
 export class Sprite extends Object
 {
@@ -52,7 +63,12 @@ export class Sprite extends Object
                 this.visualComponent = new VisualComponentFont( objData.visualData );
             
             if( objData.physicsData.isActive() )
-                this.physicsComponent = new PhysicsComponent2D( objData.physicsData );
+            {
+                if( gPhysicsComponent2D === null )
+                    throw new Error( `Object has physics but the game doesn't import physicsWorldManager (${objData.name})!` );
+
+                this.physicsComponent = new gPhysicsComponent2D( objData.physicsData );
+            }
         }
         else if( objData.is3D() )
         {
