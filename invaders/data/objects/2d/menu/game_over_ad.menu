@@ -1,5 +1,5 @@
 <?xml version="1.0"?>
-<menu type="blocking">
+<menu type="modal">
 
     <scroll startDelay="900" scrollDelay="300" up="true" down="true"/>
     

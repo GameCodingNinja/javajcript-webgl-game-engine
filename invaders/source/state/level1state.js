@@ -179,9 +179,8 @@ export class Level1State extends CommonState
         
         // Unblock the menu messaging and activate needed trees
         menuManager.allowEventHandling = true;
-        menuManager.getTree('pause_tree').setDefaultMenu('game_start_menu');
-        menuManager.activateTree( ['pause_tree'] );
-        menuManager.getTree( 'pause_tree' ).transitionMenu();
+        menuManager.activateTree( ['pause_tree', 'game_start_tree', 'game_over_tree', 'game_over_ad_tree'] );
+        menuManager.getTree( 'game_start_tree' ).transitionMenu();
         
         // Prepare the strategies to run
         this.bkgStrategy = strategyManager.activateStrategy('_background_');
@@ -1074,8 +1073,15 @@ export class Level1State extends CommonState
         gAdPlayed = false;
         gAdError = false;
 
-        menuManager.getTree('pause_tree').setDefaultMenu('game_start_menu');
-        menuManager.getTree('pause_tree').transitionMenu();
+        menuManager.getTree( 'game_start_tree' ).transitionMenu();
+    }
+
+    // 
+    //  DESC: Get the tree of the game over menu used on this platform
+    //
+    getGameOverTree()
+    {
+        return menuManager.getTree( platform.hasRewardedAds() ? 'game_over_ad_tree' : 'game_over_tree' );
     }
     
     // 
@@ -1186,10 +1192,6 @@ export class Level1State extends CommonState
                             // Indicate to the game portal the gameplay has started
                             platform.gameplayStart();
                         }
-
-                        this._tree = menuManager.getTree( 'pause_tree' );
-                        if( !this._tree.isDefaultMenu('pause_menu') )
-                            this._tree.setDefaultMenu('pause_menu');
                     }
                 }
             }
@@ -1198,12 +1200,7 @@ export class Level1State extends CommonState
                 eventManager.clear();
                 actionManager.clearLastDeviceUsed();
 
-                if( platform.hasRewardedAds() )
-                    menuManager.getTree('pause_tree').setDefaultMenu('game_over_menu_ad');
-                else
-                    menuManager.getTree('pause_tree').setDefaultMenu('game_over_menu');
-
-                menuManager.getTree('pause_tree').transitionMenu();
+                this.getGameOverTree().transitionMenu();
 
                 // Crossfade from the game music to the ambient music
                 soundManager.crossfade( this.getGameMusic(), soundManager.getSound( '(music)', 'LOOP_Synthetic_Humanity' ), 500 );
@@ -1254,14 +1251,15 @@ export class Level1State extends CommonState
             }
             else if( event.type === stateDefs.ESE_FADE_OUT_COMPLETE )
             {
+                // Close the game over menu (its buttons started the fade)
                 if( event.arg[0] === stateDefs.ESE_GAME_RELOAD )
                 {
-                    menuManager.getTree( 'pause_tree' ).transitionMenu();
+                    this.getGameOverTree().transitionMenu();
                     this.restartGame();
                 }
                 else if( event.arg[0] === stateDefs.ESE_GAME_AD_START )
                 {
-                    menuManager.getTree( 'pause_tree' ).transitionMenu();
+                    this.getGameOverTree().transitionMenu();
                     this.startAd();
                 }
                 else if( event.arg[0] === stateDefs.ESE_FADE_GAME_STATE_CHANGE )

@@ -6,8 +6,8 @@
 "use strict";
 
 // EMenuType
-export const EMT_NON_BLOCKING = 0,
-             EMT_BLOCKING     = 1;
+export const EMT_NON_MODAL = 0,
+             EMT_MODAL     = 1;
 
 // EMenuState
 export const EMS_INACTIVE = 0,

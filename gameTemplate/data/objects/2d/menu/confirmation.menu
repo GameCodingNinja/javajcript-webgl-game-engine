@@ -1,5 +1,5 @@
 <?xml version="1.0"?>
-<menu type="blocking">
+<menu type="modal">
     
     <scriptList>
         <script transIn="Menu_TransIn"/>

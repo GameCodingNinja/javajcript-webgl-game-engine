@@ -188,13 +188,18 @@ export class MenuTree
                         this.onToMenu( event );
                     }
                 }
-                else if( event.type === menuDefs.EME_MENU_TRANS_IN )
+                // Only the transitions of this tree's menu. Another tree can transition at the same time
+                // (ex: a modal menu's tree closing while the next one opens).
+                else if( this.menuPathAry.length && (event.arg[1] === this.menuPathAry[this.menuPathAry.length-1]) )
                 {
-                    this.onTransIn( event );
-                }
-                else if( event.type === menuDefs.EME_MENU_TRANS_OUT )
-                {
-                    this.onTransOut( event );
+                    if( event.type === menuDefs.EME_MENU_TRANS_IN )
+                    {
+                        this.onTransIn( event );
+                    }
+                    else if( event.type === menuDefs.EME_MENU_TRANS_OUT )
+                    {
+                        this.onTransOut( event );
+                    }
                 }
             }
         }

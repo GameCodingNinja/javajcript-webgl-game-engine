@@ -70,7 +70,7 @@ export class Menu extends Object
         this.setVisible(false);
 
         // The menu type
-        this.type = menuDefs.EMT_NON_BLOCKING;
+        this.type = menuDefs.EMT_NON_MODAL;
     }
     
     // 
@@ -82,8 +82,10 @@ export class Menu extends Object
         let attr = node.getAttribute( 'type' );
         if( attr )
         {
-            if( attr === 'blocking' )
-                this.type = menuDefs.EMT_BLOCKING;
+            if( attr === 'modal' )
+                this.type = menuDefs.EMT_MODAL;
+            else
+                console.warn( `Unknown menu type: "${attr}" in menu "${this.name}"` );
         }
 
         // Init the script Ids
@@ -450,7 +452,7 @@ export class Menu extends Object
     handleEvent( event )
     {
         // See if we need to reject any events based on the type of menu this is.
-        if( this.type == menuDefs.EMT_BLOCKING && this.state == menuDefs.EMS_IDLE )
+        if( this.type == menuDefs.EMT_MODAL && this.state == menuDefs.EMS_IDLE )
         {
             if( event.type === menuDefs.EME_MENU_ESCAPE_ACTION || 
                 event.type === menuDefs.EME_MENU_TOGGLE_ACTION || 
@@ -459,6 +461,12 @@ export class Menu extends Object
                 return false;
             }
         }
+
+        // Ignore the transitions of other menus. The menu of another tree can transition at the same time
+        // (ex: a modal menu's tree closing while the next one opens).
+        if( (event.type === menuDefs.EME_MENU_TRANS_IN || event.type === menuDefs.EME_MENU_TRANS_OUT) &&
+            (event instanceof GenericEvent) && (event.arg[1] !== this) )
+            return true;
 
         // Have the controls handle events
         for( let i = 0; i < this.controlAry.length; ++i )

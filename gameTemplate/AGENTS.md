@@ -85,7 +85,7 @@ GameState (base) → CommonState (menus) → TitleScreenState, Level1State
 - `data/objects/2d/menu/main_menu.cfg` lists menus and trees (`title_screen_tree`, `pause_tree`); `menu_action.json` maps menu actions; controls are templates in `menu/control/*.ctrl`; backgrounds sized in `objectDataList/menuBackgrounds.lst`.
 - Coordinate system is center 0,0 with positive Y up.
 - Menu Toggle defaults to Left Shift (the engine's key name is `SHIFT LEFT`, not `LEFT SHIFT`: an unknown key name is skipped silently) and Start on a gamepad. A game that uses Left Shift for gameplay should move it, like Invaders' `CTRL LEFT`.
-- `confirmation.menu` is `type="blocking"`: escape/toggle/back are ignored while it's idle, so it only closes with Yes/No.
+- `confirmation.menu` is `type="modal"`: escape/toggle/back are ignored while it's idle, so it only closes with Yes/No.
 - When adding a control: update the `.menu` XML (control + navigation), the background size in `menuBackgrounds.lst`, and the script classes + registration in the scripts file.
 - Settings menu scripts (`settingsmenuscripts.js`) follow the `_InitStatus` / `_execute` pair pattern and save with `localStorage.set( 'userSettings', settings.user )`.
 - The settings menu (merged from invaders' desktop menu) has Sound, Effects, Music and Dialog checkboxes plus the gamepad deadzone slider. The master Sound checkbox enables/disables the three sub-checkboxes via `changeState(ECS_INACTIVE/ECS_DISABLE)`. The template has no music, so the checkboxes only save `settings.user`; a game with music should start/stop it in `SoundCheckBox_execute`/`SoundMusicCheckBox_execute` like invaders does.
