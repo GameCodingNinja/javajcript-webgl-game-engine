@@ -8,7 +8,7 @@ Starter project for simple games on the WebGL engine in `../library/`: a copy of
 
 ## Collaboration Preferences
 - Never ask to commit or push changes.
-- Never bump the version number (`bundle.js?version=` in `index.html`, `game.version` in `settings.json`) in the template. When testing asset changes, disable the browser cache instead (DevTools `Network.setCacheDisabled`).
+- Never bump the version number (`bundle.js?version=` in `index.html`, `game.version` in `settings.json`) in the template. `favicon.ico?version=` in `index.html` is the icon's own version: bump it only when `favicon.ico` changes. When testing asset changes, disable the browser cache instead (DevTools `Network.setCacheDisabled`).
 - Menu and startup screen sizes, scales and positions come from Invaders (same 1280×720 resolution). Keep them matching when copying changes between the two.
 - When playtesting, open a **visible** Chrome window (never headless) and play there so the user can watch. Serve this folder (`python3 -m http.server 8124 --bind 127.0.0.1`), launch `google-chrome-stable --new-window --remote-debugging-port=9334 --window-size=1300,800 --user-data-dir=/tmp/amp_chrome_gt http://127.0.0.1:8124/index.html`, and drive it over the DevTools protocol (`ws` is in the root `node_modules`) with key presses slow enough to follow. Leave the window open when done.
 
