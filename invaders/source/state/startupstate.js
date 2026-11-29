@@ -17,7 +17,6 @@ import { signalManager } from '../../../library/managers/signalmanager';
 import { soundManager } from '../../../library/sound/soundmanager';
 import { spriteSheetManager } from '../../../library/managers/spritesheetmanager';
 import { objectDataManager } from '../../../library/objectdatamanager/objectdatamanager';
-import { physicsWorldManager } from '../../../library/physics/physicsworldmanager';
 import { strategyManager } from '../../../library/strategy/strategymanager';
 import { strategyLoader } from '../../../library/strategy/strategyloader';
 import { highResTimer } from '../../../library/utilities/highresolutiontimer';
@@ -56,7 +55,6 @@ import dataListTable2D from '../../data/objects/2d/objectDataList/dataListTable.
 import strategyListTable from '../../data/objects/strategy/strageyListTable.json';
 import strategyLoaderListTable from '../../data/objects/strategy/strageyLoaderListTable.json';
 import soundManagerListTable from '../../data/sound/soundListTable.json';
-import physicsManagerListTable from '../../data/objects/2d/physics/physicsListTable.json';
 import menuManagerListTable from '../../data/objects/2d/menu/menuListTable.json';
 import fontManagerListTable from '../../data/textures/fonts/fontList.json';
 import cameraListTable from 'raw-loader!../../data/objects/camera.lst';
@@ -66,7 +64,7 @@ import menuActionJSON from '../../data/objects/2d/menu/menu_action.json';
 import startUpStrategyLoader from 'raw-loader!../../data/objects/strategy/state/startup.loader';
 
 const MIN_LOAD_TIME = 1500;
-var STARTUP_ASSET_COUNT = 150;
+var STARTUP_ASSET_COUNT = 142;
       
 export class StartUpState extends GameState
 {
@@ -80,12 +78,11 @@ export class StartUpState extends GameState
         strategyManager.loadListTableFromObj( strategyListTable );
         strategyLoader.loadListTableFromObj( strategyLoaderListTable );
         soundManager.loadListTableFromObj( soundManagerListTable );
-        physicsWorldManager.loadListTableFromObj( physicsManagerListTable );
         menuManager.loadListTableFromObj( menuManagerListTable );
         // Register game-specific touch key codes for mobile before loading action mappings
         if( isMobile() )
         {
-            STARTUP_ASSET_COUNT = 141;
+            STARTUP_ASSET_COUNT = 133;
             actionManager.registerTouchKeyCode( 'TOUCH FIRE',  gameDefs.TOUCH_FIRE );
             actionManager.registerTouchKeyCode( 'TOUCH PAUSE', gameDefs.TOUCH_PAUSE );
             actionManager.registerTouchKeyCode( 'TOUCH BOOST', gameDefs.TOUCH_BOOST );

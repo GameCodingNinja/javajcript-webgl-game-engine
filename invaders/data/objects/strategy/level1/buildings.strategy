@@ -77,10 +77,12 @@
         </sprite>
     </node>
 
-    <node name="marker">
+    <!-- Debug: marks the wrap point. To use it, uncomment this node, the marker object in
+         level1DataList.lst (then run "Generate Sprite Sheet") and a marker node in buildings.strategy.loader -->
+    <!--<node name="marker">
         <sprite>
             <scale x="2" y="2"/>
         </sprite>
-    </node>
+    </node>-->
   
 </strategy>

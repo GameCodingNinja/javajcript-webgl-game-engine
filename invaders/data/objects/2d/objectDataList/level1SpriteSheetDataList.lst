@@ -848,16 +848,6 @@
             </visual>
         </object>
 
-        <object name="marker">
-            <visual>
-                <mesh>
-                    <spriteSheet>
-                        <glyph id="projectile02-4"/>
-                    </spriteSheet>
-                </mesh>
-            </visual>
-        </object>
-
     </objectList>
 
 </objectDataList2D>

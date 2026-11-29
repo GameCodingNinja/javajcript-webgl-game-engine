@@ -59,10 +59,11 @@ The `data/` folder contains all active game assets loaded and used at runtime:
 - Textures
 - JSON/XML descriptor files that define what data to load
 
-**Keep `data/` to the files the game uses.** Unused assets were cleaned out (old fonts, v120/v140 shaders, unused `.ctrl` templates, music not in `music.lst`, old firetail frames, the old loading screen strategy, loader and data list). Delete an asset when it stops being used. Unused-asset cleanups cover `data/` only: `development/` is an archive of what was used at some point in the game's development, so never delete anything from it. Since the source art for the "Generate Sprite Sheet" task is never loaded, `python3 ../tools/zip_game.py --list-unused` lists it along with the truly unused files:
+**Keep `data/` to the files the game uses.** Unused assets were cleaned out (old fonts, v120/v140 shaders, unused `.ctrl` templates, music not in `music.lst`, old firetail frames, the old loading screen strategy, loader and data list, then unused font sizes, the 3D shaders, the physics list table and `gamePhysics.cfg` (the game has no physics world), and menu objects no control used). Debug-only data is commented out instead of deleted, so it can be turned back on. Delete an asset when it stops being used. Unused-asset cleanups cover `data/` only: `development/` is an archive of what was used at some point in the game's development, so never delete anything from it. Since the source art for the "Generate Sprite Sheet" task is never loaded, `python3 ../tools/zip_game.py --list-unused` lists it along with the truly unused files:
 - `level1DataList.lst` and every texture it points to (`${NUM}` with `count` covers frames `0` to `count - 1`) are that source art. Keep them: they're needed to regenerate `level1_spriteSheet.png`. The game loads the generated `level1SpriteSheetDataList.lst`.
 - Fonts are loaded by name from `fontList.json`, so a font file is used only if `fontList.json` lists it. Make new sizes with `generate_bitmap_font.py`.
-- `shader.json` uses only the v100 shaders.
+- `shader.json` uses only the v100 2D shaders.
+- `data/textures/level/projectile02-4.png` is the art of the debug `marker` (marks the wrap point), commented out in `level1DataList.lst` and `buildings.strategy`. Keep it.
 
 This applies to Invaders only. The template games (`gameTemplate`, `gameTemplateSimple`) keep their unused assets on purpose, because the next game made from them might need them.
 
@@ -90,7 +91,7 @@ The level object data list has a **source** file and **generated** outputs. Only
 ### Engine Integration
 Imports singleton managers from `../library/`:
 - **Managers**: textureManager, shaderManager, eventManager, menuManager, cameraManager, actionManager, soundManager, aiManager
-- **Systems**: device, settings, highResTimer, physicsWorldManager
+- **Systems**: device, settings, highResTimer
 - **Strategies**: strategyManager, strategyLoader
 
 ### State Machine

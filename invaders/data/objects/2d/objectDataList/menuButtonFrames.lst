@@ -28,17 +28,6 @@
             <size width="400" height="55"/>
         </object>
 
-        <object name="295x55_button_frame">
-            <visual>
-                <mesh>
-                    <spriteSheet>
-                        <glyph id="16x16_3_pixel_frame"/>
-                    </spriteSheet>
-                </mesh>
-            </visual>
-            <size width="295" height="55"/>
-        </object>
-
         <object name="275x55_button_frame">
             <visual>
                 <mesh>
@@ -50,17 +39,6 @@
             <size width="275" height="55"/>
         </object>
 
-        <object name="145x55_button_frame">
-            <visual>
-                <mesh>
-                    <spriteSheet>
-                        <glyph id="16x16_3_pixel_frame"/>
-                    </spriteSheet>
-                </mesh>
-            </visual>
-            <size width="145" height="55"/>
-        </object>
-        
         <object name="125x55_button_frame">
             <visual>
                 <mesh>

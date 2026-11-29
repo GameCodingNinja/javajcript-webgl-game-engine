@@ -581,11 +581,12 @@
             </visual>
         </object>
 
-        <object name="marker">
+        <!-- Debug: the wrap point marker (see the marker node in buildings.strategy) -->
+        <!--<object name="marker">
             <visual>
                 <texture file="data/textures/level/projectile02-4.png"/>
             </visual>
-        </object>
+        </object>-->
 
     </objectList>
 
