@@ -160,7 +160,7 @@ export class Game
     //
     pollEvents()
     {
-        let event = null;
+        let event;
 
         // Handle any gamepad inputs
         eventManager.handleGamepad();

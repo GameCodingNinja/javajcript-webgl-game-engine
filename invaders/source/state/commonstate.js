@@ -82,7 +82,7 @@ export class CommonState extends GameState
     // 
     //  DESC: Get the load state
     //
-    getLoadState( loadStateStr )
+    getLoadState()
     {
         /*if( loadStateStr === 'title_screen_state' )
             return stateDefs.EGS_TITLE_SCREEN;

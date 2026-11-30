@@ -19,7 +19,7 @@ import { UIProgressBar } from './uiprogressbar';
 //
 export function create( node, group )
 {
-    let control = null;
+    let control;
 
     // Get the control type. This is required
     let ctrlType = node.getAttribute( 'controlType' );

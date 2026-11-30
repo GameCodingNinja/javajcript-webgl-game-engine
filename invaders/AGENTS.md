@@ -256,7 +256,7 @@ export const exampleManager = new ExampleManager();
 - `"use strict";` at file start
 - File header comments with FILE NAME and DESC
 - 4-space indentation
-- ESLint: ES2018, browser environment
+- ESLint 10 with one `eslint.config.mjs` at the repo root (see the library's "Linting" note): ES2022, browser environment
 
 ## Circular Map / Wrap-Around System
 The play area is circular — the player can fly in either X direction and loop back around at `±GAMEPLAY_LOOPING_WRAP_DIST` (5600). Key details:

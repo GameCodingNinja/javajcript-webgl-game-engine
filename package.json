@@ -17,7 +17,9 @@
   },
   "homepage": "https://github.com/GameCodingNinja/javajcript-webgl-game-engine#readme",
   "devDependencies": {
-    "eslint": "^7.22.0",
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "globals": "^17.14.0",
     "planck-js": "^0.3.31",
     "raw-loader": "^4.0.2",
     "socket.io": "^4.0.0",

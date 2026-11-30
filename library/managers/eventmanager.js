@@ -222,7 +222,7 @@ class EventManager
     //
     //  DESC: Handle onKeyDown events
     //
-    onFullScreenChange( event )
+    onFullScreenChange()
     {
         console.log('onFullScreenChange');
         if (document.fullscreenElement)
@@ -326,7 +326,7 @@ class EventManager
     //
     //  DESC: Handle onVisibilityChange events
     //
-    onVisibilityChange( event )
+    onVisibilityChange()
     {
         if( document.hidden )
             this._dispatchFocusLost();

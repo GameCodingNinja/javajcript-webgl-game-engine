@@ -91,6 +91,9 @@ export var exampleManager = new ExampleManager;
 - Comments above methods with `//  DESC:` format
 - No trailing commas in object literals
 
+### Linting
+ESLint 10 with one flat config, `eslint.config.mjs` at the repo root, for the library, the games and their webpack configs (it replaced the per-folder `.eslintrc.json` files of ESLint 7; ESLint finds it from any folder below). `eslint:recommended` rules, browser globals, ES modules, and `ecmaVersion` pinned at **2022** (not `"latest"`, the user's choice): move it forward when newer syntax is wanted and the target browsers support it (there's no Babel, so the code ships as written). The webpack configs are linted as CommonJS with Node globals. Ignored: `obsolete/`, `bundle.js`, `development/`, `.amp/`. Run `npx eslint .` from the repo root, or `npx eslint <files>`.
+
 ## Device Singleton (system/device.js)
 The `device` singleton manages WebGL context creation and provides:
 - **Context attributes**: Default attrs in `DEFAULT_CONTEXT_ATTRS`; games can override by passing partial object to `device.create()` which merges with defaults
