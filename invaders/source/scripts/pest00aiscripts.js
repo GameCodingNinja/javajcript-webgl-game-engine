@@ -262,7 +262,7 @@ class AI_Pest00_base extends aiNode
                 this._shootSprite.scriptComponent.prepare( 'shoot', this._shootSprite, this.sprite, this._angle + (i * this._step) );
             }
 
-            this.data.groupPlayer.play( 'boss_rocket_launch' );
+            this.data.groupPlayer.play( 'pest00_rocket_launch' );
         }
     }
 

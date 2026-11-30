@@ -1347,16 +1347,7 @@ export class Level1State extends CommonState
                 }
                 else if( actionManager.wasActionPress( event, 'boost', defs.EAP_UP ) )
                 {
-                    this.playerShip.boostSpeed = 0;
-                    this.playerShip.boostButtonPress = defs.EAP_UP;
-
-                    if( this.lastMoveAction === defs.EAP_DOWN && !this.bossBrake )
-                    {
-                        if( this.lastMoveDirX === MOVE_LEFT )
-                            this.easingX.init( this.easingX.getValue(), -(this.playerShip.speed + this.playerShip.boostSpeed), 2, easing.getLinear() );
-                        else
-                            this.easingX.init( this.easingX.getValue(), this.playerShip.speed + this.playerShip.boostSpeed, 2, easing.getLinear() );
-                    }
+                    this.handleBoostRelease();
                 }
 
                 // Shield. After a full drain, it can't come back up until the bar is full again (except with
@@ -1373,6 +1364,15 @@ export class Level1State extends CommonState
                         this.setShield( true );
                     }
                 }
+            }
+            // Movement and boost releases are checked even when a menu is up, so the ship doesn't keep
+            // flying after the menu closes. Presses wait for the menu to close (see handleShipMovement())
+            else if( menuManager.active && this.playerShip.sprite.collisionComponent.enable )
+            {
+                this.handleShipMovement( event );
+
+                if( actionManager.wasActionPress( event, 'boost', defs.EAP_UP ) )
+                    this.handleBoostRelease();
             }
         }
     }
@@ -1407,6 +1407,23 @@ export class Level1State extends CommonState
         this._laserBlastNode.get().prepareScript( 'shoot', this.easingX.getValue() );
 
         this.groupPlayer.play( 'player_gun_1' );
+    }
+
+    // 
+    //  DESC: Handle the boost button release (a release during the boss slow-down still lets the boost bar recharge)
+    //
+    handleBoostRelease()
+    {
+        this.playerShip.boostSpeed = 0;
+        this.playerShip.boostButtonPress = defs.EAP_UP;
+
+        if( this.lastMoveAction === defs.EAP_DOWN && !this.bossBrake )
+        {
+            if( this.lastMoveDirX === MOVE_LEFT )
+                this.easingX.init( this.easingX.getValue(), -(this.playerShip.speed + this.playerShip.boostSpeed), 2, easing.getLinear() );
+            else
+                this.easingX.init( this.easingX.getValue(), this.playerShip.speed + this.playerShip.boostSpeed, 2, easing.getLinear() );
+        }
     }
 
     // 
@@ -1586,6 +1603,11 @@ export class Level1State extends CommonState
         for( let i = 0; i < this.moveActionAry.length; ++i )
         {
             this._actionResult = actionManager.wasAction( event, this.moveActionAry[i] );
+
+            // While a menu is up only the releases are handled
+            if( this._actionResult === defs.EAP_DOWN && menuManager.active )
+                continue;
+
             if( this._actionResult != defs.EAP_IDLE )
             {
                 if( i < MOVE_LEFT_RIGHT )

@@ -34,9 +34,9 @@ export class Sound
         // Sound buffer
         this.buffer = null;
 
-        // Sound source that needs to be recreated
-        // each time the sound is played
-        this.source = null;
+        // The voices that play the sound: one per play that can overlap (maxVoices, default 1).
+        // { source, startTime, offset, loop, paused, onEnded }. The source is recreated for each play
+        this.voiceAry = [];
         
         // Default volume of sound
         this.defaultVolume = 1;
@@ -46,15 +46,6 @@ export class Sound
 
         // Gain node for volume
         this.gainNode = null;
-        
-        // The time the sound started
-        this.startTime = 0;
-
-        // Are we playing
-        this.playing = false;
-        
-        // Pause flag
-        this.paused = false;
 
         // Sound type
         this.type = defs.ESND_EFFECT;
@@ -103,6 +94,27 @@ export class Sound
         this._attr = node.getAttribute( 'loop' );
         if( this._attr )
             this.loop = (this._attr === 'true');
+
+        // How many plays of the sound can overlap
+        let maxVoices = 1;
+        this._attr = node.getAttribute( 'maxVoices' );
+        if( this._attr )
+        {
+            maxVoices = Number( this._attr );
+            if( !Number.isInteger( maxVoices ) || maxVoices < 1 )
+                throw new Error( `Sound maxVoices must be a whole number of 1 or more (${node.getAttribute( 'id' )}, ${node.getAttribute( 'file' )}, ${this._attr})!` );
+        }
+
+        for( let i = 0; i < maxVoices; ++i )
+        {
+            let voice = { source: null, startTime: 0, offset: 0, loop: false, paused: false, onEnded: null };
+
+            // Free the voice when its play ends. A stopped source ends later, when the voice
+            // may already be playing again, so only its current source frees it
+            voice.onEnded = ( event ) => { if( voice.source === event.target ) voice.source = null; };
+
+            this.voiceAry.push( voice );
+        }
     }
     
     //
@@ -122,37 +134,84 @@ export class Sound
     }
     
     //
-    //  DESC: Play the sound
+    //  DESC: Play the sound on a free voice, or on the oldest one when all are busy
+    //        (with one voice, playing again stops the play still going).
+    //        A looping play plays alone, and any play ends a paused or looping play.
     //        resetVolume: start at the default volume (a fade-out leaves the volume at 0).
     //        By default the current volume is kept, ex: to fade in from 0 with fadeTo()
     //
     play( loop = false, offset = 0, resetVolume = false )
     {
-        this.stop();
+        // Replaying the sound cancels any fade and pauseLooping()
+        this.fading = false;
+        this.loopPaused = false;
+
+        let stopAll = loop;
+        for( let i = 0; i < this.voiceAry.length; ++i )
+        {
+            if( this.voiceAry[i].paused || (this.voiceAry[i].source !== null && this.voiceAry[i].loop) )
+                stopAll = true;
+        }
+
+        if( stopAll )
+            this.stop();
+
+        let voice = this.voiceAry[0];
+        for( let i = 0; i < this.voiceAry.length; ++i )
+        {
+            if( this.voiceAry[i].source === null )
+            {
+                voice = this.voiceAry[i];
+                break;
+            }
+
+            if( this.voiceAry[i].startTime < voice.startTime )
+                voice = this.voiceAry[i];
+        }
+
+        if( voice.source !== null )
+        {
+            voice.source.stop();
+            voice.source = null;
+        }
 
         if( resetVolume )
             this.setVolume( this.defaultVolume );
 
-        if( settings.user.soundEnabled && 
+        if( this.isTypeEnabled() )
+            this.startSource( voice, loop, offset );
+    }
+
+    //
+    //  DESC: Start a new source on the voice, at the offset (sec), for play() and resume()
+    //
+    startSource( voice, loop, offset )
+    {
+        voice.source = this.context.createBufferSource();
+        voice.source.buffer = this.buffer;
+        voice.source.loop = loop;
+        voice.source.onended = voice.onEnded;
+        voice.source.connect(this.gainNode);
+        voice.source.start(0, offset % this.buffer.duration);
+
+        voice.startTime = this.context.currentTime - offset;
+        voice.loop = loop;
+        voice.paused = false;
+    }
+
+    //
+    //  DESC: Is the sound's type enabled in the user settings?
+    //
+    isTypeEnabled()
+    {
+        return settings.user.soundEnabled && 
             ((this.type === defs.ESND_EFFECT && settings.user.soundEffectEnabled) ||
             (this.type === defs.ESND_MUSIC && settings.user.soundMusicEnabled) ||
-            (this.type === defs.ESND_DIALOG && settings.user.soundDialogEnabled)) )
-        {
-            this.source = this.context.createBufferSource();
-            this.source.buffer = this.buffer;
-
-            this.source.loop = loop;
-            
-            this.source.connect(this.gainNode);
-
-            this.source.start(0, offset % this.buffer.duration);
-            this.startTime = this.context.currentTime - offset;
-            this.playing = true;
-        }
+            (this.type === defs.ESND_DIALOG && settings.user.soundDialogEnabled));
     }
     
     //
-    //  DESC: Stop the sound
+    //  DESC: Stop the sound (every voice)
     //
     stop()
     {
@@ -160,57 +219,67 @@ export class Sound
         this.fading = false;
         this.loopPaused = false;
 
-        if( this.source )
+        for( let i = 0; i < this.voiceAry.length; ++i )
         {
-            this.startTime = 0;
-            this.paused = false;
-            this.playing = false;
-            this.source.stop();
-            this.source = null;
+            if( this.voiceAry[i].source !== null )
+            {
+                this.voiceAry[i].source.stop();
+                this.voiceAry[i].source = null;
+            }
+
+            this.voiceAry[i].paused = false;
         }
     }
     
     //
-    //  DESC: Pause the sound
+    //  DESC: Pause the sound (every voice playing). A paused voice keeps its offset
     //
     pause()
     {
-        // Pausing again would overwrite the resume offset
-        if( this.source && !this.paused )
+        // A pause by the game cancels the resume by resumeLooping() (pauseLooping() sets it after this)
+        this.loopPaused = false;
+
+        for( let i = 0; i < this.voiceAry.length; ++i )
         {
-            this.paused = true;
-            this.playing = false;
-            this.source.stop();
-            this.startTime = (this.context.currentTime - this.startTime);
+            if( this.voiceAry[i].source !== null )
+            {
+                this.voiceAry[i].offset = this.context.currentTime - this.voiceAry[i].startTime;
+                this.voiceAry[i].paused = true;
+                this.voiceAry[i].source.stop();
+                this.voiceAry[i].source = null;
+            }
         }
     }
     
     //
-    //  DESC: Resume the sound
+    //  DESC: Resume the sound (every voice paused) from where it was paused
     //
     resume()
     {
-        if( this.paused && settings.user.soundEnabled && 
-            ((this.type === defs.ESND_EFFECT && settings.user.soundEffectEnabled) ||
-            (this.type === defs.ESND_MUSIC && settings.user.soundMusicEnabled) ||
-            (this.type === defs.ESND_DIALOG && settings.user.soundDialogEnabled)) )
+        if( this.isTypeEnabled() )
         {
-            this.paused = false;
-            this.playing = true;
-            this.play( this.source.loop, this.startTime );
+            for( let i = 0; i < this.voiceAry.length; ++i )
+            {
+                if( this.voiceAry[i].paused )
+                    this.startSource( this.voiceAry[i], this.voiceAry[i].loop, this.voiceAry[i].offset );
+            }
         }
     }
     
     //
-    //  DESC: Pause the sound if it's playing and looping, and remember it for resumeLooping()
-    //        Only looping sounds, because a one-shot sound still reports playing after it ends
+    //  DESC: Pause the sound if it's playing a loop, and remember it for resumeLooping()
+    //        One-shot plays are left to finish
     //
     pauseLooping()
     {
-        if( this.playing && this.source && this.source.loop )
+        for( let i = 0; i < this.voiceAry.length; ++i )
         {
-            this.pause();
-            this.loopPaused = true;
+            if( this.voiceAry[i].source !== null && this.voiceAry[i].loop )
+            {
+                this.pause();
+                this.loopPaused = true;
+                return;
+            }
         }
     }
 
@@ -219,7 +288,7 @@ export class Sound
     //
     resumeLooping()
     {
-        if( this.loopPaused && this.paused )
+        if( this.loopPaused && this.isPaused() )
             this.resume();
 
         this.loopPaused = false;
@@ -293,27 +362,39 @@ export class Sound
         if( this.fadeEndAction === defs.ESND_FADE_STOP )
             this.stop();
 
-        // Don't pause a sound that isn't playing - it would corrupt the resume offset
-        else if( this.fadeEndAction === defs.ESND_FADE_PAUSE && this.playing )
+        // pause() only pauses the voices still playing
+        else if( this.fadeEndAction === defs.ESND_FADE_PAUSE )
             this.pause();
 
         return true;
     }
 
     //
-    //  DESC: Is playing?
+    //  DESC: Is any voice playing?
     //
     isPlaying()
     {
-        return this.playing;
+        for( let i = 0; i < this.voiceAry.length; ++i )
+        {
+            if( this.voiceAry[i].source !== null )
+                return true;
+        }
+
+        return false;
     }
 
     //
-    //  DESC: Is paused?
+    //  DESC: Is any voice paused?
     //
     isPaused()
     {
-        return this.paused;
+        for( let i = 0; i < this.voiceAry.length; ++i )
+        {
+            if( this.voiceAry[i].paused )
+                return true;
+        }
+
+        return false;
     }
 
     //
@@ -321,18 +402,10 @@ export class Sound
     //
     playOrResume( loop = false, resetVolume = false )
     {
-        if( this.paused )
+        if( this.isPaused() )
             this.resume();
         else
             this.play( loop, 0, resetVolume );
-    }
-
-    //
-    //  DESC: Was this sound played?
-    //
-    wasPlayed()
-    {
-        return (this.startTime !== 0);
     }
 
     //
@@ -340,11 +413,7 @@ export class Sound
     //
     dispose()
     {
-        this.fading = false;
-
-        // No source if the sound was never played or was stopped
-        if( this.source )
-            this.source.stop();
+        this.stop();
 
         if( this.gainNode )
         {
