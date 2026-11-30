@@ -119,15 +119,16 @@ export class Sound
     
     //
     //  DESC: Init the sound
+    //        output: the node the sound plays into (soundManager passes its category's gain)
     //
-    init( context, buffer )
+    init( context, buffer, output )
     {
         this.context = context;
         this.buffer = buffer;
         
         this.gainNode = this.context.createGain();
         this.gainNode.gain.value = this.initVolume;
-        this.gainNode.connect(this.context.destination);
+        this.gainNode.connect( output );
 
         if( this.playOnLoad )
             this.play( this.loop );

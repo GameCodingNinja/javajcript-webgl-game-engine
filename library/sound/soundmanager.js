@@ -14,6 +14,14 @@ import { highResTimer } from '../utilities/highresolutiontimer';
 import * as genFunc from '../utilities/genfunc';
 import * as defs from '../common/defs';
 
+// Output limiter: keeps overlapping sounds (ex: several voices of an explosion) from clipping.
+// Only peaks above the threshold are turned down, so a normal mix passes through unchanged
+const LIMITER_THRESHOLD = -3,     // dB
+      LIMITER_KNEE      = 0,      // dB (hard knee)
+      LIMITER_RATIO     = 20,     // the highest the compressor allows
+      LIMITER_ATTACK    = 0.003,  // sec
+      LIMITER_RELEASE   = 0.1;    // sec
+
 class SoundManager extends ManagerBase
 {
     constructor()
@@ -31,6 +39,35 @@ class SoundManager extends ManagerBase
         
         else
             throw new Error('AudioContext not supported.');
+
+        // Output chain: each sound's gain -> its category's gain (by sound type) -> master gain -> limiter -> trim -> speakers.
+        // All volumes start at 1 (100%)
+        this.limiter = this.context.createDynamicsCompressor();
+        this.limiter.threshold.value = LIMITER_THRESHOLD;
+        this.limiter.knee.value = LIMITER_KNEE;
+        this.limiter.ratio.value = LIMITER_RATIO;
+        this.limiter.attack.value = LIMITER_ATTACK;
+        this.limiter.release.value = LIMITER_RELEASE;
+
+        // The compressor adds makeup gain to everything (Web Audio spec: (1 / its gain at 0 dB)^0.6, +1.7 dB here),
+        // which would make the whole game louder. The trim takes it back out
+        let fullRangeGainDb = LIMITER_THRESHOLD - (LIMITER_THRESHOLD / LIMITER_RATIO);
+        this.limiterTrim = this.context.createGain();
+        this.limiterTrim.gain.value = Math.pow( 10, (0.6 * fullRangeGainDb) / 20 );
+
+        this.limiter.connect( this.limiterTrim );
+        this.limiterTrim.connect( this.context.destination );
+
+        this.masterGain = this.context.createGain();
+        this.masterGain.connect( this.limiter );
+
+        // Indexed by sound type (defs.ESND_EFFECT, ESND_MUSIC, ESND_DIALOG)
+        this.categoryGainAry = [];
+        for( let type = defs.ESND_EFFECT; type <= defs.ESND_DIALOG; ++type )
+        {
+            this.categoryGainAry[type] = this.context.createGain();
+            this.categoryGainAry[type].connect( this.masterGain );
+        }
         
         // Map containing a group of map of sound ID's
         this.soundMapMap = new Map;
@@ -153,7 +190,7 @@ class SoundManager extends ManagerBase
         let sound = this._groupMap.get( id );
 
         return this.context.decodeAudioData( audioData )
-            .then(( soundBuffer ) => { sound.init( this.context, soundBuffer ); })
+            .then(( soundBuffer ) => { sound.init( this.context, soundBuffer, this.categoryGainAry[sound.type] ); })
             .catch(( error ) => { throw new Error(`Error decoding audio data (${filePath}): ${(error && error.message) || error}`); });
     }
     
@@ -351,6 +388,33 @@ class SoundManager extends ManagerBase
     getVolume( group, soundID )
     {
         return this.getSound( group, soundID ).getVolume();
+    }
+
+    //
+    //  DESC: Set/Get the volume (0..1) of all the sounds of a type (defs.ESND_EFFECT, ESND_MUSIC, ESND_DIALOG).
+    //        Multiplies each sound's own volume, so fades and default volumes keep working
+    //
+    setCategoryVolume( type, volume )
+    {
+        this.categoryGainAry[type].gain.value = genFunc.cap( volume, 0, 1 );
+    }
+
+    getCategoryVolume( type )
+    {
+        return this.categoryGainAry[type].gain.value;
+    }
+
+    //
+    //  DESC: Set/Get the master volume (0..1) of all the sounds
+    //
+    setMasterVolume( volume )
+    {
+        this.masterGain.gain.value = genFunc.cap( volume, 0, 1 );
+    }
+
+    getMasterVolume()
+    {
+        return this.masterGain.gain.value;
     }
 
     //
