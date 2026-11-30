@@ -175,7 +175,8 @@ export class Sound
     //
     pause()
     {
-        if( this.source )
+        // Pausing again would overwrite the resume offset
+        if( this.source && !this.paused )
         {
             this.paused = true;
             this.playing = false;
@@ -340,7 +341,11 @@ export class Sound
     dispose()
     {
         this.fading = false;
-        this.source.stop();
+
+        // No source if the sound was never played or was stopped
+        if( this.source )
+            this.source.stop();
+
         if( this.gainNode )
         {
             this.gainNode.disconnect();

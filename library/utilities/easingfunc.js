@@ -10,6 +10,9 @@ import { highResTimer } from './highresolutiontimer';
 export const CLEAR_EASING_FUNC = true,
              KEEP_EASING_FUNC = false;
 
+// Used by the elastic functions
+const PI2 = Math.PI * 2;
+
 // 
 //  DESC: linear
 //
@@ -230,8 +233,8 @@ export function getElasticIn( amplitude, period )
             if( time == 0 || time == 1 )
                 return time;
             
-            let s = period / pi2 * Math.asin(1 / amplitude);
-            return -(amplitude * Math.pow(2, 10 * (time -= 1)) * Math.sin((time - s) * pi2 / period));
+            let s = period / PI2 * Math.asin(1 / amplitude);
+            return -(amplitude * Math.pow(2, 10 * (time -= 1)) * Math.sin((time - s) * PI2 / period));
         }
 }
 
@@ -242,8 +245,8 @@ export function getElasticOut( amplitude, period )
             if( time == 0 || time == 1 )
                 return time;
             
-            let s = period / pi2 * Math.asin(1 / amplitude);
-            return (amplitude * Math.pow(2, -10 * time) * Math.sin((time - s) * pi2 / period )+1);
+            let s = period / PI2 * Math.asin(1 / amplitude);
+            return (amplitude * Math.pow(2, -10 * time) * Math.sin((time - s) * PI2 / period )+1);
         }
 }
 
@@ -254,12 +257,12 @@ export function getElasticInOut( amplitude, period )
             if( time == 0 || time == 1 )
                 return time;
             
-            let s = period / pi2 * Math.asin(1 / amplitude);
+            let s = period / PI2 * Math.asin(1 / amplitude);
             
             if( (time *= 2) < 1)
-                return -0.5 * (amplitude * Math.pow(2, 10 * (time -= 1)) * Math.sin( (time - s) * pi2 / period ));
+                return -0.5 * (amplitude * Math.pow(2, 10 * (time -= 1)) * Math.sin( (time - s) * PI2 / period ));
             
-            return amplitude * Math.pow( 2, -10 * (time -= 1)) * Math.sin((time - s) * pi2 / period) * 0.5 + 1;
+            return amplitude * Math.pow( 2, -10 * (time -= 1)) * Math.sin((time - s) * PI2 / period) * 0.5 + 1;
         }
 }
 
@@ -272,7 +275,6 @@ export class valueTo
     {
         this.clear();
         this.easingFunc = null;
-        this.pi2 = Math.PI * 2;
     }
 
     // 

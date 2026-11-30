@@ -154,7 +154,7 @@ class SoundManager extends ManagerBase
 
         return this.context.decodeAudioData( audioData )
             .then(( soundBuffer ) => { sound.init( this.context, soundBuffer ); })
-            .catch(( error ) => { throw new Error(`Error decoding audio data (${filePath}): ${error?.message ?? error}`); });
+            .catch(( error ) => { throw new Error(`Error decoding audio data (${filePath}): ${(error && error.message) || error}`); });
     }
     
     //
@@ -183,11 +183,11 @@ class SoundManager extends ManagerBase
             }
 
             // Erase the group
-            if( this.soundMapMap.has( group ) )
-                this.soundMapMap.delete( group );
+            if( this.soundMapMap.has( this._group ) )
+                this.soundMapMap.delete( this._group );
             
-            if( this.playListMapMap.has( group ) )
-                this.playListMapMap.delete( group );
+            if( this.playListMapMap.has( this._group ) )
+                this.playListMapMap.delete( this._group );
         }
     }
 
