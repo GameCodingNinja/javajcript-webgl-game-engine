@@ -2,13 +2,13 @@
 <soundList>
 
     <soundFiles>
-        <load id="Blaster_B_Fire_01" file="data/sound/level/player/LASRGun_Classic_Blaster_B_Fire_01.ogg" defaultVolume="0.25" maxVoices="2"/>
-        <load id="Blaster_A_Fire_03" file="data/sound/level/player/LASRGun_Classic_Blaster_A_Fire_03.ogg" defaultVolume="0.25" maxVoices="2"/>
-        <load id="Blaster_A_Fire_05" file="data/sound/level/player/LASRGun_Classic_Blaster_A_Fire_05.ogg" defaultVolume="0.25" maxVoices="2"/>
-        <load id="Blaster_B_Fire_04" file="data/sound/level/player/LASRGun_Classic_Blaster_B_Fire_04.ogg" defaultVolume="0.25" maxVoices="2"/>
-        <load id="EXPLOSION_Impact" file="data/sound/level/player/EXPLOSION_Short_Impact_Explosion_stereo.ogg" defaultVolume="0.3" maxVoices="2"/>
-        <load id="EXPLOSION_Kickback" file="data/sound/level/player/EXPLOSION_Short_Bright_Kickback_stereo.ogg" defaultVolume="0.3" maxVoices="2"/>
-        <load id="EXPLOSION_Metllic" file="data/sound/level/player/EXPLOSION_Short_Fused_Impact_Metllic_Debris_stereo.ogg" defaultVolume="0.4" maxVoices="2"/>
+        <load id="Blaster_B_Fire_01" file="data/sound/level/player/LASRGun_Classic_Blaster_B_Fire_01.ogg" defaultVolume="0.25" maxVoices="2" pitchRange="50"/>
+        <load id="Blaster_A_Fire_03" file="data/sound/level/player/LASRGun_Classic_Blaster_A_Fire_03.ogg" defaultVolume="0.25" maxVoices="2" pitchRange="50"/>
+        <load id="Blaster_A_Fire_05" file="data/sound/level/player/LASRGun_Classic_Blaster_A_Fire_05.ogg" defaultVolume="0.25" maxVoices="2" pitchRange="50"/>
+        <load id="Blaster_B_Fire_04" file="data/sound/level/player/LASRGun_Classic_Blaster_B_Fire_04.ogg" defaultVolume="0.25" maxVoices="2" pitchRange="50"/>
+        <load id="EXPLOSION_Impact" file="data/sound/level/player/EXPLOSION_Short_Impact_Explosion_stereo.ogg" defaultVolume="0.3" maxVoices="2" pitchRange="100"/>
+        <load id="EXPLOSION_Kickback" file="data/sound/level/player/EXPLOSION_Short_Bright_Kickback_stereo.ogg" defaultVolume="0.3" maxVoices="2" pitchRange="100"/>
+        <load id="EXPLOSION_Metllic" file="data/sound/level/player/EXPLOSION_Short_Fused_Impact_Metllic_Debris_stereo.ogg" defaultVolume="0.4" maxVoices="2" pitchRange="100"/>
         <load id="player_explode" file="data/sound/level/player/EXPLOSION_Medium_Blast_Scatter_Debris_stereo.ogg" defaultVolume="0.2"/>
         <load id="player_thrust" file="data/sound/level/player/THRUSTER_Deep_Hot_Constant_loop_mono.ogg" defaultVolume="0.1"/>
         <load id="player_impact_01" file="data/sound/level/player/IMPACT_Metal_Tank_Stick_RR1_mono.ogg" defaultVolume="0.75" maxVoices="2"/>

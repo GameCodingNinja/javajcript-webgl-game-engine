@@ -35,8 +35,12 @@ export class Sound
         this.buffer = null;
 
         // The voices that play the sound: one per play that can overlap (maxVoices, default 1).
-        // { source, startTime, offset, loop, paused, onEnded }. The source is recreated for each play
+        // { source, gainNode, rate, volume, startTime, offset, loop, paused, onEnded }. The source is recreated for each play
         this.voiceAry = [];
+
+        // Random pitch (cents up or down) and volume (fraction quieter) of each play
+        this.pitchRange = 0;
+        this.volumeRange = 0;
         
         // Default volume of sound
         this.defaultVolume = 1;
@@ -105,9 +109,27 @@ export class Sound
                 throw new Error( `Sound maxVoices must be a whole number of 1 or more (${node.getAttribute( 'id' )}, ${node.getAttribute( 'file' )}, ${this._attr})!` );
         }
 
+        // Each play's pitch is random within +/- pitchRange cents (100 cents = 1 semitone)
+        this._attr = node.getAttribute( 'pitchRange' );
+        if( this._attr )
+        {
+            this.pitchRange = Number( this._attr );
+            if( !(this.pitchRange >= 0) )
+                throw new Error( `Sound pitchRange must be a number of 0 or more (${node.getAttribute( 'id' )}, ${node.getAttribute( 'file' )}, ${this._attr})!` );
+        }
+
+        // Each play is quieter by a random fraction of up to volumeRange (0.15 = 85% to 100% of the volume)
+        this._attr = node.getAttribute( 'volumeRange' );
+        if( this._attr )
+        {
+            this.volumeRange = Number( this._attr );
+            if( !(this.volumeRange >= 0 && this.volumeRange <= 1) )
+                throw new Error( `Sound volumeRange must be a number from 0 to 1 (${node.getAttribute( 'id' )}, ${node.getAttribute( 'file' )}, ${this._attr})!` );
+        }
+
         for( let i = 0; i < maxVoices; ++i )
         {
-            let voice = { source: null, startTime: 0, offset: 0, loop: false, paused: false, onEnded: null };
+            let voice = { source: null, gainNode: null, rate: 1, volume: 1, startTime: 0, offset: 0, loop: false, paused: false, onEnded: null };
 
             // Free the voice when its play ends. A stopped source ends later, when the voice
             // may already be playing again, so only its current source frees it
@@ -129,6 +151,13 @@ export class Sound
         this.gainNode = this.context.createGain();
         this.gainNode.gain.value = this.initVolume;
         this.gainNode.connect( output );
+
+        // Each voice plays into its own gain (its play's random volume), then the sound's gain (volume and fades)
+        for( let i = 0; i < this.voiceAry.length; ++i )
+        {
+            this.voiceAry[i].gainNode = this.context.createGain();
+            this.voiceAry[i].gainNode.connect( this.gainNode );
+        }
 
         if( this.playOnLoad )
             this.play( this.loop );
@@ -179,23 +208,31 @@ export class Sound
         if( resetVolume )
             this.setVolume( this.defaultVolume );
 
+        // Pick this play's random pitch and volume (1 and 1 without pitchRange and volumeRange).
+        // Picked here, not in startSource(), so a resumed play keeps them
+        voice.rate = Math.pow( 2, ((Math.random() * 2 - 1) * this.pitchRange) / 1200 );
+        voice.volume = 1 - (Math.random() * this.volumeRange);
+
         if( this.isTypeEnabled() )
             this.startSource( voice, loop, offset );
     }
 
     //
-    //  DESC: Start a new source on the voice, at the offset (sec), for play() and resume()
+    //  DESC: Start a new source on the voice, at the offset (sec into the sound), for play() and resume()
     //
     startSource( voice, loop, offset )
     {
         voice.source = this.context.createBufferSource();
         voice.source.buffer = this.buffer;
         voice.source.loop = loop;
+        voice.source.playbackRate.value = voice.rate;
         voice.source.onended = voice.onEnded;
-        voice.source.connect(this.gainNode);
+        voice.source.connect( voice.gainNode );
+        voice.gainNode.gain.value = voice.volume;
         voice.source.start(0, offset % this.buffer.duration);
 
-        voice.startTime = this.context.currentTime - offset;
+        // The sound moves rate times faster than real time, so it started offset / rate ago
+        voice.startTime = this.context.currentTime - (offset / voice.rate);
         voice.loop = loop;
         voice.paused = false;
     }
@@ -244,7 +281,7 @@ export class Sound
         {
             if( this.voiceAry[i].source !== null )
             {
-                this.voiceAry[i].offset = this.context.currentTime - this.voiceAry[i].startTime;
+                this.voiceAry[i].offset = (this.context.currentTime - this.voiceAry[i].startTime) * this.voiceAry[i].rate;
                 this.voiceAry[i].paused = true;
                 this.voiceAry[i].source.stop();
                 this.voiceAry[i].source = null;
@@ -415,6 +452,15 @@ export class Sound
     dispose()
     {
         this.stop();
+
+        for( let i = 0; i < this.voiceAry.length; ++i )
+        {
+            if( this.voiceAry[i].gainNode )
+            {
+                this.voiceAry[i].gainNode.disconnect();
+                this.voiceAry[i].gainNode = null;
+            }
+        }
 
         if( this.gainNode )
         {
