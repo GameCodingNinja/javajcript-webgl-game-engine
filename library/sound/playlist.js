@@ -512,6 +512,15 @@ export class PlayList
                     step.channel.remember( step.rememberAs );
 
                 step.channel.sound = null;
+
+                // A sound that isn't playing (its type is turned off, or it was stopped) skips its fade points, so give it
+                // the volume they would have left it at (they're sorted by delay), ex: 0, so a later restoreTo line fades it in
+                if( step.target !== null && step.fadeAry.length > 0 && !step.target.isPlaying() && !step.target.isPaused() )
+                {
+                    this._fade = step.fadeAry[step.fadeAry.length - 1];
+                    step.target.setVolume( (this._fade.to === DEFAULT_VOLUME) ? step.target.defaultVolume : this._fade.to );
+                }
+
                 return;
             }
             else
@@ -647,7 +656,7 @@ export class PlayList
     }
 
     // 
-    //  DESC: Set/Get the volume for music or channel
+    //  DESC: Set/Get the volume of the sound last picked (random/sequential)
     //
     setVolume( volume )
     {
@@ -660,7 +669,15 @@ export class PlayList
     }
 
     // 
-    //  DESC: Is music or channel playing? A script plays until it's done (see advance)
+    //  DESC: Fade the sound last picked (random/sequential). See Sound.fadeTo
+    //
+    fadeTo( volume, time, endAction )
+    {
+        this.getCurrentSound().fadeTo( volume, time, endAction );
+    }
+
+    // 
+    //  DESC: Is it playing? A script plays until it's done (see advance)
     //
     isPlaying()
     {
@@ -671,7 +688,7 @@ export class PlayList
     }
 
     // 
-    //  DESC: Is music or channel paused? A script is paused while frozen
+    //  DESC: Is it paused? A script is paused while frozen
     //
     isPaused()
     {

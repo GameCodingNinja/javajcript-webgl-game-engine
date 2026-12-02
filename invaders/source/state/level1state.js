@@ -1562,8 +1562,8 @@ export class Level1State extends CommonState
     }
 
     // 
-    //  DESC: Boss defeated - fade out the alarm and crossfade back to the game music the boss battle interrupted
-    //        (the boss_battle_end playlist, enemySound.lst)
+    //  DESC: Boss defeated - crossfade back to the game music the boss battle interrupted
+    //        (the boss_battle_end playlist, enemySound.lst; the alarm stops on its own, see boss_battle_start)
     //
     endBossMusic()
     {

@@ -1,5 +1,5 @@
 // 
-//  FILE NAME: player.js
+//  FILE NAME: groupplayer.js
 //  DESC:      Class to hold music group to play sound ids
 //
 
@@ -77,7 +77,7 @@ export class GroupPlayer
     }
 
     //
-    //  DESC: Resume a sound
+    //  DESC: Stop a sound
     //
     stop( soundID )
     {
@@ -85,20 +85,20 @@ export class GroupPlayer
     }
     
     //
-    //  DESC: Set/Get the volume for music or channel
+    //  DESC: Set/Get the volume of a sound (a playlist: the sound it played last)
     //
     setVolume( soundID, volume )
     {
-        this.getSound( soundID ).setVolume( volume );
+        this.getSoundOrPlayList( soundID ).setVolume( volume );
     }
 
     getVolume( soundID )
     {
-        return this.getSound( soundID ).getVolume();
+        return this.getSoundOrPlayList( soundID ).getVolume();
     }
 
     //
-    //  DESC: Is music or channel playing?
+    //  DESC: Is a sound or playlist playing?
     //
     isPlaying( soundID )
     {
@@ -106,7 +106,7 @@ export class GroupPlayer
     }
 
     //
-    //  DESC: Is music or channel paused?
+    //  DESC: Is a sound or playlist paused?
     //
     isPaused( soundID )
     {

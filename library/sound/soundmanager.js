@@ -463,7 +463,7 @@ class SoundManager extends ManagerBase
     }
 
     //
-    //  DESC: Resume a sound
+    //  DESC: Stop a sound
     //
     stop( group, soundID )
     {
@@ -471,16 +471,16 @@ class SoundManager extends ManagerBase
     }
     
     //
-    //  DESC: Set/Get the volume for music or channel
+    //  DESC: Set/Get the volume of a sound (a playlist: the sound it played last)
     //
     setVolume( group, soundID, volume )
     {
-        this.getSound( group, soundID ).setVolume( volume );
+        this.getSoundOrPlayList( group, soundID ).setVolume( volume );
     }
 
     getVolume( group, soundID )
     {
-        return this.getSound( group, soundID ).getVolume();
+        return this.getSoundOrPlayList( group, soundID ).getVolume();
     }
 
     //
@@ -511,11 +511,11 @@ class SoundManager extends ManagerBase
     }
 
     //
-    //  DESC: Fade a sound to the volume over time (ms). See Sound.fadeTo
+    //  DESC: Fade a sound to the volume over time (ms) (a playlist: the sound it played last). See Sound.fadeTo
     //
     fadeTo( group, soundID, volume, time, endAction )
     {
-        this.getSound( group, soundID ).fadeTo( volume, time, endAction );
+        this.getSoundOrPlayList( group, soundID ).fadeTo( volume, time, endAction );
     }
 
     //
@@ -623,7 +623,7 @@ class SoundManager extends ManagerBase
     }
 
     //
-    //  DESC: Is music or channel playing?
+    //  DESC: Is a sound or playlist playing?
     //
     isPlaying( group, soundID )
     {
@@ -631,7 +631,7 @@ class SoundManager extends ManagerBase
     }
 
     //
-    //  DESC: Is music or channel paused?
+    //  DESC: Is a sound or playlist paused?
     //
     isPaused( group, soundID )
     {
