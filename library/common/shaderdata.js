@@ -14,8 +14,6 @@ export class ShaderData
 
         // OpenGL ID's
         this.programId = 0;
-        this.vertexId = 0;
-        this.fragmentId = 0;
         this.attributeCount = 0;
         
         // location shader map
@@ -27,9 +25,9 @@ export class ShaderData
     //
     getLocation( id )
     {
-        this._loc = this.locationMap.get( id );
-        if( this._loc !== undefined )
-            return this._loc;
+        let loc = this.locationMap.get( id );
+        if( loc !== undefined )
+            return loc;
         else
             throw new Error( 'ERROR Shader variable location does not exist! (' + id + ').' );
     }

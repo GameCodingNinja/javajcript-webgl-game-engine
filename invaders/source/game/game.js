@@ -6,7 +6,6 @@
 
 "use strict";
 
-import { signalManager } from '../../../library/managers/signalmanager';
 import { settings } from '../../../library/utilities/settings';
 import { textureManager } from '../../../library/managers/texturemanager';
 import { vertexBufferManager } from '../../../library/managers/vertexbuffermanager';
@@ -30,7 +29,6 @@ export class Game
     constructor()
     {
         this.gameLoopFunc = this.gameLoop.bind(this);
-        this.initShaderCallBackFunc = this.initShaderCallBack.bind(this);
         this.clearBufferMask = 0;
     }
     
@@ -62,9 +60,6 @@ export class Game
             // Create the OpenGL context (disable antialias for pixel-art style)
             let gl = device.create('game-surface', { antialias: false });
             if (!gl) throw new Error('Failed to create WebGL context');
-
-            // Set the init shader callback
-            signalManager.connect_initShader( this.initShaderCallBackFunc );
 
             // Do we add stencil buffer
             if( settings.createStencilBuffer )
@@ -130,14 +125,6 @@ export class Game
             // Create the startup state
             this.gameState = new StartUpState( this.gameLoopFunc );
         })
-    }
-    
-    // 
-    //  DESC: Callback for shader init
-    //
-    initShaderCallBack( shaderId )
-    {
-        shaderManager.setShaderValue4fv( shaderId, 'additive', [0,0,0,1] );
     }
     
     // 

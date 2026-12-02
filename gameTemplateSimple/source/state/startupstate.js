@@ -94,8 +94,9 @@ export class StartUpState extends GameState
 
         Promise.all([
 
-            // Load the shaders
-            shaderManager.loadFromObj( shaderObj ),
+            // Load the shaders, then start them faded to black ('additive' multiplies the color; the screen fade raises it)
+            shaderManager.loadFromObj( shaderObj )
+                .then(() => shaderManager.setAllShaderValue4fv( 'additive', [0,0,0,1] )),
 
             // Load the object data
             objectDataManager.loadGroup( ['(startup)'] )

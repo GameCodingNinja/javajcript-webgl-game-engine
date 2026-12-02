@@ -50,12 +50,12 @@ export class Font
     // 
     //  DESC: Load from XML node
     //
-    loadFromNode( group, name, xmlNode )
+    loadFromNode( xmlNode )
     {
-        // Get the padding
-        let padding = xmlNode.getElementsByTagName('info')[0].getAttribute('padding');
-        this.horzPadding = Number(padding.substr(6,1));
-        this.vertPadding = Number(padding.substr(0,1));
+        // Get the padding (up,right,down,left)
+        let padding = xmlNode.getElementsByTagName('info')[0].getAttribute('padding').split(',');
+        this.horzPadding = Number(padding[3]);
+        this.vertPadding = Number(padding[0]);
 
         // Get the common font info
         let commonNode = xmlNode.getElementsByTagName( 'common' );

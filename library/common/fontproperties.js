@@ -37,7 +37,7 @@ export class FontProperties
         
         // Throws an error if font is not loaded
         if( this.fontName )
-            fontManager.isFont( this.fontName );
+            fontManager.getFont( this.fontName );
     }
     
     // 
@@ -54,7 +54,7 @@ export class FontProperties
         this.lineWrapHeight = obj.lineWrapHeight;
         
         // Throws an error if font is not loaded
-        fontManager.isFont( this.fontName );
+        fontManager.getFont( this.fontName );
     }
     
     //
@@ -68,7 +68,7 @@ export class FontProperties
             this.fontName = attr;
         
         // Throws an error if font is not loaded
-        fontManager.isFont( this.fontName );
+        fontManager.getFont( this.fontName );
 
         // Get the attributes node
         let attrNode = node.getElementsByTagName( 'attributes' );

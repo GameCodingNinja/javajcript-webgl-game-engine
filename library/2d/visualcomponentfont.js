@@ -423,7 +423,7 @@ export class VisualComponentFont extends VisualComponentQuad
 
             // All fonts share the same IBO because it's always the same and the only difference is it's length
             // This updates the current IBO if it exceeds the current max
-            this.ibo = vertexBufferManager.createDynamicFontIBO( fontManager.groupName, 'dynamic_font_ibo', gIndexAry, this.iboCount );
+            this.ibo = vertexBufferManager.createDynamicFontIBO( fontManager.group, 'dynamic_font_ibo', gIndexAry, this.iboCount );
         }
         else if( (this.fontData !== null) &&
                  (fontString !== '') &&

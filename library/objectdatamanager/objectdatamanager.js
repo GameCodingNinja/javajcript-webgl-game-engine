@@ -22,7 +22,6 @@ const LOAD_2D = 0;
 const LOAD_3D = 1;
 
 // Reusable temp variables to avoid GC
-var gTempGroupAry = [];
 var gValidationContext = { group: null, objectName: null };
 
 /**
@@ -53,20 +52,12 @@ class ObjectDataManager extends ManagerBase
      */
     loadGroup( group )
     {
-        // Reuse temp array to avoid GC
-        if( group instanceof Array )
-        {
-            gTempGroupAry = group;
-        }
-        else
-        {
-            gTempGroupAry.length = 1;
-            gTempGroupAry[0] = group;
-        }
+        // Local array: the .then steps run later, so a shared temp array could be changed by another load
+        let groupAry = (group instanceof Array) ? group : [group];
 
-        return super.loadGroupAry( 'Object data list', this.objectDataMapMap, gTempGroupAry )
-            .then(() => this.loadAssets( gTempGroupAry ))
-            .then(() => this.createFromData( gTempGroupAry ));
+        return super.loadGroupAry( 'Object data list', this.objectDataMapMap, groupAry )
+            .then(() => this.loadAssets( groupAry ))
+            .then(() => this.createFromData( groupAry ));
     }
 
     /**
@@ -319,20 +310,11 @@ class ObjectDataManager extends ManagerBase
      */
     freeGroup( group )
     {
-        // Reuse temp array to avoid GC
-        if( group instanceof Array )
-        {
-            gTempGroupAry = group;
-        }
-        else
-        {
-            gTempGroupAry.length = 1;
-            gTempGroupAry[0] = group;
-        }
+        let groupAry = (group instanceof Array) ? group : [group];
 
-        for( let grp = 0; grp < gTempGroupAry.length; ++grp )
+        for( let grp = 0; grp < groupAry.length; ++grp )
         {
-            let grpName = gTempGroupAry[grp];
+            let grpName = groupAry[grp];
 
             // Make sure the group we are looking for exists
             if( !this.listTableMap.has( grpName ) )
