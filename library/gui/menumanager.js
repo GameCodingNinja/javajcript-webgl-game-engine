@@ -445,6 +445,14 @@ class MenuManager extends ManagerBase
         // so their keys can't be shared with any other action
         actionManager.exclusiveActionSet.add( this.toggleAction );
         actionManager.exclusiveActionSet.add( this.escapeAction );
+
+        // The other menu actions are only checked while a menu is open, so they may share keys with gameplay actions (not with each other)
+        for( const action of [this.backAction, this.selectAction, this.upAction, this.downAction,
+                              this.leftAction, this.rightAction, this.tabLeft, this.tabRight] )
+        {
+            if( action )
+                actionManager.menuActionSet.add( action );
+        }
     }
     
     // 

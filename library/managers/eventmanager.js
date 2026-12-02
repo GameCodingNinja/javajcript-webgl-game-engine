@@ -373,6 +373,7 @@ class EventManager
     {
         if( settings.allowGamepad )
         {
+            this.releaseGamepad( event.gamepad );
             delete this.gamePadList[event.gamepad.index];
             this.queue.push( event );
             console.debug(`Gamepad disconnected: Index ${event.gamepad.index}; Id: ${event.gamepad.id}`);
@@ -523,20 +524,56 @@ class EventManager
     //
     processStickAxis( axisIndex, direction, buttonId )
     {
-        this._threshold = this.gamepadDeadZone * direction;
-        this._lastPast = direction > 0 
-            ? this._lastGp.axes[axisIndex] > this._threshold
-            : this._lastGp.axes[axisIndex] < this._threshold;
-
-        this._nowPast = direction > 0
-            ? this._gp.axes[axisIndex] > this._threshold
-            : this._gp.axes[axisIndex] < this._threshold;
+        this._lastPast = this.isStickPast( this._lastGp.axes[axisIndex], direction );
+        this._nowPast = this.isStickPast( this._gp.axes[axisIndex], direction );
 
         if( !this._lastPast && this._nowPast )
             this.queueGamepadEvent(gamepadevent.GAMEPAD_BUTTON_DOWN, buttonId);
         
         else if( this._lastPast && !this._nowPast )
             this.queueGamepadEvent(gamepadevent.GAMEPAD_BUTTON_UP, buttonId);
+    }
+
+    //
+    //  DESC: Is a stick axis value past the dead zone in this direction (-1 or 1)?
+    //
+    isStickPast( value, direction )
+    {
+        return direction > 0 ? value > this.gamepadDeadZone : value < -this.gamepadDeadZone;
+    }
+
+    //
+    //  DESC: Queue an up event for every button and left stick direction a disconnected gamepad
+    //        still had down, so nothing stays held (ex: the ship kept flying)
+    //
+    releaseGamepad( gp )
+    {
+        this._lastGp = this.gamePadList[gp.index];
+
+        if( this._lastGp )
+        {
+            this._gp = gp;
+
+            for( let i = 0; i < this._lastGp.pressed.length; ++i )
+            {
+                if( this._lastGp.pressed[i] )
+                    this.queueGamepadEvent( gamepadevent.GAMEPAD_BUTTON_UP, i );
+            }
+
+            this.releaseStickAxis( gamepadevent.GAMEPAD_AXIS_LEFT_Y, -1, gamepadevent.GAMEPAD_BUTTON_L_STICK_UP );
+            this.releaseStickAxis( gamepadevent.GAMEPAD_AXIS_LEFT_Y, 1, gamepadevent.GAMEPAD_BUTTON_L_STICK_DOWN );
+            this.releaseStickAxis( gamepadevent.GAMEPAD_AXIS_LEFT_X, -1, gamepadevent.GAMEPAD_BUTTON_L_STICK_LEFT );
+            this.releaseStickAxis( gamepadevent.GAMEPAD_AXIS_LEFT_X, 1, gamepadevent.GAMEPAD_BUTTON_L_STICK_RIGHT );
+        }
+    }
+
+    //
+    //  DESC: Queue an up event for a stick direction that was last past the dead zone
+    //
+    releaseStickAxis( axisIndex, direction, buttonId )
+    {
+        if( this.isStickPast( this._lastGp.axes[axisIndex], direction ) )
+            this.queueGamepadEvent( gamepadevent.GAMEPAD_BUTTON_UP, buttonId );
     }
 
     //

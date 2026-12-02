@@ -30,6 +30,11 @@ export const MOUSE_BUTTON_LEFT          = 0,
              MOUSE_BUTTON_7X            = 9,
              MOUSE_BUTTON_8X            = 10;
 
+// Action groups (see getActionGroup())
+const ACTION_GROUP_EXCLUSIVE = 0,
+      ACTION_GROUP_MENU      = 1,
+      ACTION_GROUP_GAMEPLAY  = 2;
+
 class ActionManager
 {
     constructor()
@@ -49,6 +54,10 @@ class ActionManager
         // Actions checked on every input, even during gameplay (ex: menu toggle).
         // A key bound to one of these can't be shared with any other action on the same device.
         this.exclusiveActionSet = new Set;
+
+        // Menu actions (added by menuManager.loadMenuActionFromObj()). They're only checked while a menu
+        // is open, so they may share keys with gameplay actions, but not with each other. Every other action is a gameplay action.
+        this.menuActionSet = new Set;
         
         // Last device used
         this.lastDeviceUsed = defs.DEVICE_NULL;
@@ -182,7 +191,7 @@ class ActionManager
         this.mouseKeyCodeMap.set( 'MOUSE 5X',     MOUSE_BUTTON_5X );
         this.mouseKeyCodeMap.set( 'MOUSE 6X',     MOUSE_BUTTON_6X );
         this.mouseKeyCodeMap.set( 'MOUSE 7X',     MOUSE_BUTTON_7X );
-        this.mouseKeyCodeMap.set( 'MOUSE 8',      MOUSE_BUTTON_8X );
+        this.mouseKeyCodeMap.set( 'MOUSE 8X',     MOUSE_BUTTON_8X );
 
         this.gamepadKeyCodeMap.set( UNBOUND_KEYCODE_STR_ID,     UNBOUND_KEYCODE_ID );
         this.gamepadKeyCodeMap.set( 'A',             gamepadevent.GAMEPAD_BUTTON_A );
@@ -237,13 +246,11 @@ class ActionManager
             let savedActionDict = localStorage.get( 'keybinding' );
             if( savedActionDict )
             {
-                let actionDict = savedActionDict;
-
-                // If the version does not match, delete the local storage
-                if( this.actionDict.version != actionDict.version )
+                // A version change is for breaking changes: it drops the player's saved keys
+                if( this.actionDict.version != savedActionDict.version )
                     localStorage.free( 'keybinding' );
                 else
-                    this.actionDict = actionDict;
+                    this.applySavedKeybinding( savedActionDict );
             }
 
             // Load the keyboard mapping
@@ -262,6 +269,35 @@ class ActionManager
             if( isMobile() && settings.allowTouch && this.actionDict.touchMapping )
             {
                 this.loadAction( this.actionDict.touchMapping.playerHidden, this.touchKeyCodeMap, this.touchActionMap );
+            }
+        }
+    }
+
+    //
+    //  DESC: Copy the player's saved keys onto the configurable actions of the game's mapping.
+    //        Only those are taken from the save, so actions, defaults and hidden bindings changed
+    //        in the game's mapping since the save still load.
+    //
+    applySavedKeybinding( savedDict )
+    {
+        this.applySavedMapping( savedDict.keyboardMapping, this.actionDict.keyboardMapping, this.keyboardKeyCodeMap );
+        this.applySavedMapping( savedDict.mouseMapping, this.actionDict.mouseMapping, this.mouseKeyCodeMap );
+        this.applySavedMapping( savedDict.gamepadMapping, this.actionDict.gamepadMapping, this.gamepadKeyCodeMap );
+    }
+
+    //
+    //  DESC: Copy the saved keys of one device's mapping
+    //
+    applySavedMapping( savedMapping, mapping, keyCodeMap )
+    {
+        if( savedMapping && savedMapping.playerVisible && mapping && mapping.playerVisible )
+        {
+            for( const saved of savedMapping.playerVisible )
+            {
+                // A key name the engine doesn't know (ex: renamed) keeps the default.
+                // Only configurable actions are changed.
+                if( keyCodeMap.has( saved.componetId ) )
+                    this.changeComponentStr( mapping.playerVisible, saved.action, saved.componetId );
             }
         }
     }
@@ -309,9 +345,9 @@ class ActionManager
             this.gamepadKeyCodeMap.set( 'R STICK LEFT',  gamepadevent.GAMEPAD_BUTTON_R_STICK_LEFT );
             this.gamepadKeyCodeMap.set( 'R STICK RIGHT', gamepadevent.GAMEPAD_BUTTON_R_STICK_RIGHT );
 
-            // Load the gamepad mapping
-            this.loadAction( this.actionDict.gamepadMapping.playerHidden, this.gamepadKeyCodeMap, this.gamepadActionMap );
-            this.loadAction( this.actionDict.gamepadMapping.playerVisible, this.gamepadKeyCodeMap, this.gamepadActionMap );
+            // Load the gamepad mapping. No unknown key warning: this map has no triggers or D-pad.
+            this.loadAction( this.actionDict.gamepadMapping.playerHidden, this.gamepadKeyCodeMap, this.gamepadActionMap, false );
+            this.loadAction( this.actionDict.gamepadMapping.playerVisible, this.gamepadKeyCodeMap, this.gamepadActionMap, false );
         }
     }
     
@@ -326,7 +362,7 @@ class ActionManager
     // 
     //  DESC: Load action data from xml node
     //
-    loadAction( actionDict, keyCodeMap, actionMap )
+    loadAction( actionDict, keyCodeMap, actionMap, warnUnknown = true )
     {
         if( actionDict )
         {
@@ -335,8 +371,13 @@ class ActionManager
                 // See if we can find the string that represents the key code id
                 let keyCode = keyCodeMap.get( each.componetId );
 
+                if( keyCode === undefined )
+                {
+                    if( warnUnknown )
+                        console.warn( `Action mapping: unknown key "${each.componetId}" for action "${each.action}"` );
+                }
                 // Add it in if we found it
-                if( keyCode !== undefined )
+                else
                 {
                     // See if the controller action string has already been added
                     let actionStr = each.action;
@@ -456,18 +497,12 @@ class ActionManager
     //
     wasActionMap( id, actionStr, actionMap )
     {
-        this._result = false;
-
         // See if the action has already been added
         this._action = actionMap.get( actionStr );
 
-        // If it's found, see if this is the correct action
-        if( this._action !== undefined )
-        {
-            this._result = this._action.wasAction( id );
-        }
-
-        return this._result;
+        // If it's found, see if this is the correct action.
+        // Doesn't use this._result: wasAction() keeps its result there.
+        return (this._action !== undefined) && this._action.wasAction( id );
     }
 
     // 
@@ -577,9 +612,16 @@ class ActionManager
                 else
                     newKeyCode = UNBOUND_KEYCODE_ID;
 
-                // Refuse a key that an exclusive action would share
-                if( (newKeyCode !== UNBOUND_KEYCODE_ID) && this.isKeyCodeConflict( actionMap, actionNameStr, newKeyCode ) )
-                    return ['', false];
+                // An action of the same group that has this key loses it (it becomes unbound)
+                let unbindActionStr = '';
+                if( newKeyCode !== UNBOUND_KEYCODE_ID )
+                {
+                    unbindActionStr = this.findKeyOwnerAction( this.actionDict[mappingName].playerVisible, actionNameStr, key );
+
+                    // Refuse a key that would still be shared by actions that can't share it
+                    if( this.isKeyCodeConflict( actionMap, actionNameStr, newKeyCode, unbindActionStr ) )
+                        return ['', false];
+                }
 
                 let oldKeyCode = keyCodeMap.get(oldComponetIdStr);
                 if( oldKeyCode != undefined )
@@ -594,9 +636,16 @@ class ActionManager
                         // Add the new key code Id
                         keyCodeAction.setId( newKeyCode );
 
+                        // The key moved to this action: unbind the action that had it
+                        if( unbindActionStr )
+                        {
+                            actionMap.get( unbindActionStr ).removeId( newKeyCode );
+                            this.changeComponentStr( this.actionDict[mappingName].playerVisible, unbindActionStr, UNBOUND_KEYCODE_STR_ID );
+                        }
+
                         // Update the action dictionary with the change
                         if( this.changeComponentStr( this.actionDict[mappingName].playerVisible, actionNameStr, newComponetIdStr ) )
-                            return [newComponetIdStr, true];
+                            return [newComponetIdStr, true, unbindActionStr];
                     }
                 }
             }
@@ -606,19 +655,58 @@ class ActionManager
     }
 
     // 
-    //  DESC: Is the key code bound to another action when either action is exclusive
+    //  DESC: Is the key code bound to another action that can't share it (see getActionGroup())?
+    //        The action the key moves from (unbindActionStr) doesn't count.
     //
-    isKeyCodeConflict( actionMap, actionNameStr, keyCode )
+    isKeyCodeConflict( actionMap, actionNameStr, keyCode, unbindActionStr )
     {
-        let exclusive = this.exclusiveActionSet.has( actionNameStr );
+        let group = this.getActionGroup( actionNameStr );
 
         for( const [name, action] of actionMap )
         {
-            if( (name !== actionNameStr) && (exclusive || this.exclusiveActionSet.has( name )) && action.wasAction( keyCode ) )
+            if( (name !== actionNameStr) && (name !== unbindActionStr) && action.wasAction( keyCode ) &&
+                ((group === ACTION_GROUP_EXCLUSIVE) || (this.getActionGroup( name ) === ACTION_GROUP_EXCLUSIVE) ||
+                 (this.getActionGroup( name ) === group)) )
                 return true;
         }
 
         return false;
+    }
+
+    // 
+    //  DESC: Find the action of the same group whose configurable key (the player's binding) is this key,
+    //        to move the key from. A key another action has only as a hidden binding
+    //        (ex: Arrow Up for "up") can't be moved, so it stays refused.
+    //
+    findKeyOwnerAction( actionDict, actionNameStr, componetIdStr )
+    {
+        let group = this.getActionGroup( actionNameStr );
+
+        for( let each of actionDict )
+        {
+            if( (each.componetId === componetIdStr) && (each.action !== actionNameStr) &&
+                (each.configurable === 'true') && (this.getActionGroup( each.action ) === group) )
+                return each.action;
+        }
+
+        return '';
+    }
+
+    // 
+    //  DESC: The group of an action. Two actions of the same group can't share a key (binding one to
+    //        the other's key moves it). Exclusive actions are checked on every input, so they share keys
+    //        with nothing. Menu actions are only checked while a menu is open, so a menu action and a
+    //        gameplay action may share a key (ex: gamepad A for menu select and shoot).
+    //
+    getActionGroup( actionNameStr )
+    {
+        if( this.exclusiveActionSet.has( actionNameStr ) )
+            return ACTION_GROUP_EXCLUSIVE;
+
+        if( this.menuActionSet.has( actionNameStr ) )
+            return ACTION_GROUP_MENU;
+
+        return ACTION_GROUP_GAMEPLAY;
     }
 
     // 

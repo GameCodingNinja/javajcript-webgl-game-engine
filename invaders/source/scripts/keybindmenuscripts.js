@@ -126,7 +126,7 @@ export class KeyBindBtn_event
         if( !(keyCode === 'Enter' || keyCode === 'Escape') )
         {
             console.debug(`${this._labelStr} mapped: ${keyCode}`);
-            let [componetIdStr, configurable] = actionManager.resetAction( deviceId, this.control.name, keyCode );
+            let [componetIdStr, configurable, unbindActionStr] = actionManager.resetAction( deviceId, this.control.name, keyCode );
 
             if( configurable )
             {
@@ -139,6 +139,20 @@ export class KeyBindBtn_event
 
                     // Save the key binding changes to file
                     actionManager.saveKeybinding();
+                }
+
+                // The action that had this key is now unbound: show it on its button
+                if( unbindActionStr )
+                {
+                    for( let each of menuManager.getMenu('key_bindings_menu').getControl( "key_binding_scroll_box" ).scrollControlAry )
+                    {
+                        if( each.name === unbindActionStr )
+                        {
+                            this._labelCrtl = each.findControlByName( this._labelStr );
+                            this._labelCrtl.createFontString( actionManager.getDeviceActionStr( deviceId, unbindActionStr )[0] );
+                            this._labelCrtl.prepareSpriteScript( 'changed' );
+                        }
+                    }
                 }
             }
         }

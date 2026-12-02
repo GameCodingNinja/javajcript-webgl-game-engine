@@ -206,8 +206,8 @@ There is a separate mobile fork of the menu, selected at runtime via `isMobile()
 ### Deadzone Slider (shared, platform-aware)
 A single `dead_zone_slider` control (in both `settings.menu` and `settings_mobile.menu`) drives two different settings depending on platform, via the shared `DeadZoneSlider_InitStatus`/`DeadZoneSlider_execute` scripts (`source/scripts/settingsmenuscripts.js`) which branch on `isMobile()`:
 - **Mobile** → `settings.user.touchDeadZone`, stored directly in **pixels** (slider value is 1:1 with pixels). Mobile menu: `maxValue="100"`, label `"Touch Deadzone: %d"`.
-- **Gamepad/desktop** → `settings.user.stickDeadZone`, a **0–1 fraction** shown as a percentage (`value × 100` to display, `× 0.01` to store). Desktop menu: `maxValue="80"`, label `"GPad Deadzone: %d%"`.
-- The two menus intentionally use **different `maxValue`s**: gamepad is capped at 80 so 100% can't fully disable the controller (counter-intuitive); touch uses the full 0–100px range.
+- **Gamepad/desktop** → `settings.user.stickDeadZone`, a **0–1 fraction** shown as a percentage (`value × 100` to display, `× 0.01` to store). Desktop menu: `maxValue="70"`, label `"GPad Deadzone: %d%"`.
+- The two menus intentionally use **different `maxValue`s**: gamepad is capped at 70 because `handleGamepad()` adds `ANALOG_STICK_MSG_MAX` (0.2) to it: at 80 the stick threshold was 1.0, which an axis never passes, so the stick was dead (70 makes it 0.9, which pads reach). Touch uses the full 0–100px range.
 - The native units are consumed unchanged by gameplay code — `stickDeadZone` in `eventmanager.handleGamepad()` (added to `ANALOG_STICK_MSG_MAX`), `touchDeadZone` (px) in `eventmanager` touch d-pad and `level1state` touch-Y. Only the slider scripts do the conversion.
 
 ## Playtesting in Chrome
