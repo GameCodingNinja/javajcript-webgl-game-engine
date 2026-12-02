@@ -19,6 +19,7 @@ export class Sound
         // Fade data - driven by soundManager.update()
         this.fading = false;
         this.fadeListed = false;
+        this.fadeId = 0;    // Counts the fades started, to tell whose fade is running
         this.fadeStartVolume = 0;
         this.fadeEndVolume = 0;
         this.fadeTime = 0;
@@ -27,6 +28,10 @@ export class Sound
 
         // Paused by soundManager.pauseLoopingSounds()
         this.loopPaused = false;
+
+        // Paused by a frozen playlist script (see PlayList.pause). While this or loopPaused is set,
+        // soundManager.update() holds the fade, so it continues where it was on resume
+        this.fadeHold = false;
 
         // Audio context
         this.context = null;
@@ -175,6 +180,7 @@ export class Sound
         // Replaying the sound cancels any fade and pauseLooping()
         this.fading = false;
         this.loopPaused = false;
+        this.fadeHold = false;
 
         let stopAll = loop;
         for( let i = 0; i < this.voiceAry.length; ++i )
@@ -256,6 +262,7 @@ export class Sound
         // Stopping or replaying the sound cancels any fade and pauseLooping()
         this.fading = false;
         this.loopPaused = false;
+        this.fadeHold = false;
 
         for( let i = 0; i < this.voiceAry.length; ++i )
         {
@@ -294,6 +301,9 @@ export class Sound
     //
     resume()
     {
+        // A held fade continues
+        this.fadeHold = false;
+
         if( this.isTypeEnabled() )
         {
             for( let i = 0; i < this.voiceAry.length; ++i )
@@ -373,6 +383,7 @@ export class Sound
         this.fadeTimer = 0;
         this.fadeEndAction = endAction;
         this.fading = true;
+        ++this.fadeId;
 
         if( !this.fadeListed )
         {

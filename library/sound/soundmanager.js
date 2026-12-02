@@ -10,6 +10,7 @@ import { ManagerBase } from '../managers/managerbase';
 import { Sound } from '../sound/sound';
 import { PlayList } from '../sound/playlist';
 import { GroupPlayer } from '../sound/groupplayer';
+import { Channel } from '../sound/channel';
 import { highResTimer } from '../utilities/highresolutiontimer';
 import * as genFunc from '../utilities/genfunc';
 import * as defs from '../common/defs';
@@ -78,19 +79,45 @@ class SoundManager extends ManagerBase
 
         // Sounds with a fade running (see Sound.fadeTo)
         this.fadeAry = [];
+
+        // Playlist scripts running (together/inOrder, see PlayList.play)
+        this.playListRunAry = [];
+
+        // Channels by name (see Channel): each holds one sound at a time and swaps by crossfading (ex: the game's "music"),
+        // plus the sounds saved by name to come back to. See getChannel and playOnChannel
+        this.channelMap = new Map;
     }
 
     //
-    //  DESC: Update the sound fades. Call once per frame
+    //  DESC: Update the playlist scripts and the sound fades. Call once per frame
     //
     update()
     {
+        // Playlists first, so a fade a step starts this frame begins now
+        for( let p = this.playListRunAry.length - 1; p >= 0; --p )
+        {
+            this._runLst = this.playListRunAry[p];
+
+            // Remove playlists that are done or were stopped
+            if( this._runLst.update( highResTimer.elapsedTime ) )
+            {
+                this._runLst.listed = false;
+                genFunc.removeAt( this.playListRunAry, p );
+            }
+        }
+
         for( let f = this.fadeAry.length - 1; f >= 0; --f )
         {
             this._fadeSnd = this.fadeAry[f];
 
             // Remove sounds whose fade finished or was canceled
-            if( !this._fadeSnd.fading || this._fadeSnd.updateFade( highResTimer.elapsedTime ) )
+            if( !this._fadeSnd.fading )
+            {
+                this._fadeSnd.fadeListed = false;
+                genFunc.removeAt( this.fadeAry, f );
+            }
+            // A sound paused by the pause menu or a frozen playlist holds its fade
+            else if( !this._fadeSnd.loopPaused && !this._fadeSnd.fadeHold && this._fadeSnd.updateFade( highResTimer.elapsedTime ) )
             {
                 this._fadeSnd.fadeListed = false;
                 genFunc.removeAt( this.fadeAry, f );
@@ -171,7 +198,7 @@ class SoundManager extends ManagerBase
                 this._groupMap.set( this._id, this._playLst );
                 
                 // Load the playlist from node
-                this._playLst.loadFromNode( this._playListNode[i], this.soundMapMap.get( group ), group, filePath );
+                this._playLst.loadFromNode( this._playListNode[i], this, group, filePath );
             }
         }
 
@@ -210,13 +237,43 @@ class SoundManager extends ManagerBase
             // Make sure the group we are looking for exists
             if( this.listTableMap.get( this._group ) === undefined )
                 throw new Error( `Sound group name can't be found (${this._group})!` );
+
+            // A playlist in another group can't be left with this group's freed sounds
+            for( const [ plGroup, plMap ] of this.playListMapMap )
+            {
+                if( plGroup !== this._group )
+                {
+                    for( const playLst of plMap.values() )
+                    {
+                        if( playLst.groupRefSet.has( this._group ) )
+                            throw new Error( `Can't free a sound group a playlist in another group uses (${this._group}, ${playLst.id}, ${plGroup})!` );
+                    }
+                }
+            }
+
+            // Stop the group's playlists and take them off the run list
+            for( let p = this.playListRunAry.length - 1; p >= 0; --p )
+            {
+                if( this.playListRunAry[p].group === this._group )
+                {
+                    this.playListRunAry[p].stop();
+                    this.playListRunAry[p].listed = false;
+                    genFunc.removeAt( this.playListRunAry, p );
+                }
+            }
             
             // Stop any currently playing files
             this._groupMap = this.soundMapMap.get( this._group );
             if( this._groupMap )
             {
                 for( this._sound of this._groupMap.values() )
+                {
+                    // Forget the freed sound in every channel
+                    for( const channel of this.channelMap.values() )
+                        channel.forget( this._sound );
+
                     this._sound.dispose();
+                }
             }
 
             // Erase the group
@@ -233,6 +290,13 @@ class SoundManager extends ManagerBase
     //
     stopGroup( group )
     {
+        // Stop the group's running playlists (and the sounds they started, in any group)
+        for( let p = 0; p < this.playListRunAry.length; ++p )
+        {
+            if( this.playListRunAry[p].group === group )
+                this.playListRunAry[p].stop();
+        }
+
         // Stop any currently playing files
         this._groupMap = this.soundMapMap.get( group );
         if( this._groupMap )
@@ -244,10 +308,19 @@ class SoundManager extends ManagerBase
 
     //
     //  DESC: Pause the playing looping sounds of a group (ex: when the pause menu opens)
-    //        resumeLoopingSounds() resumes only those, unless they were stopped or replayed since
+    //        resumeLoopingSounds() resumes only those, unless they were stopped or replayed since.
+    //        The group's running playlists freeze too (see PlayList.pause) and continue on resume.
+    //        Their fades, and the fades of the paused sounds, hold until then
     //
     pauseLoopingSounds( group )
     {
+        // Playlists first: the sounds they pause aren't playing, so pauseLooping() leaves them to the playlist
+        for( let p = 0; p < this.playListRunAry.length; ++p )
+        {
+            if( this.playListRunAry[p].group === group )
+                this.playListRunAry[p].pause();
+        }
+
         this._groupMap = this.soundMapMap.get( group );
         if( this._groupMap )
         {
@@ -263,6 +336,12 @@ class SoundManager extends ManagerBase
         {
             for( this._sound of this._groupMap.values() )
                 this._sound.resumeLooping();
+        }
+
+        for( let p = 0; p < this.playListRunAry.length; ++p )
+        {
+            if( this.playListRunAry[p].group === group )
+                this.playListRunAry[p].resume();
         }
     }
 
@@ -346,11 +425,25 @@ class SoundManager extends ManagerBase
     }
     
     //
-    //  DESC: Play a sound
+    //  DESC: Get the playlist, or the sound when the ID isn't a playlist. play, stop, pause, resume,
+    //        isPlaying and isPaused go to a playlist itself: a script runs, and a random/sequential
+    //        list's stop/pause/resume/isPlaying/isPaused act on the sound it played last
+    //
+    getSoundOrPlayList( group, soundID )
+    {
+        this._playLst = this.getPlayList( group, soundID );
+        if( this._playLst )
+            return this._playLst;
+
+        return this.getSound( group, soundID );
+    }
+
+    //
+    //  DESC: Play a sound or playlist
     //
     play( group, soundID, loop = false, offset = 0, resetVolume = false )
     {
-        this.getSound( group, soundID ).play( loop, offset, resetVolume );
+        this.getSoundOrPlayList( group, soundID ).play( loop, offset, resetVolume );
     }
 
     //
@@ -358,7 +451,7 @@ class SoundManager extends ManagerBase
     //
     pause( group, soundID )
     {
-        this.getSound( group, soundID ).pause();
+        this.getSoundOrPlayList( group, soundID ).pause();
     }
 
     //
@@ -366,7 +459,7 @@ class SoundManager extends ManagerBase
     //
     resume( group, soundID )
     {
-        this.getSound( group, soundID ).resume();
+        this.getSoundOrPlayList( group, soundID ).resume();
     }
 
     //
@@ -374,7 +467,7 @@ class SoundManager extends ManagerBase
     //
     stop( group, soundID )
     {
-        this.getSound( group, soundID ).stop();
+        this.getSoundOrPlayList( group, soundID ).stop();
     }
     
     //
@@ -427,18 +520,106 @@ class SoundManager extends ManagerBase
 
     //
     //  DESC: Crossfade from one sound to another over time (ms)
-    //        fromSnd fades to 0 then does fromEndAction (ESND_FADE_PAUSE by default)
+    //        fromSnd fades to 0 then does fromEndAction (ESND_FADE_STOP by default, ESND_FADE_PAUSE to resume it later)
     //        toSnd starts (or resumes if paused) and fades to its default volume.
-    //        If toSnd is still playing (ex: fading out), it keeps playing from where it is
+    //        If toSnd is still playing (ex: fading out), it keeps playing from where it is.
+    //        Either can be null (ex: an empty channel): the other just fades out or in
     //
-    crossfade( fromSnd, toSnd, time, fromEndAction = defs.ESND_FADE_PAUSE, loop = true )
+    crossfade( fromSnd, toSnd, time, fromEndAction = defs.ESND_FADE_STOP, loop = true )
     {
-        fromSnd.fadeTo( 0, time, fromEndAction );
+        if( fromSnd !== null )
+            fromSnd.fadeTo( 0, time, fromEndAction );
 
-        if( !toSnd.isPlaying() )
-            toSnd.playOrResume( loop );
+        if( toSnd !== null )
+        {
+            if( !toSnd.isPlaying() )
+                toSnd.playOrResume( loop );
 
-        toSnd.fadeTo( toSnd.defaultVolume, time );
+            toSnd.fadeTo( toSnd.defaultVolume, time );
+        }
+    }
+
+    //
+    //  DESC: Get the channel by name, adding it the first time
+    //
+    getChannel( channel )
+    {
+        this._channel = this.channelMap.get( channel );
+        if( this._channel === undefined )
+        {
+            this._channel = new Channel;
+            this.channelMap.set( channel, this._channel );
+        }
+
+        return this._channel;
+    }
+
+    //
+    //  DESC: Make the sound the channel's sound, crossfading from the one it has over time (ms).
+    //        That one fades to 0 then does fromEndAction (ESND_FADE_STOP by default, ESND_FADE_PAUSE so it can be
+    //        resumed later, ex: by a playlist restoreTo line). reset: start the sound from the beginning.
+    //        When the sound's type is turned off, it only becomes the channel's sound (nothing plays or fades)
+    //
+    playOnChannel( channel, snd, time = 0, fromEndAction = defs.ESND_FADE_STOP, loop = true, reset = false )
+    {
+        this._channel = this.getChannel( channel );
+
+        // Type turned off: only make it the channel's sound, so it's the one that plays when the type is turned back on.
+        // The old sound gets the volume its fade-out would have left (0), so it fades in when it comes back
+        if( !snd.isTypeEnabled() )
+        {
+            if( this._channel.sound !== null && this._channel.sound !== snd )
+                this._channel.sound.setVolume( 0 );
+
+            this._channel.sound = snd;
+            return;
+        }
+
+        if( reset )
+            snd.stop();
+
+        if( this._channel.sound !== null && this._channel.sound !== snd )
+        {
+            this.crossfade( this._channel.sound, snd, time, fromEndAction, loop );
+        }
+        else
+        {
+            if( !snd.isPlaying() )
+                snd.playOrResume( loop );
+
+            snd.fadeTo( snd.defaultVolume, time );
+        }
+
+        this._channel.sound = snd;
+    }
+
+    //
+    //  DESC: Get/Set the channel's sound (null when none). Set it when the game plays the sound itself
+    //
+    getChannelSound( channel )
+    {
+        this._channel = this.channelMap.get( channel );
+        if( this._channel === undefined )
+            return null;
+
+        return this._channel.sound;
+    }
+
+    setChannelSound( channel, snd )
+    {
+        this.getChannel( channel ).sound = snd;
+    }
+
+    //
+    //  DESC: Forget the sounds saved in the channel, or in every channel when none is given (ex: on a game restart)
+    //
+    clearChannelMemory( channel = null )
+    {
+        for( const [ name, chan ] of this.channelMap )
+        {
+            if( channel === null || channel === name )
+                chan.clearMemory();
+        }
     }
 
     //
@@ -446,7 +627,7 @@ class SoundManager extends ManagerBase
     //
     isPlaying( group, soundID )
     {
-        return this.getSound( group, soundID ).isPlaying();
+        return this.getSoundOrPlayList( group, soundID ).isPlaying();
     }
 
     //
@@ -454,7 +635,7 @@ class SoundManager extends ManagerBase
     //
     isPaused( group, soundID )
     {
-        return this.getSound( group, soundID ).isPaused();
+        return this.getSoundOrPlayList( group, soundID ).isPaused();
     }
 }
 

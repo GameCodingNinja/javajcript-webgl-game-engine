@@ -303,6 +303,10 @@ export class Level1State extends CommonState
         this.musicAry = [0, 1, 2];
         genFunc.shuffle( this.musicAry );
 
+        // The gameplay music starts with the first track of the rotation
+        soundManager.setChannelSound( 'music', this.getRotationMusic() );
+        soundManager.clearChannelMemory( 'music' );
+
         this.setYTGameScore();
 
         // Indicate to the game portal the end of the loading
@@ -447,6 +451,10 @@ export class Level1State extends CommonState
         soundManager.stopGroup( '(level_1)' );
         this.groupPlayer.play( 'player_thrust', true );
         this.groupPlayer.pause( 'player_thrust' );
+
+        // Back to the rotation's track (a game over in a boss battle leaves the boss music current)
+        soundManager.setChannelSound( 'music', this.getRotationMusic() );
+        soundManager.clearChannelMemory( 'music' );
 
         aidata.clearAIData();
         pest01aiscripts.clearSwarm();
@@ -1127,7 +1135,7 @@ export class Level1State extends CommonState
 
                         // Crossfade from the game music to the ambient music
                         if( asnd.isPaused() )
-                            soundManager.crossfade( this.getGameMusic(), asnd, 500 );
+                            soundManager.crossfade( soundManager.getChannelSound( 'music' ), asnd, 500, defs.ESND_FADE_PAUSE );
                     }
 
                     if( this.gameStartStopToggle )
@@ -1171,7 +1179,7 @@ export class Level1State extends CommonState
                             event.arg[1].name == 'key_bindings_menu') )
                         {
                             // Crossfade from the ambient music to the game music
-                            soundManager.crossfade( soundManager.getSound( '(music)', 'LOOP_Synthetic_Humanity' ), this.getGameMusic(), 500 );
+                            soundManager.crossfade( soundManager.getSound( '(music)', 'LOOP_Synthetic_Humanity' ), soundManager.getChannelSound( 'music' ), 500, defs.ESND_FADE_PAUSE );
                         }
 
                         if( !this.gameStartStopToggle )
@@ -1203,7 +1211,7 @@ export class Level1State extends CommonState
                 this.getGameOverTree().transitionMenu();
 
                 // Crossfade from the game music to the ambient music
-                soundManager.crossfade( this.getGameMusic(), soundManager.getSound( '(music)', 'LOOP_Synthetic_Humanity' ), 500 );
+                soundManager.crossfade( soundManager.getChannelSound( 'music' ), soundManager.getSound( '(music)', 'LOOP_Synthetic_Humanity' ), 500, defs.ESND_FADE_PAUSE );
 
                 let gsnd_loop01 = soundManager.getSound( '(level_1)', `mini_boss_00_loop_sound` );
                 if(gsnd_loop01.isPlaying( 'mini_boss_00_loop_sound' ))
@@ -1526,67 +1534,43 @@ export class Level1State extends CommonState
         if( !this.bossBattleActive && this.musicTimer.expired(true) )
         {
             // Crossfade from the current game music to the next one
-            let gsnd = this.getGameMusic();
             this.musicCounter = (this.musicCounter + 1) % this.musicAry.length;
-            soundManager.crossfade( gsnd, this.getGameMusic(), 500, defs.ESND_FADE_STOP );
+            soundManager.playOnChannel( 'music', this.getRotationMusic(), 500, defs.ESND_FADE_STOP );
         }
     }
 
     // 
-    //  DESC: Get the music that should be playing during gameplay (boss battle or game music)
+    //  DESC: Get the rotation's current track. The music playing during gameplay (it or the boss music)
+    //        is soundManager.getChannelSound( 'music' )
     //
-    getGameMusic()
+    getRotationMusic()
     {
-        if( this.bossBattleActive )
-            return soundManager.getSound( '(music)', 'LOOP_City-Showdown' );
-
         return soundManager.getSound( '(music)', `LOOP_Techno_in_Space_${this.musicAry[this.musicCounter]}` );
     }
 
     // 
-    //  DESC: Boss battle started - fade out the game music, fade in the boss music, and sound the alarm
+    //  DESC: Boss battle started - sound the alarm and crossfade to the boss music, remembering the game music.
+    //        The arrangement is the boss_battle_start playlist (enemySound.lst)
     //
     startBossMusic()
     {
         if( this.bossBattleActive )
             return;
 
-        let gsnd = this.getGameMusic();
-
         this.bossBattleActive = true;
-
-        // Always start the boss music from the beginning (it may have been left paused by a game over)
-        let bsnd = this.getGameMusic();
-        bsnd.stop();
-        soundManager.crossfade( gsnd, bsnd, gameDefs.BOSS00_MUSIC_FADE_MS );
-
-        // Loop the alarm at the start of the battle (reset the volume - a previous fade-out leaves it at 0),
-        // then fade it out BOSS00_ALARM_TIME into the battle
-        let asnd = soundManager.getSound( '(level_1)', 'boss_alarm' );
-        asnd.play( true, 0, true );
-        scriptSingleton.prepare( 'delayed_execution', gameDefs.BOSS00_ALARM_TIME, null, () =>
-        {
-            // Also when paused by the menu - stop() clears the paused state so it won't resume
-            if( asnd.isPlaying() || asnd.isPaused() )
-                asnd.fadeTo( 0.0, gameDefs.BOSS00_MUSIC_FADE_MS, defs.ESND_FADE_STOP );
-        });
+        this.groupPlayer.play( 'boss_battle_start' );
     }
 
     // 
-    //  DESC: Boss defeated - fade out the boss music and alarm, and fade the game music back in
+    //  DESC: Boss defeated - fade out the alarm and crossfade back to the game music the boss battle interrupted
+    //        (the boss_battle_end playlist, enemySound.lst)
     //
     endBossMusic()
     {
         if( this.bossBattleActive )
         {
-            soundManager.fadeTo( '(level_1)', 'boss_alarm', 0.0, gameDefs.BOSS00_MUSIC_FADE_MS, defs.ESND_FADE_STOP );
-
-            let bsnd = this.getGameMusic();
-
             this.bossBattleActive = false;
-
-            // Crossfade from the boss music back to the game music
-            soundManager.crossfade( bsnd, this.getGameMusic(), gameDefs.BOSS00_MUSIC_FADE_MS, defs.ESND_FADE_STOP );
+            this.groupPlayer.play( 'boss_battle_end' );
 
             // Restart the 5 minute music rotation so it doesn't swap tracks right after the boss
             this.musicTimer.reset();
@@ -2604,6 +2588,9 @@ export class Level1State extends CommonState
 
         let bsnd = soundManager.getSound( '(music)', 'LOOP_City-Showdown' );
         scriptSingleton.prepare( 'delayed_execution', 500, null, () => bsnd.stop() );
+
+        soundManager.setChannelSound( 'music', null );
+        soundManager.clearChannelMemory( 'music' );
     }
 
     //

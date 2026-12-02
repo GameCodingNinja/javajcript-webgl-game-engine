@@ -31,20 +31,44 @@
             <sound id="enemy_explosion_dark"/>
             <sound id="enemy_explosion_dirty"/>
         </playList>
+
         <playList id="boss_rocket_launch" playtype="random">
             <sound id="boss_rocket_launch_bright"/>
             <sound id="boss_rocket_launch_short"/>
             <sound id="boss_rocket_launch_slow"/>
         </playList>
+
         <playList id="pest00_rocket_launch" playtype="random">
             <sound id="boss_rocket_launch_bright"/>
             <sound id="boss_rocket_launch_short"/>
             <sound id="boss_rocket_launch_slow"/>
         </playList>
+
         <playList id="pest01_shot" playtype="random">
             <sound id="pest01_shot_01"/>
             <sound id="pest01_shot_02"/>
             <sound id="pest01_shot_03"/>
+        </playList>
+
+        <playList id="boss_battle_start" playtype="together">
+            <sound id="boss_alarm" loop="true">
+                <fade delay="5000" to="0" duration="2000" end="stop"/>
+            </sound>
+            <sound channel="music" rememberAs="before_boss">
+                <fade to="0" duration="2000" end="pause"/>
+            </sound>
+            <sound channel="music" group="(music)" id="LOOP_City-Showdown" loop="true" reset="true" volume="0">
+                <fade to="default" duration="2000"/>
+            </sound>
+        </playList>
+        
+        <playList id="boss_battle_end" playtype="together">
+            <sound channel="music">
+                <fade to="0" duration="2000" end="stop"/>
+            </sound>
+            <sound channel="music" restoreTo="before_boss" loop="true">
+                <fade to="default" duration="2000"/>
+            </sound>
         </playList>
     </playlistSet>
 

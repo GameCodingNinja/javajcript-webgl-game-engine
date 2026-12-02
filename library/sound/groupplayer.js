@@ -38,11 +38,26 @@ export class GroupPlayer
     }
 
     //
-    //  DESC: Play a sound
+    //  DESC: Get the playlist, or the sound when the ID isn't a playlist (see soundManager.getSoundOrPlayList)
+    //
+    getSoundOrPlayList( soundID )
+    {
+        if( this.playListMap )
+        {
+            let playLst = this.playListMap.get( soundID );
+            if( playLst )
+                return playLst;
+        }
+
+        return this.getSound( soundID );
+    }
+
+    //
+    //  DESC: Play a sound or playlist
     //
     play( soundID, loop = false, offset = 0, resetVolume = false )
     {
-        this.getSound( soundID ).play( loop, offset, resetVolume );
+        this.getSoundOrPlayList( soundID ).play( loop, offset, resetVolume );
     }
 
     //
@@ -50,7 +65,7 @@ export class GroupPlayer
     //
     pause( soundID )
     {
-        this.getSound( soundID ).pause();
+        this.getSoundOrPlayList( soundID ).pause();
     }
 
     //
@@ -58,7 +73,7 @@ export class GroupPlayer
     //
     resume( soundID )
     {
-        this.getSound( soundID ).resume();
+        this.getSoundOrPlayList( soundID ).resume();
     }
 
     //
@@ -66,7 +81,7 @@ export class GroupPlayer
     //
     stop( soundID )
     {
-        this.getSound( soundID ).stop();
+        this.getSoundOrPlayList( soundID ).stop();
     }
     
     //
@@ -87,7 +102,7 @@ export class GroupPlayer
     //
     isPlaying( soundID )
     {
-        return this.getSound( soundID ).isPlaying();
+        return this.getSoundOrPlayList( soundID ).isPlaying();
     }
 
     //
@@ -95,6 +110,6 @@ export class GroupPlayer
     //
     isPaused( soundID )
     {
-        return this.getSound( soundID ).isPaused();
+        return this.getSoundOrPlayList( soundID ).isPaused();
     }
 }
