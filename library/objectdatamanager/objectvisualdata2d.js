@@ -297,11 +297,11 @@ export class ObjectVisualData2D extends iObjectVisualData
                 for( let i = 0; i < this.textureSequenceCount; ++i )
                 {
                     let filePath = this.textureFilePath.replace( '${NUM}', i );
-                    this.textureAry.push( textureManager.get( group, filePath ) );
+                    this.textureAry.push( textureManager.get( group, filePath, this.textureFilter, this.textureWrap ) );
                 }
             }
             else
-                this.textureAry.push( textureManager.get( group, this.textureFilePath ) );
+                this.textureAry.push( textureManager.get( group, this.textureFilePath, this.textureFilter, this.textureWrap ) );
             
             // If the passed in size is empty, set it to the texture size
             if( size.isEmpty() )
@@ -328,6 +328,9 @@ export class ObjectVisualData2D extends iObjectVisualData
             // among many sprites
             else
             {
+                if( this.glyphIDs === null )
+                    throw new Error( `Sprite sheet glyph IDs missing! (${group}, ${this.spriteSheetFilePath}).` );
+
                 // This will return the sprite sheet if it's been loaded
                 let spriteSheet = spriteSheetManager.get( group, this.spriteSheetFilePath );
 
@@ -414,7 +417,7 @@ export class ObjectVisualData2D extends iObjectVisualData
             vertAry[5 * 3 + 4] = 0.0;
         }
         
-        this.vbo = vertexBufferManager.createVBO( group, 'guad_0011' + horzStr + vertStr, vertAry );
+        this.vbo = vertexBufferManager.createVBO( group, 'quad_0011' + horzStr + vertStr, vertAry );
         this.ibo = vertexBufferManager.createIBO( group, 'quad_0123', [0, 1, 2, 3], true );
         
         this.iboCount = 4;
@@ -482,7 +485,7 @@ export class ObjectVisualData2D extends iObjectVisualData
             Array.prototype.push.apply( iboAry, [ 3,7,1, 3,10,7 ] );
 
         // See if it already exists before loading the mesh file
-        this.vbo = vertexBufferManager.isVBO( group, name );
+        this.vbo = vertexBufferManager.getVBO( group, name );
         if( this.vbo === null )
         {
             // Load a mesh from XML file

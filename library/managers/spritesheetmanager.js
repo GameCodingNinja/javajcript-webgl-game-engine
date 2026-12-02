@@ -3,6 +3,8 @@
 //  FILE NAME: spritesheetmanager.js
 //  DESC:      Temporary container for loading sprite sheet data
 //             so that the same large complex xml is not reloaded.
+//             objectDataManager.loadGroup() deletes the group when
+//             its objects have been created.
 //
 
 "use strict";
@@ -14,29 +16,41 @@ class SpriteSheetManager
     {
         this.spriteSheetMapMap = new Map;
     }
+
+    //
+    //  DESC: Get the group map, creating it if it doesn't exist
+    //
+    getGroupMap( group )
+    {
+        let groupMap = this.spriteSheetMapMap.get( group );
+        if( groupMap === undefined )
+        {
+            groupMap = new Map;
+            this.spriteSheetMapMap.set( group, groupMap );
+        }
+
+        return groupMap;
+    }
     
     //
     //  DESC: Load the glyph data from XML node
     //
     load( group, filePath, xmlNode )
     {
-        this._groupMap = this.spriteSheetMapMap.get( group );
-        if( this._groupMap === undefined )
-        {
-            this._groupMap = new Map;
-            this.spriteSheetMapMap.set( group, this._groupMap );
-        }
+        let groupMap = this.getGroupMap( group );
         
-        this._spriteSheet = this._groupMap.get( filePath );
-        if( this._spriteSheet === undefined || this._spriteSheet === -1 )
+        let spriteSheet = groupMap.get( filePath );
+        if( spriteSheet === undefined || spriteSheet === -1 )
         {
-            this._spriteSheet = new SpriteSheet;
+            spriteSheet = new SpriteSheet;
             
             // Load the glyph data from XML node
-            this._spriteSheet.loadFromNode( xmlNode );
+            spriteSheet.loadFromNode( xmlNode );
+            if( spriteSheet.glyphMap.size === 0 )
+                throw new Error( `Sprite sheet file has no glyphs! (${group}, ${filePath}).` );
             
             // Add a new entry to the map
-            this._groupMap.set( filePath, this._spriteSheet );
+            groupMap.set( filePath, spriteSheet );
         }
     }
 
@@ -45,19 +59,13 @@ class SpriteSheetManager
     //
     allowLoad( group, filePath )
     {
-        this._groupMap = this.spriteSheetMapMap.get( group );
-        if( this._groupMap === undefined )
-        {
-            this._groupMap = new Map;
-            this.spriteSheetMapMap.set( group, this._groupMap );
-        }
+        let groupMap = this.getGroupMap( group );
         
-        this._spriteSheet = this._groupMap.get( filePath );
-        if( this._spriteSheet === undefined )
+        if( groupMap.get( filePath ) === undefined )
         {
             // Add an entry to the map as a 
             // place holder for future checks
-            this._groupMap.set( filePath, -1 );
+            groupMap.set( filePath, -1 );
 
             return true;
         }
@@ -66,19 +74,19 @@ class SpriteSheetManager
     }
     
     //
-    //  DESC: Load the glyph data from XML node
+    //  DESC: Get the loaded sprite sheet
     //
     get( group, filePath )
     {
-        this._groupMap = this.spriteSheetMapMap.get( group );
-        if( this._groupMap === undefined )
+        let groupMap = this.spriteSheetMapMap.get( group );
+        if( groupMap === undefined )
             throw new Error( `Sprite sheet group does not exist! (${group}).` );
             
-        this._data = this._groupMap.get( filePath );
-        if( this._data === undefined )
-            throw new Error( `Sprite sheet mesh file missing! (${filePath}).` );
+        let spriteSheet = groupMap.get( filePath );
+        if( spriteSheet === undefined || spriteSheet === -1 )
+            throw new Error( `Sprite sheet file missing! (${group}, ${filePath}).` );
         
-        return this._data;
+        return spriteSheet;
     }
     
     // 
@@ -86,12 +94,10 @@ class SpriteSheetManager
     //
     deleteGroup( group )
     {
-        this._groupAry = group;
-        if( !(group instanceof Array) )
-            this._groupAry = [group];
+        let groupAry = (group instanceof Array) ? group : [group];
 
-        for( let i = 0; i < this._groupAry.length; ++i )
-            this.spriteSheetMapMap.delete( this._groupAry[i] );
+        for( let i = 0; i < groupAry.length; ++i )
+            this.spriteSheetMapMap.delete( groupAry[i] );
     }
     
     //
@@ -99,8 +105,7 @@ class SpriteSheetManager
     //
     clear()
     {
-        if( this.spriteSheetMapMap.size )
-            this.spriteSheetMapMap.clear();
+        this.spriteSheetMapMap.clear();
     }
 }
 

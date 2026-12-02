@@ -14,7 +14,6 @@ import { strategyManager } from '../../../library/strategy/strategymanager';
 import { strategyLoader } from '../../../library/strategy/strategyloader';
 import { scriptSingleton } from '../../../library/script/scriptcomponent';
 import { highResTimer } from '../../../library/utilities/highresolutiontimer';
-import { spriteSheetManager } from '../../../library/managers/spritesheetmanager';
 import { assetHolder } from '../../../library/utilities/assetholder';
 import { GenericEvent } from '../../../library/common/genericevent';
 import * as genFunc from '../../../library/utilities/genfunc';
@@ -137,6 +136,5 @@ export function load()
         .then(() =>
         {
             assetHolder.deleteGroup( groupAry );
-            spriteSheetManager.deleteGroup( groupAry );
         })
 }

@@ -172,18 +172,12 @@ export class SpriteSheet
     //
     setGlyph( spriteSheet, glyphId )
     {
-        let glyph = this.glyphMap.get( glyphId );
-        if( glyph !== undefined )
-        {
-            if( spriteSheet.glyphAry === null )
-                spriteSheet.glyphAry = [];
-            
-            spriteSheet.glyphAry.push( glyph );
-        }
-        else
-        {
-            throw new Error( 'Glyph name is missing (' + glyphId + ')!' );
-        }
+        let glyph = this.findGlyph( glyphId );
+
+        if( spriteSheet.glyphAry === null )
+            spriteSheet.glyphAry = [];
+        
+        spriteSheet.glyphAry.push( glyph );
     }
     
     // 
@@ -205,31 +199,24 @@ export class SpriteSheet
     //
     copyTo( spriteSheet, strIdAry )
     {
-        if( strIdAry.length === 0 )
+        // Init the sprite sheet class when each glyph is defined in the object data
+        if( spriteSheet.glyphCount === 0 )
         {
-            spriteSheet.glyphAry = this.glyphAry;
+            for( let i = 0; i < strIdAry.length; ++i )
+                this.setGlyph( spriteSheet, strIdAry[i] );
         }
-        else if( this.glyphMap.size )
+        // Init the sprite sheet class with an animation that is one glyph defined with a format code
+        else
         {
-            // Init the sprite sheet class when each glyph is defined in the object data
-            if( spriteSheet.glyphCount === 0 )
+            // Should only be one entry
+            if( strIdAry.length === 1 )
             {
-                for( let i = 0; i < strIdAry.length; ++i )
-                    this.setGlyph( spriteSheet, strIdAry[i] );
+                for( let i = 0; i < spriteSheet.glyphCount; ++i )
+                    this.setGlyph( spriteSheet, strIdAry[0] + i );
             }
-            // Init the sprite sheet class with an animation that is one glyph defined with a format code
             else
             {
-                // Should only be one entry
-                if( strIdAry.length === 1 )
-                {
-                    for( let i = 0; i < spriteSheet.glyphCount; ++i )
-                        this.setGlyph( spriteSheet, strIdAry[0] + i );
-                }
-                else
-                {
-                    throw new Error( 'Sprite Sheet Incorrect configuration!' );
-                }
+                throw new Error( 'Sprite Sheet Incorrect configuration!' );
             }
         }
     }

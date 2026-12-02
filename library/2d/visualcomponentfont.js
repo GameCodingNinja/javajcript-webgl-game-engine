@@ -416,9 +416,11 @@ export class VisualComponentFont extends VisualComponentQuad
             if( this.vbo === null )
                 this.vbo = device.gl.createBuffer();
 
-            device.gl.bindBuffer( device.gl.ARRAY_BUFFER, this.vbo );
-            device.gl.bufferData( device.gl.ARRAY_BUFFER, gVertAry.subarray(0, this._vertAryIndex), device.gl.STATIC_DRAW );
-            device.gl.bindBuffer( device.gl.ARRAY_BUFFER, null );
+            // Bind through the manager so its bind cache stays in sync.
+            // DYNAMIC_DRAW because the text can change often (ex: a score)
+            vertexBufferManager.bindVBO( this.vbo );
+            device.gl.bufferData( device.gl.ARRAY_BUFFER, gVertAry.subarray(0, this._vertAryIndex), device.gl.DYNAMIC_DRAW );
+            vertexBufferManager.bindVBO( null );
             this.builtFontString = fontString;
 
             // All fonts share the same IBO because it's always the same and the only difference is it's length

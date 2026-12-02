@@ -67,7 +67,7 @@ GameState (base) → CommonState (menus) → TitleScreenState, Level1State
 ### Adding a New State / Level
 1. Add an `EGS_*` id in `statedefs.js` and its string in `CommonState.getLoadState()` and `GameState.getGameState()/getStateStr()`.
 2. Create the state class (extend `CommonState` if it shows menus). Fade in with `scriptSingleton.prepare( 'screen_fade', 0, 1, 500, stateDefs.ESE_FADE_GAME_STATE_CHANGE )`, call `super.update()` in `update()`, and write a `cleanUp()` that deletes only its own strategies (`strategyManager.deleteStrategy([...])`, never `clear()`), frees its object data groups and destroys its physics world.
-3. Export `ASSET_COUNT` and a `load()` that returns a promise (load object data group → physics → `strategyLoader.loadFromXml(...)` → delete temp `assetHolder`/`spriteSheetManager` groups). Use `return Promise.resolve();` when nothing loads.
+3. Export `ASSET_COUNT` and a `load()` that returns a promise (load object data group → physics → `strategyLoader.loadFromXml(...)` → delete temp `assetHolder` groups; `objectDataManager.loadGroup()` deletes its own sprite sheet data). Use `return Promise.resolve();` when nothing loads.
 4. Add the branch in `Game.doStateChange()` and in `LoadState.assetLoad()`.
 5. Register the data: groups in `dataListTable.json`, strategies in `strageyListTable.json`, physics in `physicsListTable.json`, and import loader XML with `raw-loader!`.
 

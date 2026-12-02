@@ -19,7 +19,6 @@ import { strategyLoader } from '../../../library/strategy/strategyloader';
 import { aiManager } from '../../../library/managers/aimanager';
 import { CommonState } from './commonstate';
 import { soundManager } from '../../../library/sound/soundmanager';
-import { spriteSheetManager } from '../../../library/managers/spritesheetmanager';
 import { assetHolder } from '../../../library/utilities/assetholder';
 import { GenericEvent } from '../../../library/common/genericevent';
 import { settings } from '../../../library/utilities/settings';
@@ -2774,6 +2773,5 @@ export function load()
         .then(() =>
         {
             assetHolder.deleteGroup( groupAry );
-            spriteSheetManager.deleteGroup( groupAry );
         })
 }

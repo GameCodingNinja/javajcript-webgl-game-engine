@@ -20,5 +20,9 @@ export class Texture
 
         // Texture size - mostly needed for 2D
         this.size = new Size;
+
+        // Texture filter and wrap it was loaded with (WebGL enums)
+        this.filter = 0;
+        this.wrap = 0;
     }
 }

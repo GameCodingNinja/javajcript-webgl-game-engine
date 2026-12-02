@@ -11,6 +11,17 @@ import { Point } from '../common/point';
 import { Size } from '../common/size';
 import { Quad2d } from '../common/quad2d';
 
+// The unique verts of a scaled frame's 8 quads, as quad index, vert index pairs
+const SCALED_FRAME_VERT_ARY = [
+    0,0, 0,1, 0,2, 0,3,
+    1,1, 1,2,
+    2,1, 2,3,
+    3,1, 3,3,
+    4,0, 4,3,
+    5,0, 5,3,
+    6,0,
+    7,0 ];
+
 class VertexBufferManager
 {
     constructor()
@@ -29,29 +40,41 @@ class VertexBufferManager
 
         // Current dynamic font IBO indices size
         this.currentMaxFontIndices = 0;
+
+        // Group of the dynamic font IBO
+        this.fontIBOGroup = null;
     }
 
     //
-    //  DESC: Load all the textures associated with this group
+    //  DESC: Get the group map from the passed in map, creating it if it doesn't exist
     //
-    createVBO( group, name, vertAry )
+    getGroupMap( mapMap, group )
     {
-        // Create the group map if it doesn't already exist
-        let groupMap = this.vertexBufMapMap.get( group );
+        let groupMap = mapMap.get( group );
         if( groupMap === undefined )
         {
             groupMap = new Map;
-            this.vertexBufMapMap.set( group, groupMap );
+            mapMap.set( group, groupMap );
         }
+
+        return groupMap;
+    }
+
+    //
+    //  DESC: Create a VBO from the vertex array, if one by this name doesn't exist
+    //
+    createVBO( group, name, vertAry )
+    {
+        let groupMap = this.getGroupMap( this.vertexBufMapMap, group );
 
         // See if this vertex buffer ID has already been created
         let vboID = groupMap.get( name );
         if( vboID === undefined )
         {
             vboID = device.gl.createBuffer();
-            device.gl.bindBuffer( device.gl.ARRAY_BUFFER, vboID );
+            this.bindVBO( vboID );
             device.gl.bufferData( device.gl.ARRAY_BUFFER, new Float32Array(vertAry), device.gl.STATIC_DRAW );
-            device.gl.bindBuffer( device.gl.ARRAY_BUFFER, null );
+            this.bindVBO( null );
 
             groupMap.set( name, vboID );
         }
@@ -60,31 +83,25 @@ class VertexBufferManager
     }
 
     //
-    //  DESC: Load all the textures associated with this group
+    //  DESC: Create an IBO from the index array, if one by this name doesn't exist
     //
     createIBO( group, name, indexAry, intAs8bit )
     {
-        // Create the group map if it doesn't already exist
-        let groupMap = this.indexBufMapMap.get( group );
-        if( groupMap === undefined )
-        {
-            groupMap = new Map;
-            this.indexBufMapMap.set( group, groupMap );
-        }
+        let groupMap = this.getGroupMap( this.indexBufMapMap, group );
 
-        // See if this vertex buffer ID has already been created
+        // See if this index buffer ID has already been created
         let iboID = groupMap.get( name );
         if( iboID === undefined )
         {
             iboID = device.gl.createBuffer();
-            device.gl.bindBuffer( device.gl.ELEMENT_ARRAY_BUFFER, iboID);
+            this.bindIBO( iboID );
 
             if( intAs8bit )
                 device.gl.bufferData( device.gl.ELEMENT_ARRAY_BUFFER, new Uint8Array(indexAry), device.gl.STATIC_DRAW );
             else
-            device.gl.bufferData( device.gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(indexAry), device.gl.STATIC_DRAW );
+                device.gl.bufferData( device.gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(indexAry), device.gl.STATIC_DRAW );
 
-            device.gl.bindBuffer( device.gl.ELEMENT_ARRAY_BUFFER, null );
+            this.bindIBO( null );
 
             groupMap.set( name, iboID );
         }
@@ -97,29 +114,26 @@ class VertexBufferManager
     //
     createDynamicFontIBO( group, name, indexAry, maxIndicies )
     {
-        // Create the group map if it doesn't already exist
-        let groupMap = this.indexBufMapMap.get( group );
-        if( groupMap === undefined )
-        {
-            groupMap = new Map;
-            this.indexBufMapMap.set( group, groupMap );
-        }
+        let groupMap = this.getGroupMap( this.indexBufMapMap, group );
 
-        // If it's not found, create the intex buffer and add it to the list
+        // If it's not found, create the index buffer and add it to the list
         let iboID = groupMap.get( name );
         if( iboID === undefined )
         {
             iboID = device.gl.createBuffer();
 
             groupMap.set( name, iboID );
+
+            // Remember the group so deleting it resets the index count
+            this.fontIBOGroup = group;
         }    
 
         // If the new indices are greater then the current, init the IBO with the newest
         if( maxIndicies > this.currentMaxFontIndices )
         {
-            device.gl.bindBuffer( device.gl.ELEMENT_ARRAY_BUFFER, iboID);
+            this.bindIBO( iboID );
             device.gl.bufferData( device.gl.ELEMENT_ARRAY_BUFFER, indexAry, device.gl.STATIC_DRAW );
-            device.gl.bindBuffer( device.gl.ELEMENT_ARRAY_BUFFER, null );
+            this.bindIBO( null );
 
             // Save the number of indices for later to compare and expand this size of this IBO
             this.currentMaxFontIndices = maxIndicies;
@@ -129,43 +143,28 @@ class VertexBufferManager
     }
 
     //
-    //  DESC: Create a scaled frame
+    //  DESC: Create a scaled frame VBO, if one by this name doesn't exist
     //
     createScaledFrame( group, name, scaledFrame, textureSize, glyphSize, frameSize, spriteSheetOffset, meshFileVertAry = null )
     {
-        // Create the group map if it doesn't already exist
-        let groupMap = this.vertexBufMapMap.get( group );
-        if( groupMap === undefined )
-        {
-            groupMap = new Map;
-            this.vertexBufMapMap.set( group, groupMap );
-        }
-        
         // See if this vertex buffer ID has already been created
-        let vboID = groupMap.get( name );
-        if( vboID === undefined )
-        {
-            let vertAry = [];
-            
-            // Generate the scaled frame
-            this.generateScaledFrame( vertAry, scaledFrame, textureSize, glyphSize, frameSize, spriteSheetOffset );
-            
-            if( meshFileVertAry !== null )
-                Array.prototype.push.apply( vertAry, meshFileVertAry );
-            
-            vboID = device.gl.createBuffer();
-            device.gl.bindBuffer( device.gl.ARRAY_BUFFER, vboID );
-            device.gl.bufferData( device.gl.ARRAY_BUFFER, new Float32Array(vertAry), device.gl.STATIC_DRAW );
-            device.gl.bindBuffer( device.gl.ARRAY_BUFFER, null );
+        let vboID = this.getVBO( group, name );
+        if( vboID !== null )
+            return vboID;
 
-            groupMap.set( name, vboID );
-        }
+        let vertAry = [];
+        
+        // Generate the scaled frame
+        this.generateScaledFrame( vertAry, scaledFrame, textureSize, glyphSize, frameSize, spriteSheetOffset );
+        
+        if( meshFileVertAry !== null )
+            Array.prototype.push.apply( vertAry, meshFileVertAry );
 
-        return vboID;
+        return this.createVBO( group, name, vertAry );
     }
     
     //
-    //  DESC: Create a scaled frame
+    //  DESC: Generate the unique verts of a scaled frame into the vertex array
     //
     generateScaledFrame( vertAry, scaledFrame, textureSize, glyphSize, frameSize, spriteSheetOffset )
     {
@@ -265,22 +264,8 @@ class VertexBufferManager
             quadBuf[7] );
 
         // Piece together the needed unique verts
-        Array.prototype.push.apply( vertAry, quadBuf[0].vert[0].data );
-        Array.prototype.push.apply( vertAry, quadBuf[0].vert[1].data );
-        Array.prototype.push.apply( vertAry, quadBuf[0].vert[2].data );
-        Array.prototype.push.apply( vertAry, quadBuf[0].vert[3].data );
-        Array.prototype.push.apply( vertAry, quadBuf[1].vert[1].data );
-        Array.prototype.push.apply( vertAry, quadBuf[1].vert[2].data );
-        Array.prototype.push.apply( vertAry, quadBuf[2].vert[1].data );
-        Array.prototype.push.apply( vertAry, quadBuf[2].vert[3].data );
-        Array.prototype.push.apply( vertAry, quadBuf[3].vert[1].data );
-        Array.prototype.push.apply( vertAry, quadBuf[3].vert[3].data );
-        Array.prototype.push.apply( vertAry, quadBuf[4].vert[0].data );
-        Array.prototype.push.apply( vertAry, quadBuf[4].vert[3].data );
-        Array.prototype.push.apply( vertAry, quadBuf[5].vert[0].data );
-        Array.prototype.push.apply( vertAry, quadBuf[5].vert[3].data );
-        Array.prototype.push.apply( vertAry, quadBuf[6].vert[0].data );
-        Array.prototype.push.apply( vertAry, quadBuf[7].vert[0].data );
+        for( let i = 0; i < SCALED_FRAME_VERT_ARY.length; i += 2 )
+            Array.prototype.push.apply( vertAry, quadBuf[SCALED_FRAME_VERT_ARY[i]].vert[SCALED_FRAME_VERT_ARY[i+1]].data );
     }
     
     //
@@ -332,9 +317,7 @@ class VertexBufferManager
     //
     deleteGroup( group )
     {
-        let groupAry = group;
-        if( !(group instanceof Array) )
-            groupAry = [group];
+        let groupAry = (group instanceof Array) ? group : [group];
 
         for( let grp = 0; grp < groupAry.length; ++grp )
         {
@@ -357,13 +340,17 @@ class VertexBufferManager
                 
                 this.indexBufMapMap.delete( group );
             }
+
+            // The dynamic font IBO is gone, so the next font has to fill a new one
+            if( group === this.fontIBOGroup )
+                this.currentMaxFontIndices = 0;
         }
     }
     
     //
-    //  DESC: See if a VBO already exists
+    //  DESC: Get the VBO if it exists, null if it doesn't
     //
-    isVBO( group, name )
+    getVBO( group, name )
     {
         // See if the group exists
         let groupMap = this.vertexBufMapMap.get( group );
@@ -371,19 +358,19 @@ class VertexBufferManager
             return null;
 
         // See if this vertex buffer ID has already been created
-        let vboId = groupMap.get( name );
-        if( vboId === undefined )
+        let vboID = groupMap.get( name );
+        if( vboID === undefined )
             return null;
 
-        return vboId;
+        return vboID;
     }
 
     //
-    //  DESC: Bind the buffers
+    //  DESC: Bind the VBO, keeping the bind cache in sync
     //
-    bind( vbo, ibo )
+    bindVBO( vbo )
     {
-        if( this.currentVBO != vbo )
+        if( this.currentVBO !== vbo )
         {
             // save the current binding
             this.currentVBO = vbo;
@@ -391,8 +378,14 @@ class VertexBufferManager
             // Have OpenGL bind this buffer now
             device.gl.bindBuffer( device.gl.ARRAY_BUFFER, vbo );
         }
+    }
 
-        if( this.currentIBO != ibo )
+    //
+    //  DESC: Bind the IBO, keeping the bind cache in sync
+    //
+    bindIBO( ibo )
+    {
+        if( this.currentIBO !== ibo )
         {
             // save the current binding
             this.currentIBO = ibo;
@@ -401,9 +394,18 @@ class VertexBufferManager
             device.gl.bindBuffer( device.gl.ELEMENT_ARRAY_BUFFER, ibo );
         }
     }
-    
+
     //
     //  DESC: Bind the buffers
+    //
+    bind( vbo, ibo )
+    {
+        this.bindVBO( vbo );
+        this.bindIBO( ibo );
+    }
+    
+    //
+    //  DESC: Unbind the buffers and reset the cache
     //
     unbind()
     {

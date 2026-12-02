@@ -66,7 +66,7 @@ GameState (base) → StartUpState, RunState
 
 ### Adding Run State Content
 1. Add object data to `runDataList.lst` (the `(run)` group in `dataListTable.json`). Add nodes to `data/objects/strategy/run/run.loader`, or new strategies under `data/objects/strategy/run/` registered in `strageyListTable.json` when their nodes need a `.strategy` file.
-2. Load them in `runstate.js`'s exported `load()` (load object data group → `strategyLoader.loadFromXml(...)` with loader XML imported via `raw-loader!` → delete the temp `assetHolder`/`spriteSheetManager` groups). `StartUpState` calls it, so the progress bar covers it: update both startup asset counts.
+2. Load them in `runstate.js`'s exported `load()` (load object data group → `strategyLoader.loadFromXml(...)` with loader XML imported via `raw-loader!` → delete the temp `assetHolder` groups; `objectDataManager.loadGroup()` deletes its own sprite sheet data). `StartUpState` calls it, so the progress bar covers it: update both startup asset counts.
 3. Activate the strategies in the `RunState` constructor before its one-time `strategyManager.update()`.
 4. Register new script modules in the `StartUpState` constructor.
 5. To add physics: a physics list table (`physicsWorldManager.loadListTableFromObj()` in `StartUpState`), `physicsWorldManager.loadWorldGroup2D()` in `load()`, and a `RunState.physics()` that steps the world while `!menuManager.active` (see `gameTemplate`'s `Level1State`).

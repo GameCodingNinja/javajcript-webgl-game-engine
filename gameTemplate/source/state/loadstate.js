@@ -16,7 +16,6 @@ import { strategyManager } from '../../../library/strategy/strategymanager';
 import { strategyLoader } from '../../../library/strategy/strategyloader';
 import { highResTimer } from '../../../library/utilities/highresolutiontimer';
 import { scriptSingleton } from '../../../library/script/scriptcomponent';
-import { spriteSheetManager } from '../../../library/managers/spritesheetmanager';
 import { assetHolder } from '../../../library/utilities/assetholder';
 import { GenericEvent } from '../../../library/common/genericevent';
 import * as genFunc from '../../../library/utilities/genfunc';
@@ -71,7 +70,6 @@ export class LoadState extends GameState
             .then(() =>
             {
                 assetHolder.deleteGroup( groupAry );
-                spriteSheetManager.deleteGroup( groupAry );
             })
 
             // Last thing to do is call the preload complete function

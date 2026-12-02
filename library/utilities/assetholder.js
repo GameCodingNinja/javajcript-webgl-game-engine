@@ -13,21 +13,31 @@ class AssetHolder
         this.loadMapMap = new Map;
     }
 
+    //
+    //  DESC: Get the group map, creating it if it doesn't exist
+    //
+    getGroupMap( group )
+    {
+        let groupMap = this.loadMapMap.get( group );
+        if( groupMap === undefined )
+        {
+            groupMap = new Map;
+            this.loadMapMap.set( group, groupMap );
+        }
+
+        return groupMap;
+    }
+
     // 
     //  DESC: Set the data
     //
     set( group, name, data = null )
     {
-        this._groupMap = this.loadMapMap.get( group );
-        if( this._groupMap === undefined )
-        {
-            this._groupMap = new Map;
-            this.loadMapMap.set( group, this._groupMap );
-        }
+        let groupMap = this.getGroupMap( group );
 
-        this._asset = this._groupMap.get( name );
-        if( this._asset === undefined || this._asset === -1 )
-            this._groupMap.set( name, data );
+        let asset = groupMap.get( name );
+        if( asset === undefined || asset === -1 )
+            groupMap.set( name, data );
     }
     
     // 
@@ -35,19 +45,13 @@ class AssetHolder
     //
     allowLoad( group, name )
     {
-        this._groupMap = this.loadMapMap.get( group );
-        if( this._groupMap === undefined )
-        {
-            this._groupMap = new Map;
-            this.loadMapMap.set( group, this._groupMap );
-        }
+        let groupMap = this.getGroupMap( group );
         
-        this._asset = this._groupMap.get( name );
-        if( this._asset === undefined )
+        if( groupMap.get( name ) === undefined )
         {
             // Add an entry to the map as a 
             // place holder for future checks
-            this._groupMap.set( name, -1 );
+            groupMap.set( name, -1 );
 
             return true;
         }
@@ -60,15 +64,15 @@ class AssetHolder
     //
     get( group, name )
     {
-        this._groupMap = this.loadMapMap.get( group );
-        if( this._groupMap === undefined )
+        let groupMap = this.loadMapMap.get( group );
+        if( groupMap === undefined )
             throw new Error( `Group does not exist! (${group}).` );
             
-        this._data = this._groupMap.get( name );
-        if( this._data === undefined || this._data === -1 )
+        let data = groupMap.get( name );
+        if( data === undefined || data === -1 )
             throw new Error( `Data does not exist! (${name}).` );
         
-        return this._data;
+        return data;
     }
     
     // 
@@ -76,12 +80,10 @@ class AssetHolder
     //
     deleteGroup( group )
     {
-        this._groupAry = group;
-        if( !(group instanceof Array) )
-            this._groupAry = [group];
+        let groupAry = (group instanceof Array) ? group : [group];
 
-        for( let i = 0; i < this._groupAry.length; ++i )
-            this.loadMapMap.delete( this._groupAry[i] );
+        for( let i = 0; i < groupAry.length; ++i )
+            this.loadMapMap.delete( groupAry[i] );
     }
     
     // 
@@ -89,8 +91,7 @@ class AssetHolder
     //
     clear()
     {
-        if( this.loadMapMap.size )
-            this.loadMapMap.clear();
+        this.loadMapMap.clear();
     }
 }
 

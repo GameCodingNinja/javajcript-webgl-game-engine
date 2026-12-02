@@ -48,7 +48,7 @@ class ObjectDataManager extends ManagerBase
     /**
      * Load all XML's associated with this group
      * @param {string|string[]} group - Group name or array of group names to load
-     * @returns {Promise<number>} Promise that resolves when loading is complete
+     * @returns {Promise<void>} Promise that resolves when loading is complete
      */
     loadGroup( group )
     {
@@ -57,7 +57,9 @@ class ObjectDataManager extends ManagerBase
 
         return super.loadGroupAry( 'Object data list', this.objectDataMapMap, groupAry )
             .then(() => this.loadAssets( groupAry ))
-            .then(() => this.createFromData( groupAry ));
+            .then(() => this.createFromData( groupAry ))
+            // The sprite sheet data is only needed to create the objects
+            .then(() => spriteSheetManager.deleteGroup( groupAry ));
     }
 
     /**

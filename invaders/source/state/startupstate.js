@@ -15,7 +15,6 @@ import { menuManager } from '../../../library/gui/menumanager';
 import { cameraManager } from '../../../library/managers/cameramanager';
 import { signalManager } from '../../../library/managers/signalmanager';
 import { soundManager } from '../../../library/sound/soundmanager';
-import { spriteSheetManager } from '../../../library/managers/spritesheetmanager';
 import { objectDataManager } from '../../../library/objectdatamanager/objectdatamanager';
 import { strategyManager } from '../../../library/strategy/strategymanager';
 import { strategyLoader } from '../../../library/strategy/strategyloader';
@@ -151,7 +150,6 @@ export class StartUpState extends GameState
         .then(() =>
         {
             assetHolder.deleteGroup( groupAry );
-            spriteSheetManager.deleteGroup( groupAry );
         })
 
         // Last thing to do is call the preload complete function
@@ -342,7 +340,6 @@ export class StartUpState extends GameState
         .then(() =>
         {
             assetHolder.deleteGroup( groupAry );
-            spriteSheetManager.deleteGroup( groupAry );
         })
 
         // Time out to give it a few cycles to update the last value

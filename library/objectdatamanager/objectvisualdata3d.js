@@ -100,7 +100,7 @@ export class ObjectVisualData3D extends iObjectVisualData
                 
                 let textPath = this.meshGrp.uniqueTexturePathAry[textIndex].path;
                 
-                this.meshGrp.meshAry[i].textureAry.push( textureManager.get( group, textPath ) );
+                this.meshGrp.meshAry[i].textureAry.push( textureManager.get( group, textPath, this.textureFilter, this.textureWrap ) );
             }
         }
     }
