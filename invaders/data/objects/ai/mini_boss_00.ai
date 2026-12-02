@@ -3,11 +3,11 @@
 
     <node name="AI_MiniBoss00">
 
-        <head script="AI_MiniBoss00_Head"/>
+        <head script="AI_Enemy_Head"/>
 
         <node>
 
-            <composite script="AI_Composite" condition="all_success"/>
+            <composite condition="all_success"/>
 
             <node>
 
@@ -15,9 +15,10 @@
 
             </node>
 
+            <!-- Fly across the map, dropping mines in the path of a player chasing it -->
             <node>
 
-                <composite script="AI_Composite" condition="all_success"/>
+                <composite condition="parallel" policy="main"/>
 
                 <node>
 
@@ -25,6 +26,11 @@
 
                 </node>
 
+                <node>
+
+                    <leaf script="AI_MiniBoss00_DropMines"/>
+
+                </node>
 
             </node>
 

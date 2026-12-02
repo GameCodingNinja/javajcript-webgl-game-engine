@@ -36,6 +36,7 @@ import * as pest01scripts from '../scripts/pest01scripts';
 import * as miniboss00scripts from '../scripts/miniboss00scripts';
 import * as miniboss01scripts from '../scripts/miniboss01scripts';
 import * as boss00scripts from '../scripts/boss00scripts';
+import * as aidata from '../scripts/aidata';
 import * as wreck00aiscripts from '../scripts/wreck00aiscripts';
 import * as pest00aiscripts from '../scripts/pest00aiscripts';
 import * as pest01aiscripts from '../scripts/pest01aiscripts';
@@ -44,7 +45,6 @@ import * as miniboss01aiscripts from '../scripts/miniboss01aiscripts';
 import * as boss00aiscripts from '../scripts/boss00aiscripts';
 import * as keybindMenuScripts from '../scripts/keybindmenuscripts';
 import * as settingsMenuScripts from '../scripts/settingsmenuscripts';
-import * as aiBaseScripts from '../scripts/aibasescripts';
 import { isMobile } from '../../../library/system/device';
 import { platform } from '../../../library/system/platform';
 import * as stateDefs from './statedefs';
@@ -102,6 +102,7 @@ export class StartUpState extends GameState
         miniboss00scripts.loadScripts();
         miniboss01scripts.loadScripts();
         boss00scripts.loadScripts();
+        aidata.loadScripts();
         wreck00aiscripts.loadScripts();
         pest00aiscripts.loadScripts();
         pest01aiscripts.loadScripts();
@@ -110,7 +111,6 @@ export class StartUpState extends GameState
         boss00aiscripts.loadScripts();
         keybindMenuScripts.loadScripts();
         settingsMenuScripts.loadScripts();
-        aiBaseScripts.loadScripts();
                 
         // Set the default camera
         // NOTE: Can only call this after Camera Manager has been loaded

@@ -3,13 +3,16 @@
 //  DESC:      AI data shared by all the enemy AI scripts
 //             References to the level's game objects, filled the first time an AI head runs.
 //             Only references go here: state that changes goes on the sprite (per enemy)
-//             or in the enemy's own module (per enemy type, ex: pest01's gSwarm).
+//             or in the tree's group (per enemy type, ex: pest01's swarm).
+//             Also the head every enemy AI tree uses (AI_Enemy_Head).
 //
 
 "use strict";
 
 import { strategyManager } from '../../../library/strategy/strategymanager';
 import { soundManager } from '../../../library/sound/soundmanager';
+import { scriptManager } from '../../../library/script/scriptmanager';
+import { AIHead } from '../../../library/node/aihead';
 
 export const gAIData = {
     playerShipStrategy: null,
@@ -59,4 +62,32 @@ export function clearAIData()
     gAIData.enemy = null;
     gAIData.enemyShotStrategy = null;
     gAIData.groupPlayer = null;
+}
+
+//
+//  DESC: The head (root) node of every enemy AI tree: shares gAIData with the tree and fills it the first time
+//
+class AI_Enemy_Head extends AIHead
+{
+    constructor( nodeData )
+    {
+        super( nodeData, gAIData );
+    }
+
+    // 
+    //  DESC: Handle post load init
+    //
+    init()
+    {
+        initAIData();
+    }
+}
+
+// 
+//  DESC: Load scripts
+//
+export function loadScripts()
+{
+    scriptManager.set( 'AI_Enemy_Head',
+        ( nodeData ) => { return new AI_Enemy_Head( nodeData ); } );
 }

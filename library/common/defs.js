@@ -155,7 +155,9 @@ export const EAIB_NULL           = 0,
              EAIB_HEAD           = 1,
              EAIB_COMPOSITE      = 2,
              EAIB_DECORATOR      = 3,
-             EAIB_LEAF_TASK      = 4;
+             EAIB_LEAF_TASK      = 4,
+             EAIB_CONDITION      = 5,
+             EAIB_WAIT           = 6;
 
 // EAIType
 export const EAIT_NULL           = 0,
@@ -164,7 +166,10 @@ export const EAIT_NULL           = 0,
              EAIT_REPEATER       = 3,
              EAIT_INVERTER       = 4,
              EAIT_ALWAYS_SUCCEED = 5,
-             EAIT_ALWAYS_FAIL    = 6;
+             EAIT_ALWAYS_FAIL    = 6,
+             EAIT_PARALLEL       = 7,
+             EAIT_TIMEOUT        = 8,
+             EAIT_COOLDOWN       = 9;
 
 // EAICondition
 export const EAIC_NULL           = 0,
@@ -172,7 +177,10 @@ export const EAIC_NULL           = 0,
              EAIC_UNTIL_FAILURE  = 2,
              EAIC_ALL_SUCCESS    = 3,
              EAIC_ALL_FAILURE    = 4,
-             EAIC_UNTIL_COUNT    = 5;
+             EAIC_UNTIL_COUNT    = 5,
+             EAIC_MAIN           = 6,   // Parallel policies: the first child decides, the rest run in the background
+             EAIC_ALL            = 7,   // ...every child has to succeed
+             EAIC_ANY            = 8;   // ...the first child to finish decides
 
 export const CULL_NULL    = 0,
              CULL_FULL    = 1,

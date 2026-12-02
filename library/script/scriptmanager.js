@@ -34,6 +34,14 @@ class ScriptManager
     }
     
     //
+    //  DESC: Is a script by this name registered?
+    //
+    has( name )
+    {
+        return this.scriptMap.has( name );
+    }
+    
+    //
     //  DESC: Get the script by name
     //
     get( name )

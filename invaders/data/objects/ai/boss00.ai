@@ -3,11 +3,11 @@
 
     <node name="AI_Boss00">
 
-        <head script="AI_Boss00_Head"/>
+        <head script="AI_Enemy_Head"/>
 
         <node>
 
-            <composite script="AI_Composite" condition="all_success"/>
+            <composite condition="all_success"/>
 
             <node>
 
@@ -15,29 +15,174 @@
 
             </node>
 
+            <!-- Attack the building it's over (or hold over an empty spot), then fly to another one, for ever -->
             <node>
 
-                <leaf script="AI_Boss00_DestroyBuilding"/>
-
-            </node>
-
-            <node>
-
-                <decorator script="AI_Decorator" type="repeater"/>
+                <decorator type="repeater"/>
 
                 <node>
 
-                    <composite script="AI_Composite" condition="all_success"/>
+                    <composite condition="all_success"/>
 
                     <node>
 
-                        <leaf script="AI_Boss00_PickAndMoveToBuilding"/>
+                        <composite condition="until_success"/>
+
+                        <!-- Over a building: attack it -->
+                        <node>
+
+                            <composite condition="all_success"/>
+
+                            <node>
+
+                                <condition script="AI_Boss00_OverBuilding"/>
+
+                            </node>
+
+                            <node>
+
+                                <leaf script="AI_Boss00_StartAttack"/>
+
+                            </node>
+
+                            <!-- Beam the building, unless the player empties the hit bar (checked every frame) -->
+                            <node>
+
+                                <composite condition="until_success" reactive="true"/>
+
+                                <!-- Interrupted: the building is saved. Retract the beam and pause so the player sees the change. -->
+                                <node>
+
+                                    <composite condition="all_success"/>
+
+                                    <node>
+
+                                        <condition script="AI_Boss00_Interrupted"/>
+
+                                    </node>
+
+                                    <node>
+
+                                        <leaf script="AI_Boss00_SaveBuilding"/>
+
+                                    </node>
+
+                                    <node>
+
+                                        <composite condition="parallel" policy="all"/>
+
+                                        <node>
+
+                                            <leaf script="AI_Boss00_RetractBeam"/>
+
+                                        </node>
+
+                                        <node>
+
+                                            <wait time="1000"/>
+
+                                        </node>
+
+                                    </node>
+
+                                    <node>
+
+                                        <leaf script="AI_Boss00_EndAttack"/>
+
+                                    </node>
+
+                                </node>
+
+                                <!-- Widen the beam, then destroy the building, firing missiles the whole time -->
+                                <node>
+
+                                    <composite condition="all_success"/>
+
+                                    <node>
+
+                                        <composite condition="parallel" policy="main"/>
+
+                                        <node>
+
+                                            <composite condition="all_success"/>
+
+                                            <node>
+
+                                                <leaf script="AI_Boss00_GrowBeam"/>
+
+                                            </node>
+
+                                            <node>
+
+                                                <leaf script="AI_Boss00_Destroy"/>
+
+                                            </node>
+
+                                        </node>
+
+                                        <node>
+
+                                            <leaf script="AI_Boss00_Shoot"/>
+
+                                        </node>
+
+                                    </node>
+
+                                    <node>
+
+                                        <leaf script="AI_Boss00_RetractBeam"/>
+
+                                    </node>
+
+                                    <node>
+
+                                        <leaf script="AI_Boss00_EndAttack"/>
+
+                                    </node>
+
+                                </node>
+
+                            </node>
+
+                        </node>
+
+                        <!-- Over an empty spot (no building free, or it's moving around a few left): hold there a few
+                             seconds, firing missiles -->
+                        <node>
+
+                            <composite condition="all_success"/>
+
+                            <node>
+
+                                <leaf script="AI_Boss00_StartHold"/>
+
+                            </node>
+
+                            <node>
+
+                                <composite condition="parallel" policy="main"/>
+
+                                <node>
+
+                                    <wait time="2000" timeMax="4000"/>
+
+                                </node>
+
+                                <node>
+
+                                    <leaf script="AI_Boss00_Shoot"/>
+
+                                </node>
+
+                            </node>
+
+                        </node>
 
                     </node>
 
                     <node>
 
-                        <leaf script="AI_Boss00_DestroyBuilding"/>
+                        <leaf script="AI_Boss00_PickAndMoveToBuilding"/>
 
                     </node>
 

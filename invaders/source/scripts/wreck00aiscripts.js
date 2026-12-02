@@ -13,51 +13,11 @@ import * as genFunc from '../../../library/utilities/genfunc';
 import * as defs from '../../../library/common/defs';
 import * as easing from '../../../library/utilities/easingfunc';
 import * as gameDefs from '../state/gamedefs';
-import { gAIData, initAIData } from './aidata';
+import { gAIData } from './aidata';
 
 // Easing functions, made once: each easing.getX() call creates a new function
 var gSineInOut = easing.getSineInOut();
 var gSineOut = easing.getSineOut();
-
-// Building lock cap shared by every wreck00: once WRECK00_MAX_LOCKS are locked (gCapReached), no new lock until all of
-// them have cleared (shot down or building destroyed), then for WRECK00_LOCK_COOLDOWN more (gLockCooldown, ms). Both are
-// updated once a frame by the first wreck00 head to run (frame token gLockFrame).
-var gCapReached = false;
-var gLockCooldown = 0;
-var gLockFrame = -1;
-
-// 
-//  DESC: Clear the building lock cap and cooldown (Level1State restartGame() and cleanUp())
-//
-export function clearLockCooldown()
-{
-    gCapReached = false;
-    gLockCooldown = 0;
-}
-
-// 
-//  DESC: Number of living wreck00 with a building locked (heading to it, descending on it or shaking it)
-//
-function countLocks()
-{
-    let count = 0;
-    for( let i = 0; i < gAIData.enemy.length; ++i )
-    {
-        if( gAIData.enemy[i].userId === gameDefs.WRECK00_SHIP_ID && gAIData.enemy[i].get().collisionComponent.enable &&
-            gAIData.enemy[i].get().targetBuilding )
-            count++;
-    }
-
-    return count;
-}
-
-// 
-//  DESC: Can a wreck00 lock onto a building? Not while the cap is reached or during the cooldown after it cleared
-//
-function canLock()
-{
-    return !gCapReached && (gLockCooldown <= 0) && (countLocks() < gameDefs.WRECK00_MAX_LOCKS);
-}
 
 // Shapes of a roam leg's path (AI_Wreck00_Roam.pickPathShape())
 const WRECK00_PATH_STRAIGHT = 0,
@@ -67,22 +27,115 @@ const WRECK00_PATH_STRAIGHT = 0,
 
 
 //
+//  DESC: The wreck00 group (one for every wreck00, aiManager runs update() once a frame): the building lock cap.
+//        Once WRECK00_MAX_LOCKS are locked (capReached), no new lock until all of them have cleared (shot down or
+//        building destroyed), then for WRECK00_LOCK_COOLDOWN more (lockCooldown, ms).
+//
+class AI_Wreck00_Group
+{
+    constructor()
+    {
+        this.capReached = false;
+        this.lockCooldown = 0;
+    }
+
+    // 
+    //  DESC: Once a frame: when all the capped locks have cleared, start the cooldown
+    //
+    update()
+    {
+        if( this.capReached )
+        {
+            if( this.countLocks() === 0 )
+            {
+                this.capReached = false;
+                this.lockCooldown = gameDefs.WRECK00_LOCK_COOLDOWN;
+            }
+        }
+        else if( this.lockCooldown > 0 )
+        {
+            this.lockCooldown -= highResTimer.elapsedTime;
+        }
+    }
+
+    // 
+    //  DESC: Clear the building lock cap and cooldown (Level1State restartGame(), through aiManager.clearGroups())
+    //
+    clear()
+    {
+        this.capReached = false;
+        this.lockCooldown = 0;
+    }
+
+    // 
+    //  DESC: Number of living wreck00 with a building locked (heading to it, descending on it or shaking it)
+    //
+    countLocks()
+    {
+        let count = 0;
+        for( let i = 0; i < gAIData.enemy.length; ++i )
+        {
+            if( gAIData.enemy[i].userId === gameDefs.WRECK00_SHIP_ID && gAIData.enemy[i].get().collisionComponent.enable &&
+                gAIData.enemy[i].get().targetBuilding )
+                count++;
+        }
+
+        return count;
+    }
+
+    // 
+    //  DESC: Can a wreck00 lock onto a building? Not while the cap is reached or during the cooldown after it cleared
+    //
+    canLock()
+    {
+        return !this.capReached && (this.lockCooldown <= 0) && (this.countLocks() < gameDefs.WRECK00_MAX_LOCKS);
+    }
+}
+
+//
 //  DESC: AI Wreck00 base class
 //
 class AI_Wreck00_base extends aiNode
 {
-    constructor( nodeData )
+    constructor( nodeData, headNode, sprite )
     {
         super( nodeData );
+
+        this.data = headNode.data;
+        this.group = headNode.group;
+        this.sprite = sprite;
+    }
+}
+
+//
+//  DESC: AI Leaf (task) node script. Shoot at the player, once it's fully in view, slowly while roaming, faster once
+//        it has locked onto a building (sprite.shoot_player_time), fastest while it shakes the building. Runs in the
+//        background next to the other leaves (a parallel); never ends.
+//
+class AI_Wreck00_Shoot extends AI_Wreck00_base
+{
+    constructor( nodeData, headNode, sprite )
+    {
+        super( nodeData, headNode, sprite );
+
+        this.state = defs.EAIS_ACTIVE;
+    }
+
+    // 
+    //  DESC: Reset the node
+    //
+    reset()
+    {
+        this.state = defs.EAIS_ACTIVE;
     }
 
     // 
     //  DESC: Shoot at the player
     //
-    shootPlayer( shootTime )
+    evaluate()
     {
-        // Shoot at the player
-        if( this.data.playerShipSprite.collisionComponent.enable)
+        if( this.data.playerShipSprite.collisionComponent.enable &&
+            (this.sprite.pos.y + this.sprite.parentNode.radius) < settings.deviceRes_half.h )
         {
             this.sprite.shootTime -= highResTimer.elapsedTime;
 
@@ -99,79 +152,13 @@ class AI_Wreck00_base extends aiNode
                         this.data.groupPlayer.play( 'wreck00_gun' );
                     }
 
-                    this.sprite.shootTime = highResTimer.elapsedTime + shootTime;
+                    this.sprite.shootTime = highResTimer.elapsedTime +
+                        (this.sprite.shakingBuilding ? gameDefs.destroy_building_shooter_time : this.sprite.shoot_player_time);
                 }
             }
         }
-    }
 
-}
-
-//
-//  DESC: AI Wreck00 head (root) node base class script
-//        Only supports one child
-//
-class AI_Wreck00_Head extends aiNode
-{
-    constructor( nodeData )
-    {
-        super( nodeData );
-
-        this.data = gAIData;
-        this.state = defs.EAIS_INIT;
-    }
-    
-    // 
-    //  DESC: Handle post load init
-    //
-    init()
-    {
-        initAIData();
-    }
-
-    // 
-    //  DESC: Recycle the script
-    //
-    recycle()
-    {
-        // Initialize the tree by doing a reset
-        this.resetTree();
-    }
-
-    // 
-    //  DESC: Execute the children
-    //
-    execute()
-    {
-        if( this.state === defs.EAIS_INIT )
-        {
-            this.init();
-            this.state = defs.EAIS_ACTIVE;
-        }
-
-        // Shared building lock cap, once a frame: when all the capped locks have cleared, start the cooldown
-        if( gLockFrame !== highResTimer.lastTime )
-        {
-            gLockFrame = highResTimer.lastTime;
-            if( gCapReached )
-            {
-                if( countLocks() === 0 )
-                {
-                    gCapReached = false;
-                    gLockCooldown = gameDefs.WRECK00_LOCK_COOLDOWN;
-                }
-            }
-            else if( gLockCooldown > 0 )
-            {
-                gLockCooldown -= highResTimer.elapsedTime;
-            }
-        }
-
-        // Returning SUCCESS or FAILURE terminates the execution of this behavioral tree
-        if( this.nodeAry[0].evaluate() != defs.EAIS_ACTIVE )
-            return true;
-
-        return false;
+        return this.state;
     }
 }
 
@@ -183,10 +170,8 @@ class AI_Wreck00_Descend extends AI_Wreck00_base
 {
     constructor( nodeData, headNode, sprite )
     {
-        super( nodeData );
+        super( nodeData, headNode, sprite );
 
-        this.data = headNode.data;
-        this.sprite = sprite;
         this.state = defs.EAIS_INIT;
         this.easingY = new easing.valueTo;
     }
@@ -238,10 +223,6 @@ class AI_Wreck00_Descend extends AI_Wreck00_base
             this.easingY.execute();
             this.sprite.setPosXYZ( this.sprite.pos.x, this.easingY.getValue() );
 
-            // Shoot at the player once it's in view
-            if( (this.sprite.pos.y + this.sprite.parentNode.radius) < settings.deviceRes_half.h )
-                this.shootPlayer( this.sprite.shoot_player_time );
-
             if( this.easingY.isFinished() )
             {
                 this.state = defs.EAIS_SUCCESS;
@@ -260,12 +241,10 @@ class AI_Wreck00_Roam extends AI_Wreck00_base
 {
     constructor( nodeData, headNode, sprite )
     {
-        super( nodeData );
+        super( nodeData, headNode, sprite );
 
         this.easingX = new easing.valueTo;
         this.easingY = new easing.valueTo;
-        this.data = headNode.data;
-        this.sprite = sprite;
     }
 
     // 
@@ -396,9 +375,6 @@ class AI_Wreck00_Roam extends AI_Wreck00_base
                     this.sprite.incPosXYZ( -(gameDefs.GAMEPLAY_LOOPING_WRAP_DIST * 2) );
             }
 
-            // Shoot at the player
-            this.shootPlayer( this.sprite.shoot_player_time );
-
             if( this.easingX.isFinished() && this.easingY.isFinished() )
             {
                 // Start the next move from the Y without the hover bob, so the bob carries on smoothly (the path
@@ -434,14 +410,14 @@ class AI_Wreck00_Roam extends AI_Wreck00_base
                     {
                         // Should we target lock on a building? Capped, so a crowd of wreck00 doesn't attack the
                         // buildings all at once
-                        if( canLock() && (Math.random() < gameDefs.WRECK00_LOCK_CHANCE) )
+                        if( this.group.canLock() && (Math.random() < gameDefs.WRECK00_LOCK_CHANCE) )
                         {
                             // Set the target building
                             this.sprite.targetBuilding = this._targetBuilding;
 
                             // Reached the cap: no more locks until they've all cleared, then the cooldown
-                            if( countLocks() >= gameDefs.WRECK00_MAX_LOCKS )
-                                gCapReached = true;
+                            if( this.group.countLocks() >= gameDefs.WRECK00_MAX_LOCKS )
+                                this.group.capReached = true;
 
                             // Use shortest path considering map wrapping
                             this._deltaX = genFunc.wrapDelta( this.sprite.targetBuilding.pos.x - this.sprite.pos.x, gameDefs.GAMEPLAY_LOOPING_WRAP_DIST * 2 );
@@ -488,10 +464,8 @@ class AI_Wreck00_DescendToBuilding extends AI_Wreck00_base
 {
     constructor( nodeData, headNode, sprite )
     {
-        super( nodeData );
+        super( nodeData, headNode, sprite );
 
-        this.data = headNode.data;
-        this.sprite = sprite;
         this.easingY = new easing.valueTo;
     }
 
@@ -523,9 +497,8 @@ class AI_Wreck00_DescendToBuilding extends AI_Wreck00_base
             this.easingY.execute();
             this.sprite.setPosXYZ( this.sprite.pos.x, this.easingY.getValue() );
 
-            // Shoot at the player
+            // Shoot at the player faster from here on (AI_Wreck00_Shoot)
             this.sprite.shoot_player_time = gameDefs.aggressive_shooter_time;
-            this.shootPlayer( this.sprite.shoot_player_time );
 
             if( this.easingY.isFinished() )
             {
@@ -547,10 +520,8 @@ class AI_Wreck00_DestroyBuilding extends AI_Wreck00_base
 {
     constructor( nodeData, headNode, sprite )
     {
-        super( nodeData );
+        super( nodeData, headNode, sprite );
 
-        this.data = headNode.data;
-        this.sprite = sprite;
         this.shakeLevel = [[-1, 1, 0, 1, -1], [-2, 2, 0, 2, -2], [-3, 3, 0, 3, -3], [-4, 4, 0, 4, -4], [-5, 5, 0, 5, -5]];
     }
 
@@ -575,9 +546,6 @@ class AI_Wreck00_DestroyBuilding extends AI_Wreck00_base
         if( this.state === defs.EAIS_ACTIVE )
         {
             this.shakeTime -= highResTimer.elapsedTime;
-
-            // Shoot at the player
-            this.shootPlayer( gameDefs.destroy_building_shooter_time );
 
             // Cache the building's resting position before shaking it. Cached on the sprite
             // so the death script can restore a building caught mid-attack.
@@ -653,8 +621,11 @@ class AI_Wreck00_DestroyBuilding extends AI_Wreck00_base
 export function loadScripts()
 {
     // Wreck00 AI functions
-    scriptManager.set( 'AI_Wreck00_Head',
-        ( nodeData ) => { return new AI_Wreck00_Head( nodeData ); } );
+    scriptManager.set( 'AI_Wreck00_Group',
+        () => { return new AI_Wreck00_Group(); } );
+
+    scriptManager.set( 'AI_Wreck00_Shoot',
+        ( nodeData, headNode, sprite ) => { return new AI_Wreck00_Shoot( nodeData, headNode, sprite ); } );
 
     scriptManager.set( 'AI_Wreck00_Descend',
         ( nodeData, headNode, sprite ) => { return new AI_Wreck00_Descend( nodeData, headNode, sprite ); } );

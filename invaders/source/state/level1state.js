@@ -36,8 +36,6 @@ import * as touchevent from '../../../library/common/touchevent';
 import * as stateDefs from './statedefs';
 import * as gameDefs from './gamedefs';
 import * as aidata from '../scripts/aidata';
-import * as pest01aiscripts from '../scripts/pest01aiscripts';
-import * as wreck00aiscripts from '../scripts/wreck00aiscripts';
 
 // AI_Wreck00 AI_Pest00 AI_Pest01 AI_MiniBoss00 AI_MiniBoss01
 import wreck00_ai from 'raw-loader!../../data/objects/ai/wreck00.ai';
@@ -299,6 +297,10 @@ export class Level1State extends CommonState
 
         this.gameStartStopToggle = false;
         this.gameReady = true;
+
+        // AI debug: uncomment, then call aiManager.setDebug( 'AI_Pest00' ) (a tree name, a sprite, or null for off)
+        // in DevTools to log the running path of the enemies' AI (see the library's "AI" note)
+        // window.aiManager = aiManager;
         this.musicCounter = 0;
         this.musicAry = [0, 1, 2];
         genFunc.shuffle( this.musicAry );
@@ -457,8 +459,7 @@ export class Level1State extends CommonState
         soundManager.clearChannelMemory( 'music' );
 
         aidata.clearAIData();
-        pest01aiscripts.clearSwarm();
-        wreck00aiscripts.clearLockCooldown();
+        aiManager.clearGroups();
         strategyManager.deleteStrategy( ['_buildings_','_enemy_','_enemy_shot_','_player_ship_','_train_'] );
         strategyLoader.loadGroup( '-reloadlevel1-' )
         .then(() =>
@@ -1951,10 +1952,11 @@ export class Level1State extends CommonState
             (((Math.random() < 0.5) ? -1 : 1) * genFunc.randomInt( gameDefs.PEST01_SPAWN_DIST_MIN, gameDefs.PEST01_SPAWN_DIST_MAX )),
             gameDefs.GAMEPLAY_LOOPING_WRAP_DIST * 2 );
 
-        pest01aiscripts.startSwarm( this._x );
+        this._swarm = aiManager.getGroup( 'AI_Pest01' );
+        this._swarm.startSwarm( this._x );
 
         for( let i = 0; i < gameDefs.PEST01_MEMBERS; ++i )
-            pest01aiscripts.addMember( i, this.enemyStrategy.create('pest01_ship').get() );
+            this._swarm.addMember( i, this.enemyStrategy.create('pest01_ship').get() );
 
         this.swarmActive = true;
     }
@@ -1964,7 +1966,7 @@ export class Level1State extends CommonState
     //
     pest01Killed( sprite, killerSprite )
     {
-        pest01aiscripts.disturbSwarm();
+        aiManager.getGroup( 'AI_Pest01' ).disturbSwarm();
 
         sprite.collisionComponent.enable = false;
         sprite.prepareScript( 'die', killerSprite );
@@ -2568,10 +2570,8 @@ export class Level1State extends CommonState
         // Clear out any loaded AI
         aiManager.clear();
 
-        // Clear out any AI data dictionaries
+        // Clear out any AI data dictionaries (the AI groups went with the AI)
         aidata.clearAIData();
-        pest01aiscripts.clearSwarm();
-        wreck00aiscripts.clearLockCooldown();
         
         objectDataManager.freeGroup( ['(level_1)'] );
 

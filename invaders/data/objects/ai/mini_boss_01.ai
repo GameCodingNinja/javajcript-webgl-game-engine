@@ -3,11 +3,11 @@
 
     <node name="AI_MiniBoss01">
 
-        <head script="AI_MiniBoss01_Head"/>
+        <head script="AI_Enemy_Head"/>
 
         <node>
 
-            <composite script="AI_Composite" condition="all_success"/>
+            <composite condition="all_success"/>
 
             <node>
 
@@ -17,14 +17,7 @@
 
             <node>
 
-                <composite script="AI_Composite" condition="all_success"/>
-
-                <node>
-
-                    <leaf script="AI_MiniBoss01_Seek_and_Destroy"/>
-
-                </node>
-
+                <leaf script="AI_MiniBoss01_Seek_and_Destroy"/>
 
             </node>
 

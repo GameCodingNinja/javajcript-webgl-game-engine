@@ -3,45 +3,58 @@
 
     <node name="AI_Wreck00">
 
-        <head script="AI_Wreck00_Head"/>
+        <head script="AI_Enemy_Head" group="AI_Wreck00_Group"/>
 
+        <!-- Shoots at the player the whole time, next to what it's doing -->
         <node>
 
-            <composite script="AI_Composite" condition="all_success"/>
+            <composite condition="parallel" policy="main"/>
 
             <node>
 
-                <leaf script="AI_Wreck00_Descend"/>
+                <composite condition="all_success"/>
+
+                <node>
+
+                    <leaf script="AI_Wreck00_Descend"/>
+
+                </node>
+
+                <node>
+
+                    <decorator type="repeater"/>
+
+                    <node>
+
+                        <composite condition="all_success"/>
+
+                        <node>
+
+                            <leaf script="AI_Wreck00_Roam"/>
+
+                        </node>
+
+                        <node>
+
+                            <leaf script="AI_Wreck00_DescendToBuilding"/>
+
+                        </node>
+
+                        <node>
+
+                            <leaf script="AI_Wreck00_DestroyBuilding"/>
+
+                        </node>
+
+                    </node>
+
+                </node>
 
             </node>
 
             <node>
 
-                <decorator script="AI_Decorator" type="repeater"/>
-
-                <node>
-
-                    <composite script="AI_Composite" condition="all_success"/>
-
-                    <node>
-
-                        <leaf script="AI_Wreck00_Roam"/>
-
-                    </node>
-
-                    <node>
-
-                        <leaf script="AI_Wreck00_DescendToBuilding"/>
-
-                    </node>
-
-                    <node>
-
-                        <leaf script="AI_Wreck00_DestroyBuilding"/>
-
-                    </node>
-
-                </node>
+                <leaf script="AI_Wreck00_Shoot"/>
 
             </node>
 

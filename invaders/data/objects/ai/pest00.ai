@@ -3,12 +3,13 @@
 
     <node name="AI_Pest00">
 
-        <head script="AI_Pest00_Head"/>
+        <head script="AI_Enemy_Head"/>
 
         <node>
 
-            <composite script="AI_Composite" condition="all_success"/>
+            <composite condition="all_success"/>
 
+            <!-- Caught up while it drops in (in view), it spin attacks right away -->
             <node>
 
                 <leaf script="AI_Pest00_Descend"/>
@@ -17,33 +18,130 @@
 
             <node>
 
-                <decorator script="AI_Decorator" type="repeater"/>
+                <decorator type="repeater"/>
 
                 <node>
 
-                    <composite script="AI_Composite" condition="all_success"/>
+                    <composite condition="all_success"/>
 
+                    <!-- Get in position for the spin attack -->
                     <node>
 
-                        <leaf script="AI_Pest00_Roam"/>
+                        <composite condition="until_success"/>
+
+                        <!-- Roam away from the player for 6-10 s, then charge in. Caught up (in view after the start
+                             of the roam), the roam or charge is cut short (checked every frame)... -->
+                        <node>
+
+                            <composite condition="all_success" reactive="true"/>
+
+                            <node>
+
+                                <condition script="AI_Pest00_NotCaughtUp"/>
+
+                            </node>
+
+                            <node>
+
+                                <composite condition="all_success"/>
+
+                                <node>
+
+                                    <decorator type="timeout" time="6000" timeMax="10000" result="success"/>
+
+                                    <node>
+
+                                        <leaf script="AI_Pest00_Roam"/>
+
+                                    </node>
+
+                                </node>
+
+                                <node>
+
+                                    <decorator type="timeout" time="6000" result="success"/>
+
+                                    <node>
+
+                                        <leaf script="AI_Pest00_Charge"/>
+
+                                    </node>
+
+                                </node>
+
+                            </node>
+
+                        </node>
+
+                        <!-- ...and it spin attacks where it is -->
+                        <node>
+
+                            <condition script="AI_Pest00_CaughtUp"/>
+
+                        </node>
 
                     </node>
 
+                    <!-- Spin attack, then flee, spinning the whole time -->
                     <node>
 
-                        <leaf script="AI_Pest00_Charge"/>
+                        <composite condition="parallel" policy="main"/>
 
-                    </node>
+                        <node>
 
-                    <node>
+                            <composite condition="all_success"/>
 
-                        <leaf script="AI_Pest00_Spin"/>
+                            <!-- Knocked out of the spin before it fires (checked every frame): no missiles, it flees -->
+                            <node>
 
-                    </node>
+                                <decorator type="always_succeed"/>
 
-                    <node>
+                                <node>
 
-                        <leaf script="AI_Pest00_Flee"/>
+                                    <composite condition="all_success" reactive="true"/>
+
+                                    <node>
+
+                                        <condition script="AI_Pest00_NotKnockedOut"/>
+
+                                    </node>
+
+                                    <node>
+
+                                        <leaf script="AI_Pest00_Spin"/>
+
+                                    </node>
+
+                                </node>
+
+                            </node>
+
+                            <!-- Flee, firing a volley every so often -->
+                            <node>
+
+                                <composite condition="parallel" policy="main"/>
+
+                                <node>
+
+                                    <leaf script="AI_Pest00_Flee"/>
+
+                                </node>
+
+                                <node>
+
+                                    <leaf script="AI_Pest00_Volley"/>
+
+                                </node>
+
+                            </node>
+
+                        </node>
+
+                        <node>
+
+                            <leaf script="AI_Pest00_SpinControl"/>
+
+                        </node>
 
                     </node>
 

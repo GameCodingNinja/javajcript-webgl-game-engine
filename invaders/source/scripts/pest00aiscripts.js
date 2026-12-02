@@ -11,11 +11,11 @@ import { highResTimer } from '../../../library/utilities/highresolutiontimer';
 import { scriptManager } from '../../../library/script/scriptmanager';
 import { settings } from '../../../library/utilities/settings';
 import { aiNode } from '../../../library/node/ainode';
+import { AICondition } from '../../../library/node/aibasenodes';
 import * as genFunc from '../../../library/utilities/genfunc';
 import * as defs from '../../../library/common/defs';
 import * as easing from '../../../library/utilities/easingfunc';
 import * as gameDefs from '../state/gamedefs';
-import { gAIData, initAIData } from './aidata';
 
 var gWrapSpan = gameDefs.GAMEPLAY_LOOPING_WRAP_DIST * 2;
 var gDegToRad = Math.PI / 180;
@@ -213,17 +213,24 @@ class AI_Pest00_base extends aiNode
     }
 
     // 
+    //  DESC: The spin speed for its spin hit count: each shot that hits the spin slows it a step (one missile fewer
+    //        per volley), from the full spin speed down to PEST00_SPIN_RATE_MIN at one missile. The last one stops it.
+    //
+    spinTargetRate()
+    {
+        this._missiles = gameDefs.PEST00_MISSILES_MAX - this.sprite.spinHitCount;
+        if( this._missiles > 0 )
+            return gSpinRateMin + ((gSpinRate - gSpinRateMin) * (this._missiles - 1) / (gameDefs.PEST00_MISSILES_MAX - 1));
+
+        return 0;
+    }
+
+    // 
     //  DESC: Speed the spin up or down to the speed for its spin hit count, and advance it
     //
     spinStep()
     {
-        // Each shot that hits the spin slows it a step (one missile fewer per volley), from the full spin speed
-        // down to PEST00_SPIN_RATE_MIN at one missile. The last one stops it (AI_Pest00_Flee).
-        this._missiles = gameDefs.PEST00_MISSILES_MAX - this.sprite.spinHitCount;
-        if( this._missiles > 0 )
-            this._spinTarget = gSpinRateMin + ((gSpinRate - gSpinRateMin) * (this._missiles - 1) / (gameDefs.PEST00_MISSILES_MAX - 1));
-        else
-            this._spinTarget = 0;
+        this._spinTarget = this.spinTargetRate();
         if( this.sprite.spinRate < this._spinTarget )
             this.sprite.spinRate = Math.min( this.sprite.spinRate + (gSpinAccel * highResTimer.elapsedTime), this._spinTarget );
         else
@@ -316,56 +323,6 @@ class AI_Pest00_base extends aiNode
     inView()
     {
         return this.data.camera.inViewWrapped( this.sprite.transPos, this.sprite.parentNode.radius, gWrapSpan );
-    }
-}
-
-//
-//  DESC: AI Pest00 head (root) node script
-//        Only supports one child
-//
-class AI_Pest00_Head extends aiNode
-{
-    constructor( nodeData )
-    {
-        super( nodeData );
-
-        this.data = gAIData;
-        this.state = defs.EAIS_INIT;
-    }
-    
-    // 
-    //  DESC: Handle post load init
-    //
-    init()
-    {
-        initAIData();
-    }
-
-    // 
-    //  DESC: Recycle the script
-    //
-    recycle()
-    {
-        // Initialize the tree by doing a reset
-        this.resetTree();
-    }
-
-    // 
-    //  DESC: Execute the children
-    //
-    execute()
-    {
-        if( this.state === defs.EAIS_INIT )
-        {
-            this.init();
-            this.state = defs.EAIS_ACTIVE;
-        }
-
-        // Returning SUCCESS or FAILURE terminates the execution of this behavioral tree
-        if( this.nodeAry[0].evaluate() != defs.EAIS_ACTIVE )
-            return true;
-
-        return false;
     }
 }
 
@@ -481,7 +438,6 @@ class AI_Pest00_Roam extends AI_Pest00_base
         if( this.state === defs.EAIS_INIT )
         {
             this.pickWaypoint();
-            this.roamTime = genFunc.randomInt( gameDefs.PEST00_ROAM_TIME_MIN, gameDefs.PEST00_ROAM_TIME_MAX );
             this.avoiding = false;
             this.loopTime = genFunc.randomInt( gameDefs.PEST00_LOOP_TIME_MIN, gameDefs.PEST00_LOOP_TIME_MAX );
             this.loopLeft = 0;
@@ -489,20 +445,14 @@ class AI_Pest00_Roam extends AI_Pest00_base
             this.state = defs.EAIS_ACTIVE;
         }
 
-        // The player caught up with it (it's in view): spin attack where it is and flee (the charge is skipped).
-        // Not right at the start of the roam, so it doesn't attack again straight after descending.
-        // Caught up while it dropped in (AI_Pest00_Descend), it goes straight on to the attack.
+        // The player caught up with it (it's in view): the tree aborts the roam (AI_Pest00_NotCaughtUp) and it spin
+        // attacks where it is and flees (the charge is skipped). Not right at the start of the roam, so it doesn't
+        // attack again straight after descending.
         if( this.state === defs.EAIS_ACTIVE )
         {
-            if( this.sprite.caughtUp )
-                this.state = defs.EAIS_SUCCESS;
-
             this.roamAge += highResTimer.elapsedTime;
             if( this.roamAge > gameDefs.PEST00_CATCH_GRACE && this.inView() )
-            {
                 this.sprite.caughtUp = true;
-                this.state = defs.EAIS_SUCCESS;
-            }
         }
 
         if( this.state === defs.EAIS_ACTIVE && this.avoidPlayer() )
@@ -553,14 +503,11 @@ class AI_Pest00_Roam extends AI_Pest00_base
             }
         }
 
+        // Roams until the tree ends it (a timeout in pest00.ai, or caught up)
         if( this.state === defs.EAIS_ACTIVE )
         {
             this.moveForward();
             this.applyRot();
-
-            this.roamTime -= highResTimer.elapsedTime;
-            if( this.roamTime <= 0 )
-                this.state = defs.EAIS_SUCCESS;
         }
 
         return this.state;
@@ -610,18 +557,9 @@ class AI_Pest00_Charge extends AI_Pest00_base
     {
         if( this.state === defs.EAIS_INIT )
         {
-            this.chargeTime = 0;
             this.chargeViewTime = 0;
             this.sprite.attackSide = (this.shipDeltaX() > 0) ? -1 : 1;   // The side of the ship it comes from
             this.state = defs.EAIS_ACTIVE;
-
-            // The player caught up with it while roaming: go straight to the spin attack, where it is
-            if( this.sprite.caughtUp )
-            {
-                this.sprite.caughtUp = false;
-                this.sprite.attackSide = 0;
-                this.state = defs.EAIS_SUCCESS;
-            }
         }
 
         if( this.state === defs.EAIS_ACTIVE )
@@ -630,14 +568,12 @@ class AI_Pest00_Charge extends AI_Pest00_base
             this.applyRot();
 
             // Done at the stop point. While the ship flies, the stop point moves with it and it trails it
-            // (it never slows down there), so it's also done after a short time in view.
-            this.chargeTime += highResTimer.elapsedTime;
+            // (it never slows down there), so it's also done after a short time in view (and the tree's timeout).
             if( this.inView() )
                 this.chargeViewTime += highResTimer.elapsedTime;
 
             if( this._dist < gameDefs.PEST00_CHARGE_ARRIVE_DIST ||
-                this.chargeViewTime > gameDefs.PEST00_CHARGE_VIEW_TIME ||
-                this.chargeTime > gameDefs.PEST00_CHARGE_TIME_MAX )
+                this.chargeViewTime > gameDefs.PEST00_CHARGE_VIEW_TIME )
                 this.state = defs.EAIS_SUCCESS;
         }
 
@@ -646,10 +582,11 @@ class AI_Pest00_Charge extends AI_Pest00_base
 }
 
 //
-//  DESC: AI Leaf node script. Spin attack: quick spin up, fling the first volley of missiles out at full spin.
-//        After a charge it keeps following the stop point beside the ship (a ship flying away would leave it
-//        out of view), and it waits up to PEST00_SPIN_WAIT_MAX at full spin to be in view before it fires.
-//        It keeps spinning and firing volleys while it flees (AI_Pest00_Flee).
+//  DESC: AI Leaf node script. Spin attack: quick spin up (AI_Pest00_SpinControl spins it, in the background),
+//        fling the first volley of missiles out at full spin. After a charge it keeps following the stop point
+//        beside the ship (a ship flying away would leave it out of view), and it waits up to PEST00_SPIN_WAIT_MAX
+//        at full spin to be in view before it fires. Knocked out of the spin first, the tree aborts it (no missiles).
+//        It keeps spinning and firing volleys while it flees (AI_Pest00_Flee, AI_Pest00_Volley).
 //
 class AI_Pest00_Spin extends AI_Pest00_base
 {
@@ -671,11 +608,14 @@ class AI_Pest00_Spin extends AI_Pest00_base
             this.sprite.volleyTime = gameDefs.PEST00_VOLLEY_INTERVAL - gameDefs.PEST00_FLEE_VOLLEY_DELAY;   // Also when knocked out before the first volley
             this.waitTime = 0;
             this.state = defs.EAIS_ACTIVE;
-        }
 
-        // Knocked out of the spin before it could fire: no missiles, the flee stops the spin
-        if( this.state === defs.EAIS_ACTIVE && this.sprite.knockedOut )
-            this.state = defs.EAIS_SUCCESS;
+            // The player caught up with it while roaming: the attack is where it is
+            if( this.sprite.caughtUp )
+            {
+                this.sprite.caughtUp = false;
+                this.sprite.attackSide = 0;
+            }
+        }
 
         if( this.state === defs.EAIS_ACTIVE )
         {
@@ -697,11 +637,9 @@ class AI_Pest00_Spin extends AI_Pest00_base
                 this.moveForward();
             }
 
-            // Spin up
-            this.spinStep();
-
             // Up to speed (slower for each shot that hit it during the spin up) and in view (or waited long
             // enough): fling the first volley out and flee, still spinning
+            this._spinTarget = this.spinTargetRate();
             if( this.sprite.spinRate >= this._spinTarget )
                 this.waitTime += highResTimer.elapsedTime;
 
@@ -711,8 +649,6 @@ class AI_Pest00_Spin extends AI_Pest00_base
                 this.sprite.volleyTime = gameDefs.PEST00_VOLLEY_INTERVAL - gameDefs.PEST00_FLEE_VOLLEY_DELAY;   // First flee volley after PEST00_FLEE_VOLLEY_DELAY
                 this.state = defs.EAIS_SUCCESS;
             }
-
-            this.applyRot();
         }
 
         return this.state;
@@ -721,17 +657,15 @@ class AI_Pest00_Spin extends AI_Pest00_base
 
 //
 //  DESC: AI Leaf node script. Run off away from the player at PEST00_FLEE_SPEED, swooping up and down and
-//        dodging player shots, still spinning and firing a volley every PEST00_VOLLEY_INTERVAL while in
-//        view (one missile once the spin is stopped), until it's PEST00_FLEE_DIST away (off the screen, so the player has time to chase it), then
-//        roam again. Each shot that hits the spin slows it (spinStep()); the last one stops it (sprite.knockedOut).
+//        dodging player shots, until it's PEST00_FLEE_DIST away (off the screen, so the player has time to chase
+//        it), then roam again. It keeps spinning (AI_Pest00_SpinControl) and firing volleys (AI_Pest00_Volley)
+//        in the background.
 //
 class AI_Pest00_Flee extends AI_Pest00_base
 {
     constructor( nodeData, headNode, sprite )
     {
         super( nodeData, headNode, sprite );
-
-        this.spinStopEasing = new easing.valueTo;
     }
 
     // 
@@ -801,7 +735,6 @@ class AI_Pest00_Flee extends AI_Pest00_base
             this.newSwoop();
             this.dodgeTime = 0;
             this.dodgeCooldown = 0;
-            this.stopping = false;
             this.state = defs.EAIS_ACTIVE;
         }
 
@@ -848,48 +781,6 @@ class AI_Pest00_Flee extends AI_Pest00_base
             this.approachSpeed( gameDefs.PEST00_FLEE_SPEED, gameDefs.PEST00_FLEE_ACCEL );
             this.moveForward();
 
-            // The last spin hit stops the spin: ease to the next whole turn (at least a radian away), starting at
-            // about its spin speed, so it ends facing the way it flies
-            if( this.sprite.knockedOut && !this.stopping )
-            {
-                this._target = Math.ceil( this.sprite.spinAngle / gTwoPi ) * gTwoPi;
-                if( this._target - this.sprite.spinAngle < 1 )
-                    this._target += gTwoPi;
-
-                this._time = (Math.PI / 2) * (this._target - this.sprite.spinAngle) / Math.max( this.sprite.spinRate * 1000, 0.001 );
-                this.spinStopEasing.init( this.sprite.spinAngle, this._target, Math.min( Math.max( this._time, 0.3 ), 1.5 ), gSineOut );
-                this.sprite.spinRate = 0;
-                this.stopping = true;
-            }
-
-            if( this.stopping )
-            {
-                this.spinStopEasing.execute();
-                this.sprite.spinAngle = this.spinStopEasing.getValue();
-
-                if( this.spinStopEasing.isFinished() )
-                {
-                    this.sprite.spinAngle = 0;
-                    this.sprite.knockedOut = false;
-                    this.stopping = false;
-                }
-            }
-            else
-            {
-                this.spinStep();
-            }
-
-            this.applyRot();
-
-            // Another volley every so often (when in view): smaller for each spin hit, one missile
-            // once the spin is stopped
-            this.sprite.volleyTime += highResTimer.elapsedTime;
-            if( this.sprite.volleyTime >= gameDefs.PEST00_VOLLEY_INTERVAL )
-            {
-                this.fireMissiles();
-                this.sprite.volleyTime = 0;
-            }
-
             // Far enough away (off the screen): stop spinning. It got away, so its hit count starts over
             // (it's no longer one hit from death after its spin was shot to a stop).
             if( Math.abs( this.shipDeltaX() ) > gameDefs.PEST00_FLEE_DIST )
@@ -908,15 +799,140 @@ class AI_Pest00_Flee extends AI_Pest00_base
     }
 }
 
+//
+//  DESC: AI Leaf node script. Spin it while it spin attacks and flees: speed the spin up or down to the speed for
+//        its spin hit count (spinStep()), and when the last spin hit knocks it out (sprite.knockedOut), ease the spin
+//        to a stop at the next whole turn (at least a radian away), starting at about its spin speed, so it ends
+//        facing the way it flies. Points the nose (applyRot()). Runs in the background (a parallel); never ends.
+//
+class AI_Pest00_SpinControl extends AI_Pest00_base
+{
+    constructor( nodeData, headNode, sprite )
+    {
+        super( nodeData, headNode, sprite );
+
+        this.spinStopEasing = new easing.valueTo;
+    }
+
+    // 
+    //  DESC: Reset the node
+    //
+    reset()
+    {
+        this.state = defs.EAIS_ACTIVE;
+        this.stopping = false;
+    }
+
+    // 
+    //  DESC: Handle the spin
+    //
+    evaluate()
+    {
+        if( this.sprite.knockedOut && !this.stopping )
+        {
+            this._target = Math.ceil( this.sprite.spinAngle / gTwoPi ) * gTwoPi;
+            if( this._target - this.sprite.spinAngle < 1 )
+                this._target += gTwoPi;
+
+            this._time = (Math.PI / 2) * (this._target - this.sprite.spinAngle) / Math.max( this.sprite.spinRate * 1000, 0.001 );
+            this.spinStopEasing.init( this.sprite.spinAngle, this._target, Math.min( Math.max( this._time, 0.3 ), 1.5 ), gSineOut );
+            this.sprite.spinRate = 0;
+            this.stopping = true;
+        }
+
+        if( this.stopping )
+        {
+            this.spinStopEasing.execute();
+            this.sprite.spinAngle = this.spinStopEasing.getValue();
+
+            if( this.spinStopEasing.isFinished() )
+            {
+                this.sprite.spinAngle = 0;
+                this.sprite.knockedOut = false;
+                this.stopping = false;
+            }
+        }
+        else
+        {
+            this.spinStep();
+        }
+
+        this.applyRot();
+
+        return this.state;
+    }
+}
+
+//
+//  DESC: AI Leaf node script. While it flees, fire a volley every PEST00_VOLLEY_INTERVAL while in view: smaller for
+//        each spin hit, one missile once the spin is stopped (fireMissiles()). The first one is PEST00_FLEE_VOLLEY_DELAY
+//        after the spin attack's volley (sprite.volleyTime, set by AI_Pest00_Spin). Runs in the background; never ends.
+//
+class AI_Pest00_Volley extends AI_Pest00_base
+{
+    constructor( nodeData, headNode, sprite )
+    {
+        super( nodeData, headNode, sprite );
+    }
+
+    // 
+    //  DESC: Reset the node
+    //
+    reset()
+    {
+        this.state = defs.EAIS_ACTIVE;
+    }
+
+    // 
+    //  DESC: Fire the volleys
+    //
+    evaluate()
+    {
+        this.sprite.volleyTime += highResTimer.elapsedTime;
+        if( this.sprite.volleyTime >= gameDefs.PEST00_VOLLEY_INTERVAL )
+        {
+            this.fireMissiles();
+            this.sprite.volleyTime = 0;
+        }
+
+        return this.state;
+    }
+}
+
+//
+//  DESC: AI conditions. The player caught up with it (sprite.caughtUp, set while it drops in or roams), and the last
+//        spin hit knocked it out of the spin (sprite.knockedOut, set by Level1State.collisionCallBack())
+//
+class AI_Pest00_CaughtUp extends AICondition
+{
+    check()
+    {
+        return this.sprite.caughtUp;
+    }
+}
+
+class AI_Pest00_NotCaughtUp extends AICondition
+{
+    check()
+    {
+        return !this.sprite.caughtUp;
+    }
+}
+
+class AI_Pest00_NotKnockedOut extends AICondition
+{
+    check()
+    {
+        return !this.sprite.knockedOut;
+    }
+}
+
 // 
 //  DESC: Load scripts
 //
 export function loadScripts()
 {
     // Pest00 AI functions
-    scriptManager.set( 'AI_Pest00_Head',
-        ( nodeData ) => { return new AI_Pest00_Head( nodeData ); } );
-
     scriptManager.set( 'AI_Pest00_Descend',
         ( nodeData, headNode, sprite ) => { return new AI_Pest00_Descend( nodeData, headNode, sprite ); } );
 
@@ -931,4 +947,19 @@ export function loadScripts()
 
     scriptManager.set( 'AI_Pest00_Flee',
         ( nodeData, headNode, sprite ) => { return new AI_Pest00_Flee( nodeData, headNode, sprite ); } );
+
+    scriptManager.set( 'AI_Pest00_SpinControl',
+        ( nodeData, headNode, sprite ) => { return new AI_Pest00_SpinControl( nodeData, headNode, sprite ); } );
+
+    scriptManager.set( 'AI_Pest00_Volley',
+        ( nodeData, headNode, sprite ) => { return new AI_Pest00_Volley( nodeData, headNode, sprite ); } );
+
+    scriptManager.set( 'AI_Pest00_CaughtUp',
+        ( nodeData, headNode, sprite ) => { return new AI_Pest00_CaughtUp( nodeData, headNode, sprite ); } );
+
+    scriptManager.set( 'AI_Pest00_NotCaughtUp',
+        ( nodeData, headNode, sprite ) => { return new AI_Pest00_NotCaughtUp( nodeData, headNode, sprite ); } );
+
+    scriptManager.set( 'AI_Pest00_NotKnockedOut',
+        ( nodeData, headNode, sprite ) => { return new AI_Pest00_NotKnockedOut( nodeData, headNode, sprite ); } );
 }

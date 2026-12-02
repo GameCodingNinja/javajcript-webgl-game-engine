@@ -12,63 +12,12 @@ import { highResTimer } from '../../../library/utilities/highresolutiontimer';
 import * as defs from '../../../library/common/defs';
 import * as easing from '../../../library/utilities/easingfunc';
 import * as gameDefs from '../state/gamedefs';
-import { gAIData, initAIData } from './aidata';
 
 // Easing functions, made once: each easing.getX() call creates a new function
 var gLinear = easing.getLinear();
 var gSineOut = easing.getSineOut();
 
 
-
-//
-//  DESC: AI MiniBoss01 head (root) node Head class script
-//        Only supports one child
-//
-class AI_MiniBoss01_Head extends aiNode
-{
-    constructor( nodeData )
-    {
-        super( nodeData );
-
-        this.data = gAIData;
-        this.state = defs.EAIS_INIT;
-    }
-
-    // 
-    //  DESC: Handle post load init
-    //
-    init()
-    {
-        initAIData();
-    }
-
-    // 
-    //  DESC: Recycle the script
-    //
-    recycle()
-    {
-        // Initialize the tree by doing a reset
-        this.resetTree();
-    }
-
-    // 
-    //  DESC: Execute the children
-    //
-    execute()
-    {
-        if( this.state === defs.EAIS_INIT )
-        {
-            this.init();
-            this.state = defs.EAIS_ACTIVE;
-        }
-
-        // Returning SUCCESS or FAILURE terminates the execution of this behavioral tree
-        if( this.nodeAry[0].evaluate() != defs.EAIS_ACTIVE )
-            return true;
-
-        return false;
-    }
-}
 
 //
 //  DESC: AI Leaf (task) node script. Descend into the game
@@ -281,9 +230,6 @@ class AI_MiniBoss01_Seek_and_Destroy extends aiNode
 export function loadScripts()
 {
     // MiniBoss01 AI functions
-    scriptManager.set( 'AI_MiniBoss01_Head',
-        ( nodeData ) => { return new AI_MiniBoss01_Head( nodeData ); } );
-
     scriptManager.set( 'AI_MiniBoss01_Descend',
         ( nodeData, headNode, sprite ) => { return new AI_MiniBoss01_Descend( nodeData, headNode, sprite ); } );
 

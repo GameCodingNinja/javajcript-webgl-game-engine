@@ -8,11 +8,11 @@
 import { highResTimer } from '../../../library/utilities/highresolutiontimer';
 import { scriptManager } from '../../../library/script/scriptmanager';
 import { aiNode } from '../../../library/node/ainode';
+import { AICondition } from '../../../library/node/aibasenodes';
 import * as genFunc from '../../../library/utilities/genfunc';
 import * as defs from '../../../library/common/defs';
 import * as easing from '../../../library/utilities/easingfunc';
 import * as gameDefs from '../state/gamedefs';
-import { gAIData, initAIData } from './aidata';
 
 // Easing functions, made once: each easing.getX() call creates a new function
 var gSineIn = easing.getSineIn();
@@ -25,9 +25,12 @@ var gSineOut = easing.getSineOut();
 //
 class AI_Boss00_base extends aiNode
 {
-    constructor( nodeData )
+    constructor( nodeData, headNode, sprite )
     {
         super( nodeData );
+
+        this.data = headNode.data;
+        this.sprite = sprite;
 
         // Pre-allocated arrays for building selection (GC optimization)
         this._candAry = [];
@@ -66,6 +69,25 @@ class AI_Boss00_base extends aiNode
                 }
             }
         }
+    }
+
+    // 
+    //  DESC: Step a beam easing and set the beam's width from it
+    //
+    stepBeam( beamEasing )
+    {
+        beamEasing.execute();
+        if( this.sprite.beamSprite )
+            this.sprite.beamSprite.setScaleXYZ( beamEasing.getValue(), 1 );
+    }
+
+    // 
+    //  DESC: Restore the target building to its resting position
+    //
+    restoreBuilding()
+    {
+        if( this.sprite.targetBuilding !== null )
+            this.sprite.targetBuilding.setPosXYZ( this.sprite.buildingBaseX, this.sprite.buildingBaseY );
     }
 
     // 
@@ -158,7 +180,9 @@ class AI_Boss00_base extends aiNode
     //
     selectNextBuilding()
     {
-        if( this.gatherTargets() === 0 )
+        this.freeCount = this.gatherTargets();
+        this.onlyNearTargets = false;
+        if( this.freeCount === 0 )
             return null;
 
         // Keep only buildings a good distance from the boss (compacts in place)
@@ -179,68 +203,58 @@ class AI_Boss00_base extends aiNode
 
         return this._candAry[ genFunc.randomInt( 0, this._farCount - 1 ) ];
     }
-}
-
-//
-//  DESC: AI Boss00 head (root) node script. Only supports one child.
-//
-class AI_Boss00_Head extends aiNode
-{
-    constructor( nodeData )
-    {
-        super( nodeData );
-
-        this.data = gAIData;
-        this.state = defs.EAIS_INIT;
-    }
 
     // 
-    //  DESC: Handle post load init
+    //  DESC: Pick an empty spot on the map: a random X at least BOSS00_MIN_TARGET_DIST (wrap-aware) from fromX and
+    //        BOSS00_SPOT_CLEAR_DIST from every standing building. After BOSS00_SPOT_TRIES it takes the last X tried
+    //        that's far enough (any X if none was).
     //
-    init()
+    pickSpotX( fromX )
     {
-        initAIData();
-    }
-
-    // 
-    //  DESC: Recycle the script
-    //
-    recycle()
-    {
-        // Initialize the tree by doing a reset
-        this.resetTree();
-    }
-
-    // 
-    //  DESC: Execute the children
-    //
-    execute()
-    {
-        if( this.state === defs.EAIS_INIT )
+        this._spotX = 0;
+        this._farX = null;
+        for( let i = 0; i < gameDefs.BOSS00_SPOT_TRIES; ++i )
         {
-            this.init();
-            this.state = defs.EAIS_ACTIVE;
+            this._x = genFunc.randomArbitrary( -gameDefs.GAMEPLAY_LOOPING_WRAP_DIST, gameDefs.GAMEPLAY_LOOPING_WRAP_DIST );
+            this._spotX = this._x;
+
+            if( this.wrapDistX( this._x, fromX ) >= gameDefs.BOSS00_MIN_TARGET_DIST )
+            {
+                this._farX = this._x;
+                if( this.isSpotClear( this._x ) )
+                    return this._x;
+            }
         }
 
-        // Returning SUCCESS or FAILURE terminates the execution of this behavioral tree
-        if( this.nodeAry[0].evaluate() != defs.EAIS_ACTIVE )
-            return true;
+        return (this._farX !== null) ? this._farX : this._spotX;
+    }
 
-        return false;
+    // 
+    //  DESC: Is no standing building within BOSS00_SPOT_CLEAR_DIST of this X?
+    //
+    isSpotClear( x )
+    {
+        for( let i = 0; i < this.data.buildings.length; ++i )
+        {
+            this._building = this.data.buildings[i].get();
+            if( this._building.destroyed === undefined && this.wrapDistX( this._building.pos.x, x ) < gameDefs.BOSS00_SPOT_CLEAR_DIST )
+                return false;
+        }
+
+        return true;
     }
 }
 
 //
-//  DESC: AI Leaf node. Descend directly onto a far building and start destroying.
+//  DESC: AI Leaf node. Descend directly onto a far building and start destroying. No building free: it descends on
+//        an empty spot (the tree holds there, then moves on).
 //
 class AI_Boss00_Descend extends AI_Boss00_base
 {
     constructor( nodeData, headNode, sprite )
     {
-        super( nodeData );
+        super( nodeData, headNode, sprite );
 
-        this.data = headNode.data;
-        this.sprite = sprite;
         this.state = defs.EAIS_INIT;
         this.easingY = new easing.valueTo;
     }
@@ -278,10 +292,12 @@ class AI_Boss00_Descend extends AI_Boss00_base
         this.sprite.collisionComponent.enable = false;
         this.setBarsVisible( false );
 
-        // Select a far building and descend directly onto it
+        // Select a far building and descend directly onto it, or onto an empty spot far from the player when none is free
         this.sprite.targetBuilding = this.selectDescendBuilding();
         if( this.sprite.targetBuilding !== null )
             this.sprite.setPosXYZ( this.sprite.targetBuilding.pos.x, this.sprite.pos.y );
+        else
+            this.sprite.setPosXYZ( this.pickSpotX( this.data.playerShipSprite.pos.x ), this.sprite.pos.y );
 
         // Ease the boss down to its attack height over the building
         this._time = Math.abs( this.sprite.pos.y - gameDefs.BOSS00_RESTING_Y ) / gameDefs.BOSS00_DESCEND_PIXELS_PER_SEC;
@@ -315,10 +331,13 @@ class AI_Boss00_Descend extends AI_Boss00_base
 
             if( this.easingY.isFinished() )
             {
-                // Arrived over the building - now hittable, show the bars
+                // Arrived over the building - now hittable, show the bars (not over an empty spot)
                 this.sprite.collisionComponent.enable = true;
-                this.sprite.vulnerable = true;
-                this.setBarsVisible( true );
+                if( this.sprite.targetBuilding !== null )
+                {
+                    this.sprite.vulnerable = true;
+                    this.setBarsVisible( true );
+                }
                 this.state = defs.EAIS_SUCCESS;
             }
         }
@@ -328,16 +347,16 @@ class AI_Boss00_Descend extends AI_Boss00_base
 }
 
 //
-//  DESC: AI Leaf node. Pick a far building and fast-move to it.
+//  DESC: AI Leaf node. Pick a far building and fast-move to it. No building free, or only a few (or only ones near
+//        it, BOSS00_SPOT_*): an empty spot instead (always with none, BOSS00_SPOT_CHANCE with a few), so it keeps
+//        moving around instead of going back and forth between the same few buildings.
 //
 class AI_Boss00_PickAndMoveToBuilding extends AI_Boss00_base
 {
     constructor( nodeData, headNode, sprite )
     {
-        super( nodeData );
+        super( nodeData, headNode, sprite );
 
-        this.data = headNode.data;
-        this.sprite = sprite;
         this.easingX = new easing.valueTo;
     }
 
@@ -362,9 +381,19 @@ class AI_Boss00_PickAndMoveToBuilding extends AI_Boss00_base
             {
                 this.sprite.targetBuilding = this.selectNextBuilding();
 
-                // No building available - idle in place until one is (game over handled elsewhere)
-                if( this.sprite.targetBuilding === null )
-                    return this.state;
+                // An empty spot instead (no building free, or now and then with only a few, or only ones near it)
+                if( this.sprite.targetBuilding === null ||
+                    ((this.freeCount <= gameDefs.BOSS00_SPOT_FEW_BUILDINGS || this.onlyNearTargets) &&
+                     genFunc.randomArbitrary( 0, 1 ) < gameDefs.BOSS00_SPOT_CHANCE) )
+                {
+                    this.sprite.targetBuilding = null;
+                    this.onlyNearTargets = false;
+                    this._destX = this.pickSpotX( this.sprite.pos.x );
+                }
+                else
+                {
+                    this._destX = this.sprite.targetBuilding.pos.x;
+                }
 
                 // Traveling - not vulnerable to shots (but still collides with player); hide the bars
                 this.sprite.vulnerable = false;
@@ -373,7 +402,7 @@ class AI_Boss00_PickAndMoveToBuilding extends AI_Boss00_base
 
                 // Fast move to the target building (wrap-aware shortest path)
                 // (_moveX gets its own name: wrapDeltaX() overwrites _deltaX when checking the player's direction)
-                this._moveX = this.wrapDeltaX( this.sprite.targetBuilding.pos.x );
+                this._moveX = this.wrapDeltaX( this._destX );
 
                 // Only a few buildings are left and they're right next to the boss - always go the long way around
                 if( this.onlyNearTargets )
@@ -411,12 +440,16 @@ class AI_Boss00_PickAndMoveToBuilding extends AI_Boss00_base
 
                 if( this.easingX.isFinished() )
                 {
-                    // Arrived - refill the hit bar, become hittable again, show the bars
-                    this.sprite.bossHitBar = gameDefs.BOSS00_HIT_BAR_MAX;
-                    if( this.sprite.hitBarCtrl )
-                        this.sprite.hitBarCtrl.setCurrentValue( gameDefs.BOSS00_HIT_BAR_MAX );
-                    this.sprite.vulnerable = true;
-                    this.setBarsVisible( true );
+                    // Arrived over a building - refill the hit bar, become hittable again, show the bars
+                    // (over an empty spot it stays out of reach and the tree holds there)
+                    if( this.sprite.targetBuilding !== null )
+                    {
+                        this.sprite.bossHitBar = gameDefs.BOSS00_HIT_BAR_MAX;
+                        if( this.sprite.hitBarCtrl )
+                            this.sprite.hitBarCtrl.setCurrentValue( gameDefs.BOSS00_HIT_BAR_MAX );
+                        this.sprite.vulnerable = true;
+                        this.setBarsVisible( true );
+                    }
                     this.state = defs.EAIS_SUCCESS;
                 }
             }
@@ -427,17 +460,49 @@ class AI_Boss00_PickAndMoveToBuilding extends AI_Boss00_base
 }
 
 //
-//  DESC: AI Leaf node. Destroy the target building with the beam (5 seconds),
-//        unless the player interrupts by depleting the hit bar.
+//  DESC: AI Leaf node. Start the attack on the target building: cache its resting position, show the beam (thin)
+//        and set the first missile about a second away. Done at once.
 //
-class AI_Boss00_DestroyBuilding extends AI_Boss00_base
+class AI_Boss00_StartAttack extends AI_Boss00_base
 {
     constructor( nodeData, headNode, sprite )
     {
-        super( nodeData );
+        super( nodeData, headNode, sprite );
+    }
 
-        this.data = headNode.data;
-        this.sprite = sprite;
+    // 
+    //  DESC: Start the attack
+    //
+    evaluate()
+    {
+        // Cached on the sprite so the death script can restore a building caught mid-attack
+        this.sprite.buildingBaseX = this.sprite.targetBuilding.pos.x;
+        this.sprite.buildingBaseY = this.sprite.targetBuilding.pos.y;
+
+        this._beam = this.sprite.parentNode.findChild('boss00_beam');
+        this.sprite.beamSprite = this._beam ? this._beam.get() : null;
+        if( this.sprite.beamSprite )
+        {
+            this.sprite.beamSprite.setScaleXYZ( 1, 1 );
+            this.sprite.beamSprite.setVisible( true );
+        }
+
+        // First missile about a second after the beam appears
+        this.sprite.shootTime = this.sprite.fireInterval;
+
+        return defs.EAIS_SUCCESS;
+    }
+}
+
+//
+//  DESC: AI Leaf node. Widen the beam to full width (the destroy countdown starts after it)
+//
+class AI_Boss00_GrowBeam extends AI_Boss00_base
+{
+    constructor( nodeData, headNode, sprite )
+    {
+        super( nodeData, headNode, sprite );
+
         this.beamEasing = new easing.valueTo;
     }
 
@@ -446,48 +511,51 @@ class AI_Boss00_DestroyBuilding extends AI_Boss00_base
     //
     reset()
     {
-        this.state = defs.EAIS_ACTIVE;
-        this.started = false;
-        this.phase = 'destroying';
-        this.beamEasing.clear( easing.CLEAR_EASING_FUNC );
+        this.state = defs.EAIS_INIT;
     }
 
     // 
-    //  DESC: Show the beam and start it widening to full width
+    //  DESC: Widen the beam
     //
-    showBeam()
+    evaluate()
     {
-        this._beam = this.sprite.parentNode.findChild('boss00_beam');
-        this.beamSprite = this._beam ? this._beam.get() : null;
-
-        if( this.beamSprite )
+        if( this.state === defs.EAIS_INIT )
         {
-            this._wideScale = gameDefs.BOSS00_BEAM_WIDTH / this.beamSprite.objData.size.w;
-            this.beamSprite.setScaleXYZ( 1, 1 );
-            this.beamSprite.setVisible( true );
-            this.beamEasing.init( 1, this._wideScale, gameDefs.BOSS00_BEAM_GROW_SEC, gSineOut );
+            if( !this.sprite.beamSprite )
+                return this.state = defs.EAIS_SUCCESS;
+
+            this.beamEasing.init( 1, gameDefs.BOSS00_BEAM_WIDTH / this.sprite.beamSprite.objData.size.w, gameDefs.BOSS00_BEAM_GROW_SEC, gSineOut );
+            this.state = defs.EAIS_ACTIVE;
         }
-    }
 
-    // 
-    //  DESC: Start the beam narrowing back to thin (retract)
-    //
-    startBeamRetract()
-    {
-        if( this.beamSprite )
-            this.beamEasing.init( this.beamSprite.scale.x, 1, gameDefs.BOSS00_BEAM_RETRACT_SEC, gSineIn );
-    }
-
-    // 
-    //  DESC: Hide the beam and reset it to thin
-    //
-    hideBeam()
-    {
-        if( this.beamSprite )
+        if( this.state === defs.EAIS_ACTIVE )
         {
-            this.beamSprite.setVisible( false );
-            this.beamSprite.setScaleXYZ( 1, 1 );
+            this.stepBeam( this.beamEasing );
+
+            if( this.beamEasing.isFinished() )
+                this.state = defs.EAIS_SUCCESS;
         }
+
+        return this.state;
+    }
+}
+
+//
+//  DESC: AI Leaf node. The destroy countdown: shake the target building, progressively faster, then destroy it
+//
+class AI_Boss00_Destroy extends AI_Boss00_base
+{
+    constructor( nodeData, headNode, sprite )
+    {
+        super( nodeData, headNode, sprite );
+    }
+
+    // 
+    //  DESC: Reset the node
+    //
+    reset()
+    {
+        this.state = defs.EAIS_INIT;
     }
 
     // 
@@ -521,112 +589,208 @@ class AI_Boss00_DestroyBuilding extends AI_Boss00_base
     }
 
     // 
-    //  DESC: Restore the target building to its resting position
-    //
-    restoreBuilding()
-    {
-        if( this.sprite.targetBuilding !== null )
-            this.sprite.targetBuilding.setPosXYZ( this.sprite.buildingBaseX, this.sprite.buildingBaseY );
-    }
-
-    // 
-    //  DESC: Handle the destroy/interrupt sequence
+    //  DESC: Run the countdown
     //
     evaluate()
     {
+        if( this.state === defs.EAIS_INIT )
+        {
+            this.destroyTime = gameDefs.BOSS00_DESTROY_TIME;
+            this.shakeTime = 0;
+            this.state = defs.EAIS_ACTIVE;
+        }
+
         if( this.state === defs.EAIS_ACTIVE )
         {
-            // First iteration - start the destroy timer, show the beam, cache the building's rest position
-            if( !this.started )
+            this.shakeBuilding();
+
+            this.destroyTime -= highResTimer.elapsedTime;
+            if( this.destroyTime <= 0 )
             {
-                this.started = true;
-                this.destroyTime = gameDefs.BOSS00_DESTROY_TIME;
-                this.shakeTime = 0;
-                // Cached on the sprite so the death script can restore a building caught mid-attack
-                this.sprite.buildingBaseX = this.sprite.targetBuilding.pos.x;
-                this.sprite.buildingBaseY = this.sprite.targetBuilding.pos.y;
-                this.showBeam();
+                // Destroy the building (reuses the standard building death animation)
+                this.restoreBuilding();
+                if( this.sprite.targetBuilding !== null )
+                    this.sprite.targetBuilding.prepareScript( 'die' );
 
-                // First missile about a second after the beam appears
-                this.sprite.shootTime = this.sprite.fireInterval;
-            }
-
-            if( this.phase === 'destroying' )
-            {
-                // Fire missiles at the player only while beaming
-                if( !this.sprite.interrupted )
-                    this.shootPlayer();
-
-                // Player interrupted the attack (hit bar depleted - flag set by the collision handler)
-                if( this.sprite.interrupted )
-                {
-                    // Building saved - stop shaking it, retract the beam, then pause so the player sees the change
-                    this.restoreBuilding();
-                    this.startBeamRetract();
-                    this.pauseTime = gameDefs.BOSS00_INTERRUPT_PAUSE;
-                    this.phase = 'interrupted';
-                }
-                // Widen the beam to full width first. The destroy duration does not begin
-                // until the beam has finished expanding.
-                else if( this.beamSprite && !this.beamEasing.isFinished() )
-                {
-                    this.beamEasing.execute();
-                    this.beamSprite.setScaleXYZ( this.beamEasing.getValue(), 1 );
-                }
-                else
-                {
-                    // Beam fully expanded - run the destroy countdown (shake starts after the delay)
-                    this.shakeBuilding();
-
-                    this.destroyTime -= highResTimer.elapsedTime;
-                    if( this.destroyTime <= 0 )
-                    {
-                        // Destroy the building (reuses the standard building death animation)
-                        this.restoreBuilding();
-                        if( this.sprite.targetBuilding !== null )
-                            this.sprite.targetBuilding.prepareScript( 'die' );
-
-                        this.sprite.vulnerable = false;
-                        this.startBeamRetract();
-                        this.phase = 'retracting';
-                    }
-                }
-            }
-            else if( this.phase === 'retracting' )
-            {
-                // Beam narrows and disappears as the building falls
-                this.beamEasing.execute();
-                if( this.beamSprite )
-                    this.beamSprite.setScaleXYZ( this.beamEasing.getValue(), 1 );
-
-                if( this.beamEasing.isFinished() )
-                {
-                    this.hideBeam();
-                    this.sprite.targetBuilding = null;
-                    this.state = defs.EAIS_SUCCESS;
-                }
-            }
-            else // 'interrupted'
-            {
-                // Retract the beam while waiting out the interrupt pause
-                if( this.beamSprite && !this.beamEasing.isFinished() )
-                {
-                    this.beamEasing.execute();
-                    this.beamSprite.setScaleXYZ( this.beamEasing.getValue(), 1 );
-                }
-
-                this.pauseTime -= highResTimer.elapsedTime;
-                if( this.pauseTime <= 0 )
-                {
-                    this.hideBeam();
-                    this.sprite.targetBuilding = null;
-                    this.sprite.interrupted = false;
-                    this.state = defs.EAIS_SUCCESS;
-                }
+                this.sprite.vulnerable = false;
+                this.state = defs.EAIS_SUCCESS;
             }
         }
 
         return this.state;
+    }
+}
+
+//
+//  DESC: AI Leaf node. Fire a missile at the player about once a second (sprite.fireInterval) while the boss is in
+//        view. Runs in the background next to the beam attack (a parallel); never ends.
+//
+class AI_Boss00_Shoot extends AI_Boss00_base
+{
+    constructor( nodeData, headNode, sprite )
+    {
+        super( nodeData, headNode, sprite );
+
+        this.state = defs.EAIS_ACTIVE;
+    }
+
+    // 
+    //  DESC: Reset the node
+    //
+    reset()
+    {
+        this.state = defs.EAIS_ACTIVE;
+    }
+
+    // 
+    //  DESC: Shoot
+    //
+    evaluate()
+    {
+        this.shootPlayer();
+
+        return this.state;
+    }
+}
+
+//
+//  DESC: AI Leaf node. Narrow the beam back to thin
+//
+class AI_Boss00_RetractBeam extends AI_Boss00_base
+{
+    constructor( nodeData, headNode, sprite )
+    {
+        super( nodeData, headNode, sprite );
+
+        this.beamEasing = new easing.valueTo;
+    }
+
+    // 
+    //  DESC: Reset the node
+    //
+    reset()
+    {
+        this.state = defs.EAIS_INIT;
+    }
+
+    // 
+    //  DESC: Retract the beam
+    //
+    evaluate()
+    {
+        if( this.state === defs.EAIS_INIT )
+        {
+            if( !this.sprite.beamSprite )
+                return this.state = defs.EAIS_SUCCESS;
+
+            this.beamEasing.init( this.sprite.beamSprite.scale.x, 1, gameDefs.BOSS00_BEAM_RETRACT_SEC, gSineIn );
+            this.state = defs.EAIS_ACTIVE;
+        }
+
+        if( this.state === defs.EAIS_ACTIVE )
+        {
+            this.stepBeam( this.beamEasing );
+
+            if( this.beamEasing.isFinished() )
+                this.state = defs.EAIS_SUCCESS;
+        }
+
+        return this.state;
+    }
+}
+
+//
+//  DESC: AI Leaf node. The player emptied the hit bar: the building is saved, stop shaking it. Done at once
+//        (the tree then retracts the beam and pauses so the player sees the change).
+//
+class AI_Boss00_SaveBuilding extends AI_Boss00_base
+{
+    constructor( nodeData, headNode, sprite )
+    {
+        super( nodeData, headNode, sprite );
+    }
+
+    // 
+    //  DESC: Save the building
+    //
+    evaluate()
+    {
+        this.restoreBuilding();
+
+        return defs.EAIS_SUCCESS;
+    }
+}
+
+//
+//  DESC: AI Leaf node. The attack is over (building destroyed or saved): hide the beam and let go of the building.
+//        Done at once.
+//
+class AI_Boss00_EndAttack extends AI_Boss00_base
+{
+    constructor( nodeData, headNode, sprite )
+    {
+        super( nodeData, headNode, sprite );
+    }
+
+    // 
+    //  DESC: End the attack
+    //
+    evaluate()
+    {
+        if( this.sprite.beamSprite )
+        {
+            this.sprite.beamSprite.setVisible( false );
+            this.sprite.beamSprite.setScaleXYZ( 1, 1 );
+        }
+
+        this.sprite.targetBuilding = null;
+        this.sprite.interrupted = false;
+
+        return defs.EAIS_SUCCESS;
+    }
+}
+
+//
+//  DESC: AI Leaf node. Over an empty spot: set the first missile about a second away (the tree holds there, firing
+//        missiles, for a few seconds). Done at once.
+//
+class AI_Boss00_StartHold extends AI_Boss00_base
+{
+    constructor( nodeData, headNode, sprite )
+    {
+        super( nodeData, headNode, sprite );
+    }
+
+    // 
+    //  DESC: Start the hold
+    //
+    evaluate()
+    {
+        this.sprite.shootTime = this.sprite.fireInterval;
+
+        return defs.EAIS_SUCCESS;
+    }
+}
+
+//
+//  DESC: AI condition. It's over a building (not an empty spot)
+//
+class AI_Boss00_OverBuilding extends AICondition
+{
+    check()
+    {
+        return this.sprite.targetBuilding !== null;
+    }
+}
+
+//
+//  DESC: AI condition. The player interrupted the attack (emptied the hit bar, a flag set by the collision handler)
+//
+class AI_Boss00_Interrupted extends AICondition
+{
+    check()
+    {
+        return this.sprite.interrupted;
     }
 }
 
@@ -635,15 +799,39 @@ class AI_Boss00_DestroyBuilding extends AI_Boss00_base
 //
 export function loadScripts()
 {
-    scriptManager.set( 'AI_Boss00_Head',
-        ( nodeData ) => { return new AI_Boss00_Head( nodeData ); } );
-
     scriptManager.set( 'AI_Boss00_Descend',
         ( nodeData, headNode, sprite ) => { return new AI_Boss00_Descend( nodeData, headNode, sprite ); } );
 
     scriptManager.set( 'AI_Boss00_PickAndMoveToBuilding',
         ( nodeData, headNode, sprite ) => { return new AI_Boss00_PickAndMoveToBuilding( nodeData, headNode, sprite ); } );
 
-    scriptManager.set( 'AI_Boss00_DestroyBuilding',
-        ( nodeData, headNode, sprite ) => { return new AI_Boss00_DestroyBuilding( nodeData, headNode, sprite ); } );
+    scriptManager.set( 'AI_Boss00_StartHold',
+        ( nodeData, headNode, sprite ) => { return new AI_Boss00_StartHold( nodeData, headNode, sprite ); } );
+
+    scriptManager.set( 'AI_Boss00_OverBuilding',
+        ( nodeData, headNode, sprite ) => { return new AI_Boss00_OverBuilding( nodeData, headNode, sprite ); } );
+
+    scriptManager.set( 'AI_Boss00_StartAttack',
+        ( nodeData, headNode, sprite ) => { return new AI_Boss00_StartAttack( nodeData, headNode, sprite ); } );
+
+    scriptManager.set( 'AI_Boss00_GrowBeam',
+        ( nodeData, headNode, sprite ) => { return new AI_Boss00_GrowBeam( nodeData, headNode, sprite ); } );
+
+    scriptManager.set( 'AI_Boss00_Destroy',
+        ( nodeData, headNode, sprite ) => { return new AI_Boss00_Destroy( nodeData, headNode, sprite ); } );
+
+    scriptManager.set( 'AI_Boss00_Shoot',
+        ( nodeData, headNode, sprite ) => { return new AI_Boss00_Shoot( nodeData, headNode, sprite ); } );
+
+    scriptManager.set( 'AI_Boss00_RetractBeam',
+        ( nodeData, headNode, sprite ) => { return new AI_Boss00_RetractBeam( nodeData, headNode, sprite ); } );
+
+    scriptManager.set( 'AI_Boss00_SaveBuilding',
+        ( nodeData, headNode, sprite ) => { return new AI_Boss00_SaveBuilding( nodeData, headNode, sprite ); } );
+
+    scriptManager.set( 'AI_Boss00_EndAttack',
+        ( nodeData, headNode, sprite ) => { return new AI_Boss00_EndAttack( nodeData, headNode, sprite ); } );
+
+    scriptManager.set( 'AI_Boss00_Interrupted',
+        ( nodeData, headNode, sprite ) => { return new AI_Boss00_Interrupted( nodeData, headNode, sprite ); } );
 }

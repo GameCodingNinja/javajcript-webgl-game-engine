@@ -1,7 +1,7 @@
 # Game Template - AGENTS.md
 
 ## Workspace Setup
-Always load `gametemplate.code-workspace` to find the project and library paths (`.` and `../library`), and read **`../library/AGENTS.md`** before changing code. It covers the engine architecture, code conventions, GC rules, device/DPR canvas sizing, input, sound, collision and the `platform` SDK wrapper, all of which apply here.
+Always load `gametemplate.code-workspace` to find the project and library paths (`.` and `../library`), and read **`../library/AGENTS.md`** before changing code: its engine rules and conventions apply here.
 
 ## Overview
 Starter project for new games on the WebGL engine in `../library/`. It wires up the full state flow (startup → title screen → load → level 1), the menu system (title, pause, settings, key bindings, confirmation), and a small demo: a spinning 3D cube on the title screen and Planck.js physics shapes dropping onto a stage in level 1. New games are made by copying this folder and replacing the level content.
@@ -21,7 +21,7 @@ Starter project for new games on the WebGL engine in `../library/`. It wires up 
 ../node_modules/.bin/webpack --mode none        # VS Code default "make" task
 ```
 - Entry `source/game/main.js`, output `bundle.js` in this folder (gitignored; never edit it). `index.html` loads `bundle.js` into the `game-surface` canvas.
-- Webpack's size warnings are on only when `NODE_ENV=production` (set by hosting build servers), with the limit raised to 1 MB (`maxAssetSize`/`maxEntrypointSize`). The production bundle is about 510 KiB, over webpack's default 244 KiB, and the warnings fail server builds. Raise the limit if the bundle grows past 1 MB.
+- Webpack's size warnings are on only when `NODE_ENV=production` (set by hosting build servers), with the limit raised to 1 MB (`maxAssetSize`/`maxEntrypointSize`). The production bundle is about 540 KiB, over webpack's default 244 KiB, and the warnings fail server builds. Raise the limit if the bundle grows past 1 MB.
 - Assets in `data/` are fetched at runtime by relative path, so serve this folder over HTTP (VS Code Live Server port 5503 per the workspace file, or `python3 -m http.server`) and open `index.html`. Opening the file directly won't load assets.
 - No test suite. Verify changes by building and running the game in a browser.
 - VS Code tasks for the shared `../tools/` scripts (see library AGENTS.md "Tools"): **"Zip Game"** (production build, then `Gametemplate.zip` for a portal upload) and **"Generate Sprite Sheet"** (`level1DataList.lst` → `level1SpriteSheetDataList.lst`, `data/textures/level/level1_spriteSheet.png`, `data/objects/2d/mesh/level/level1.xml`). The generated list isn't loaded until the `(level_1)` group in `dataListTable.json` points at it.
@@ -88,15 +88,15 @@ GameState (base) → CommonState (menus) → TitleScreenState, Level1State
 - `confirmation.menu` is `type="modal"`: escape/toggle/back are ignored while it's idle, so it only closes with Yes/No.
 - When adding a control: update the `.menu` XML (control + navigation), the background size in `menuBackgrounds.lst`, and the script classes + registration in the scripts file.
 - Settings menu scripts (`settingsmenuscripts.js`) follow the `_InitStatus` / `_execute` pair pattern and save with `localStorage.set( 'userSettings', settings.user )`.
-- The settings menu (merged from invaders' desktop menu) has Sound, Effects, Music and Dialog checkboxes plus the gamepad deadzone slider. The master Sound checkbox enables/disables the three sub-checkboxes via `changeState(ECS_INACTIVE/ECS_DISABLE)`. The template has no music, so the checkboxes only save `settings.user`; a game with music should start/stop it in `SoundCheckBox_execute`/`SoundMusicCheckBox_execute` like invaders does.
+- The settings menu has Sound, Effects, Music and Dialog checkboxes plus the gamepad deadzone slider. The master Sound checkbox enables/disables the three sub-checkboxes via `changeState(ECS_INACTIVE/ECS_DISABLE)`. The template has no music, so the checkboxes only save `settings.user`; a game with music should start/stop it in `SoundCheckBox_execute`/`SoundMusicCheckBox_execute` like invaders does.
 
 ### Mobile Menu Fork (`_mobile`)
-Merged from invaders. `StartUpState.assetLoad()` picks the menu group with `isMobile()`: `(menu)` on desktop, `(menu_mobile)` on mobile, used for `objectDataManager.loadGroup()` and `menuManager.loadGroupXML()`. The sound group stays `(menu)` on both.
-- `menuListTable.json`: `(menu_mobile)` → `main_menu_mobile.cfg`, which scales every menu 1.2× for touch and uses `title_screen_mobile.menu`, `pause_mobile.menu` and `settings_mobile.menu`. It has no `key_bindings_menu`, so the Key Bindings buttons are `defaultState="disabled"` in the mobile title and pause menus. An enabled button pointing at a menu the mobile config doesn't load throws in `menutree.onToMenu()`.
+`StartUpState.assetLoad()` picks the menu group with `isMobile()`: `(menu)` on desktop, `(menu_mobile)` on mobile, used for `objectDataManager.loadGroup()` and `menuManager.loadGroupXML()`. The sound group stays `(menu)` on both.
+- `menuListTable.json`: `(menu_mobile)` → `main_menu_mobile.cfg`, which scales every menu 1.2× for touch and uses `title_screen_mobile.menu`, `pause_mobile.menu` and `settings_mobile.menu`. It has no `key_bindings_menu`, so the Key Bindings buttons are `defaultState="disabled"` in the mobile title and pause menus. An enabled button pointing at a menu the mobile config doesn't load fails the library's menu load check.
 - `dataListTable.json`: `(menu_mobile)` reuses the `(menu)` `.lst` files; only the menu XML differs.
 - Fewer menu assets load on mobile, so the startup progress bar uses `STARTUP_ASSET_COUNT_MOBILE` (68) vs `STARTUP_ASSET_COUNT` (77). Update both when menu assets change.
 - When changing menus, update **both** the desktop and `_mobile` variants.
-- **Touch settings are open ended:** the template has no touch gameplay, but `settings_mobile.menu` already has a Left-Handed checkbox (`settings.user.leftHandedTouch` → `eventManager.leftHandedTouch`, applied at startup in `game.js` and on toggle) and the deadzone slider as **Touch Deadzone** in pixels (`settings.user.touchDeadZone`, 0–100). The shared `DeadZoneSlider_*` scripts branch on `isMobile()`: mobile stores pixels in `touchDeadZone`, desktop stores a 0–1 fraction in `stickDeadZone` (max 80% so the gamepad can't be fully disabled). Both values are used by the library `eventManager` touch d-pad / gamepad code once a game adds touch controls.
+- **Touch settings are open ended:** the template has no touch gameplay, but `settings_mobile.menu` already has a Left-Handed checkbox (`settings.user.leftHandedTouch` → `eventManager.leftHandedTouch`, applied at startup in `game.js` and on toggle) and the deadzone slider as **Touch Deadzone** in pixels (`settings.user.touchDeadZone`, 0–100). The shared `DeadZoneSlider_*` scripts branch on `isMobile()`: mobile stores pixels in `touchDeadZone`, desktop stores a 0–1 fraction in `stickDeadZone` (max 70%: at 80 the stick threshold is 1.0, which an axis never passes). The library `eventManager` uses both.
 
 ## Code Conventions
 Follow the library's conventions (file header with `FILE NAME`/`DESC`, `"use strict";`, 4-space indent, `//  DESC:` method comments, lowercase file names, PascalCase classes, `SCREAMING_SNAKE_CASE` constants). Library imports from `source/<dir>/` use `'../../../library/...'`.

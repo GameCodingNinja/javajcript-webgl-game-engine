@@ -3,27 +3,84 @@
 
     <node name="AI_Pest01">
 
-        <head script="AI_Pest01_Head"/>
+        <!-- The swarm (the group) moves the center the members flock around -->
+        <head script="AI_Enemy_Head" group="AI_Pest01_Group"/>
 
         <node>
 
-            <composite script="AI_Composite" condition="all_success"/>
+            <composite condition="all_success"/>
 
             <node>
 
-                <leaf script="AI_Pest01_Docile"/>
+                <leaf script="AI_Pest01_Spawn"/>
 
             </node>
 
+            <!-- Docile: fly with the flock until the swarm is disturbed (checked every frame) -->
             <node>
 
-                <leaf script="AI_Pest01_Scatter"/>
+                <decorator type="always_succeed"/>
+
+                <node>
+
+                    <composite condition="all_success" reactive="true"/>
+
+                    <node>
+
+                        <condition script="AI_Pest01_Calm"/>
+
+                    </node>
+
+                    <node>
+
+                        <leaf script="AI_Pest01_Flock"/>
+
+                    </node>
+
+                </node>
 
             </node>
 
+            <!-- Angry: scatter, regroup somewhere else and hunt with the flock, shooting at the player in view -->
             <node>
 
-                <leaf script="AI_Pest01_Hunt"/>
+                <composite condition="parallel" policy="main"/>
+
+                <node>
+
+                    <composite condition="all_success"/>
+
+                    <node>
+
+                        <decorator type="timeout" time="1000" result="success"/>
+
+                        <node>
+
+                            <leaf script="AI_Pest01_Scatter"/>
+
+                        </node>
+
+                    </node>
+
+                    <node>
+
+                        <leaf script="AI_Pest01_Regroup"/>
+
+                    </node>
+
+                    <node>
+
+                        <leaf script="AI_Pest01_Flock"/>
+
+                    </node>
+
+                </node>
+
+                <node>
+
+                    <leaf script="AI_Pest01_Shoot"/>
+
+                </node>
 
             </node>
 

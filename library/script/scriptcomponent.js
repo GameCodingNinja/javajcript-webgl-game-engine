@@ -152,7 +152,7 @@ export class ScriptComponent
                     if(scriptPrepareFunc.ai)
                     {
                         //console.log(`AI Script Create; Name: ${scriptPrepareFunc.funcName}`);
-                        this._activeScript = aiManager.get( scriptPrepareFunc.funcName );
+                        this._activeScript = aiManager.get( scriptPrepareFunc.funcName, args[1] );
                     }
                     else
                     {
