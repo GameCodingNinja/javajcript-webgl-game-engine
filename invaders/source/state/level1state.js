@@ -2248,6 +2248,9 @@ export class Level1State extends CommonState
     update()
     {
         super.update();
+
+        // Hide the cursor and let a click lock the mouse while playing; show and release it when a menu is up
+        eventManager.setGameplayMouse( !menuManager.active && this.gameReady );
         
         if( !menuManager.active && this.gameReady )
         {

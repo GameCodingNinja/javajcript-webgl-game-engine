@@ -124,6 +124,8 @@ Mouse events are filtered through `filterMousePos()` which adds game-adjusted pr
 
 Fullscreen scaling maps CSS-pixel event coords into logical space using `settings.displayRes.w / canvas.clientWidth` (NOT `canvas.width`, which is the DPR-scaled backing store, and NOT `devicePixelRatio`).
 
+**Gameplay mouse:** the game calls `eventManager.setGameplayMouse( playing )` every frame (only a change touches the DOM). While playing, the cursor is hidden over the canvas (`cursor: none`) and a mouse down on the canvas locks the mouse to it (Pointer Lock), so mouse players can't click outside the game; keyboard and gamepad players never click, so they never get the browser's lock banner. Leaving gameplay shows the cursor and releases the lock. A lock the browser releases during gameplay (Escape, switching windows) dispatches `EME_USER_FOCUS_LOST`, so the game pauses. A refused lock request (portal iframe without pointer lock, too soon after Escape) is ignored and the next click tries again. Desktop only.
+
 `filterMousePos()` delegates to `_applyGameAdjustedPointerData(event, x, y, dx, dy)` so the same scaling logic is reused by both real mouse events and the synthetic touch→mouse bridge (below).
 
 ### Touch → Menu Mouse Bridge (mobile)

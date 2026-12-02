@@ -24,6 +24,9 @@ const MAX_GAMEPAD_EVENT_QUEUE = 50;
 const MAX_TOUCH_POOL = 5;
 const MAX_TOUCH_EVENT_QUEUE = 20;
 
+// A failed pointer lock request needs no handling (see lockGameplayMouse())
+function ignorePointerLockError() {}
+
 class EventManager
 {
     constructor()
@@ -117,6 +120,57 @@ class EventManager
         // For Mobile: When true, swap which physical screen half is the 'left'
         // (movement/d-pad) vs 'right' (action) side, for left-handed players.
         this.leftHandedTouch = false;
+
+        // Gameplay mouse (see setGameplayMouse()). Desktop only: mobile has no cursor.
+        this.gameplayMouse = false;
+        this.allowGameplayMouse = !isMobile();
+        document.addEventListener( 'pointerlockchange', this.onPointerLockChange.bind(this) );
+    }
+
+    //
+    //  DESC: Set by the game every frame: true while the game is being played (no menu up).
+    //        During gameplay the cursor is hidden over the canvas and a click on the canvas locks
+    //        the mouse to it (Pointer Lock), so mouse players can't click outside the game.
+    //        Only a click locks it, so keyboard and gamepad players never get the browser's lock banner.
+    //        Leaving gameplay shows the cursor and releases the lock. If the browser releases the lock
+    //        during gameplay (Escape, switching windows), EME_USER_FOCUS_LOST is dispatched so the game pauses.
+    //
+    setGameplayMouse( gameplay )
+    {
+        if( gameplay !== this.gameplayMouse && this.allowGameplayMouse )
+        {
+            this.gameplayMouse = gameplay;
+            this.canvas.style.cursor = gameplay ? 'none' : '';
+
+            if( !gameplay && document.pointerLockElement === this.canvas )
+                document.exitPointerLock();
+        }
+    }
+
+    //
+    //  DESC: Lock the mouse to the canvas during gameplay (called on a mouse down on the canvas)
+    //
+    lockGameplayMouse()
+    {
+        if( this.gameplayMouse && document.pointerLockElement !== this.canvas && this.canvas.requestPointerLock )
+        {
+            // Fails when not allowed (ex: a portal iframe without pointer lock, or right after the
+            // player pressed Escape). Nothing to do: the next click tries again.
+            this._lockPromise = this.canvas.requestPointerLock();
+            if( this._lockPromise )
+                this._lockPromise.catch( ignorePointerLockError );
+        }
+    }
+
+    //
+    //  DESC: Handle pointerlockchange events
+    //
+    onPointerLockChange()
+    {
+        // The browser released the lock during gameplay (Escape, switching windows): pause like a focus loss.
+        // A release by setGameplayMouse( false ) clears gameplayMouse first, so it doesn't get here.
+        if( this.gameplayMouse && document.pointerLockElement !== this.canvas )
+            this.dispatchEvent( EME_USER_FOCUS_LOST );
     }
 
     //
@@ -179,6 +233,8 @@ class EventManager
     //
     onMouseDown( event )
     {
+        this.lockGameplayMouse();
+
         // Filter the mouse position and add a new membe to the event
         this.filterMousePos( event );
 
