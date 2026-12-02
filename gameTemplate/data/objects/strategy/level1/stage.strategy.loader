@@ -5,147 +5,141 @@
 
         <node name="peg">
             <sprite>
-                <position x="-800" y="-320"/>
+                <position x="-533" y="-213"/>
             </sprite>
         </node>
 
         <node name="peg">
             <sprite>
-                <position x="-640" y="-320"/>
+                <position x="-427" y="-213"/>
             </sprite>
         </node>
 
         <node name="peg">
             <sprite>
-                <position x="-480" y="-320"/>
+                <position x="-320" y="-213"/>
             </sprite>
         </node>
 
         <node name="peg">
             <sprite>
-                <position x="-320" y="-320"/>
+                <position x="-213" y="-213"/>
             </sprite>
         </node>
 
         <node name="peg">
             <sprite>
-                <position x="-160" y="-320"/>
+                <position x="-107" y="-213"/>
             </sprite>
         </node>
 
         <node name="peg">
             <sprite>
-                <position x="0" y="-320"/>
+                <position x="0" y="-213"/>
             </sprite>
         </node>
 
         <node name="peg">
             <sprite>
-                <position x="160" y="-320"/>
+                <position x="107" y="-213"/>
             </sprite>
         </node>
 
         <node name="peg">
             <sprite>
-                <position x="320" y="-320"/>
+                <position x="213" y="-213"/>
             </sprite>
         </node>
 
         <node name="peg">
             <sprite>
-                <position x="480" y="-320"/>
+                <position x="320" y="-213"/>
             </sprite>
         </node>
 
         <node name="peg">
             <sprite>
-                <position x="640" y="-320"/>
+                <position x="427" y="-213"/>
             </sprite>
         </node>
 
         <node name="peg">
             <sprite>
-                <position x="800" y="-320"/>
-            </sprite>
-        </node>
-
-
-        <node name="peg">
-            <sprite>
-                <position x="-720" y="-160"/>
-            </sprite>
-        </node>
-
-        <node name="peg">
-            <sprite>
-                <position x="-560" y="-160"/>
-            </sprite>
-        </node>
-
-        <node name="peg">
-            <sprite>
-                <position x="-400" y="-160"/>
-            </sprite>
-        </node>
-
-        <node name="peg">
-            <sprite>
-                <position x="-240" y="-160"/>
-            </sprite>
-        </node>
-
-        <node name="peg">
-            <sprite>
-                <position x="-80" y="-160"/>
-            </sprite>
-        </node>
-
-        <node name="peg">
-            <sprite>
-                <position x="80" y="-160"/>
-            </sprite>
-        </node>
-
-        <node name="peg">
-            <sprite>
-                <position x="240" y="-160"/>
-            </sprite>
-        </node>
-
-        <node name="peg">
-            <sprite>
-                <position x="400" y="-160"/>
-            </sprite>
-        </node>
-
-        <node name="peg">
-            <sprite>
-                <position x="560" y="-160"/>
-            </sprite>
-        </node>
-
-        <node name="peg">
-            <sprite>
-                <position x="720" y="-160"/>
+                <position x="533" y="-213"/>
             </sprite>
         </node>
 
 
         <node name="peg">
             <sprite>
-                <position x="-800" y="0"/>
+                <position x="-480" y="-107"/>
             </sprite>
         </node>
 
         <node name="peg">
             <sprite>
-                <position x="-640" y="0"/>
+                <position x="-373" y="-107"/>
             </sprite>
         </node>
 
         <node name="peg">
             <sprite>
-                <position x="-480" y="0"/>
+                <position x="-267" y="-107"/>
+            </sprite>
+        </node>
+
+        <node name="peg">
+            <sprite>
+                <position x="-160" y="-107"/>
+            </sprite>
+        </node>
+
+        <node name="peg">
+            <sprite>
+                <position x="-53" y="-107"/>
+            </sprite>
+        </node>
+
+        <node name="peg">
+            <sprite>
+                <position x="53" y="-107"/>
+            </sprite>
+        </node>
+
+        <node name="peg">
+            <sprite>
+                <position x="160" y="-107"/>
+            </sprite>
+        </node>
+
+        <node name="peg">
+            <sprite>
+                <position x="267" y="-107"/>
+            </sprite>
+        </node>
+
+        <node name="peg">
+            <sprite>
+                <position x="373" y="-107"/>
+            </sprite>
+        </node>
+
+        <node name="peg">
+            <sprite>
+                <position x="480" y="-107"/>
+            </sprite>
+        </node>
+
+
+        <node name="peg">
+            <sprite>
+                <position x="-533" y="0"/>
+            </sprite>
+        </node>
+
+        <node name="peg">
+            <sprite>
+                <position x="-427" y="0"/>
             </sprite>
         </node>
 
@@ -157,7 +151,13 @@
 
         <node name="peg">
             <sprite>
-                <position x="-160" y="0"/>
+                <position x="-213" y="0"/>
+            </sprite>
+        </node>
+
+        <node name="peg">
+            <sprite>
+                <position x="-107" y="0"/>
             </sprite>
         </node>
 
@@ -169,7 +169,13 @@
 
         <node name="peg">
             <sprite>
-                <position x="160" y="0"/>
+                <position x="107" y="0"/>
+            </sprite>
+        </node>
+
+        <node name="peg">
+            <sprite>
+                <position x="213" y="0"/>
             </sprite>
         </node>
 
@@ -181,19 +187,13 @@
 
         <node name="peg">
             <sprite>
-                <position x="480" y="0"/>
+                <position x="427" y="0"/>
             </sprite>
         </node>
 
         <node name="peg">
             <sprite>
-                <position x="640" y="0"/>
-            </sprite>
-        </node>
-
-        <node name="peg">
-            <sprite>
-                <position x="800" y="0"/>
+                <position x="533" y="0"/>
             </sprite>
         </node>
 
@@ -201,61 +201,61 @@
 
         <node name="peg">
             <sprite>
-                <position x="-720" y="160"/>
+                <position x="-480" y="107"/>
             </sprite>
         </node>
 
         <node name="peg">
             <sprite>
-                <position x="-560" y="160"/>
+                <position x="-373" y="107"/>
             </sprite>
         </node>
 
         <node name="peg">
             <sprite>
-                <position x="-400" y="160"/>
+                <position x="-267" y="107"/>
             </sprite>
         </node>
 
         <node name="peg">
             <sprite>
-                <position x="-240" y="160"/>
+                <position x="-160" y="107"/>
             </sprite>
         </node>
 
         <node name="peg">
             <sprite>
-                <position x="-80" y="160"/>
+                <position x="-53" y="107"/>
             </sprite>
         </node>
 
         <node name="peg">
             <sprite>
-                <position x="80" y="160"/>
+                <position x="53" y="107"/>
             </sprite>
         </node>
 
         <node name="peg">
             <sprite>
-                <position x="240" y="160"/>
+                <position x="160" y="107"/>
             </sprite>
         </node>
 
         <node name="peg">
             <sprite>
-                <position x="400" y="160"/>
+                <position x="267" y="107"/>
             </sprite>
         </node>
 
         <node name="peg">
             <sprite>
-                <position x="560" y="160"/>
+                <position x="373" y="107"/>
             </sprite>
         </node>
 
         <node name="peg">
             <sprite>
-                <position x="720" y="160"/>
+                <position x="480" y="107"/>
             </sprite>
         </node>
 
@@ -263,67 +263,67 @@
 
         <node name="peg">
             <sprite>
-                <position x="-800" y="320"/>
+                <position x="-533" y="213"/>
             </sprite>
         </node>
 
         <node name="peg">
             <sprite>
-                <position x="-640" y="320"/>
+                <position x="-427" y="213"/>
             </sprite>
         </node>
 
         <node name="peg">
             <sprite>
-                <position x="-480" y="320"/>
+                <position x="-320" y="213"/>
             </sprite>
         </node>
 
         <node name="peg">
             <sprite>
-                <position x="-320" y="320"/>
+                <position x="-213" y="213"/>
             </sprite>
         </node>
 
         <node name="peg">
             <sprite>
-                <position x="-160" y="320"/>
+                <position x="-107" y="213"/>
             </sprite>
         </node>
 
         <node name="peg">
             <sprite>
-                <position x="0" y="320"/>
+                <position x="0" y="213"/>
             </sprite>
         </node>
 
         <node name="peg">
             <sprite>
-                <position x="160" y="320"/>
+                <position x="107" y="213"/>
             </sprite>
         </node>
 
         <node name="peg">
             <sprite>
-                <position x="320" y="320"/>
+                <position x="213" y="213"/>
             </sprite>
         </node>
 
         <node name="peg">
             <sprite>
-                <position x="480" y="320"/>
+                <position x="320" y="213"/>
             </sprite>
         </node>
 
         <node name="peg">
             <sprite>
-                <position x="640" y="320"/>
+                <position x="427" y="213"/>
             </sprite>
         </node>
 
         <node name="peg">
             <sprite>
-                <position x="800" y="320"/>
+                <position x="533" y="213"/>
             </sprite>
         </node>
 

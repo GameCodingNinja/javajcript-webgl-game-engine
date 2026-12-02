@@ -23,7 +23,7 @@ export class Level_BallAi
     //
     execute()
     {
-        if( this.sprite.pos.y < -600 )
+        if( this.sprite.pos.y < -400 )
             this.initPhysics();
         
         return false;
@@ -35,8 +35,8 @@ export class Level_BallAi
     initPhysics()
     {
         this.sprite.physicsComponent.setTransform(
-            genFunc.randomInt(-700,700),
-            genFunc.randomInt(600,1000),
+            genFunc.randomInt(-467,467),
+            genFunc.randomInt(400,667),
             genFunc.randomInt(0,360) * defs.DEG_TO_RAD,
             defs.RESET_VELOCITY );
         

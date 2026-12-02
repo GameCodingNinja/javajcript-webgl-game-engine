@@ -2,7 +2,9 @@
 <strategy defaultGroup="(level_1)">
 
     <node name="peg" id="-2">
-        <sprite/>
+        <sprite>
+            <scale x=".667" y=".667" z="1"/>
+        </sprite>
     </node>
   
 </strategy>

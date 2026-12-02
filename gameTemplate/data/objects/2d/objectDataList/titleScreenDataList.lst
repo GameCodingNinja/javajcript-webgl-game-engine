@@ -13,7 +13,7 @@
     <objectList>
 
         <object name="background">
-            <visual defaultUniformScale="1.5">
+            <visual defaultUniformScale="1">
                 <texture file="data/textures/titleScreen/title_background-720.jpg"/>
             </visual>
         </object>
