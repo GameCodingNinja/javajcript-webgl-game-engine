@@ -5,7 +5,7 @@
         
         <sprite objectName="loadAnim">
             <scriptList>
-                <script animate="State_PlayLoadAnim" group="(state)"/>
+                <script animate="State_PlayLoadAnim"/>
             </scriptList>
         </sprite>
 

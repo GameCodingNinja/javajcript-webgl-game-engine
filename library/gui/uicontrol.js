@@ -105,9 +105,7 @@ export class UIControl extends ControlBase
         }
 
         // Check for scripting. Only the control's own, not one from its sprites or sub controls.
-        let scriptList = xmlNode.querySelectorAll( ':scope > scriptList' );
-        if( scriptList.length )
-            this.scriptComponent.initScriptIds( scriptList[0] );
+        this.scriptComponent.initScriptIds( xmlNode );
 
         // Load the scroll data from node. Only the control's own, not one from its sub controls.
         let scrollParamNode = xmlNode.querySelector( ':scope > scroll' );

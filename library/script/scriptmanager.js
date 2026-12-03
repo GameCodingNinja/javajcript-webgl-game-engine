@@ -46,12 +46,12 @@ class ScriptManager
     //
     get( name )
     {
-        this._scriptFactory = this.scriptMap.get( name );
+        let scriptFactory = this.scriptMap.get( name );
         
-        if( this._scriptFactory === undefined )
+        if( scriptFactory === undefined )
             throw new Error( `Script name could not be found! (${name})` );
         
-        return this._scriptFactory;
+        return scriptFactory;
     }
 }
 

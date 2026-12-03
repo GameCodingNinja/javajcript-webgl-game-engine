@@ -6,7 +6,7 @@
         <sprite objectName="cube">
             <scale x="3" y="3" z="3"/>
             <scriptList>
-                <script rotate="State_RotateCube" group="(state)" prepareOnInit="true"/>
+                <script rotate="State_RotateCube" prepareOnInit="true"/>
             </scriptList>
         </sprite>
 

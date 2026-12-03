@@ -150,9 +150,7 @@ export class Menu extends GameObject
     initScriptIds( node )
     {
         // Check for scripting. Only the menu's own, not one from its controls.
-        let scriptList = node.querySelectorAll( ':scope > scriptList' );
-        if( scriptList.length )
-            this.scriptComponent.initScriptIds( scriptList[0] );
+        this.scriptComponent.initScriptIds( node );
     }
     
     // 

@@ -7,7 +7,8 @@
 "use strict";
 import { scriptManager } from '../script/scriptmanager';
 import { aiManager } from '../managers/aimanager';
-import { CScriptPrepareFunc } from '../script/scriptpreparefunc';
+import { ScriptPrepareFunc } from '../script/scriptpreparefunc';
+import * as parseHelper from '../utilities/xmlparsehelper';
 import * as genFunc from '../utilities/genfunc';
 
 export class ScriptComponent
@@ -20,97 +21,71 @@ export class ScriptComponent
         // Script object map. Prepare scripts by name
         this.scriptFactoryMap = null;
 
+        // The keys of the scripts to prepare when the object is made or reused
+        this.prepareOnInitAry = [];
+
         // Script pool
         this.scriptRecycleMap = new Map;
     }
 
     // 
-    //  DESC: Init the script Ids and add them to the map
-    //        This loads the attribute info reguardless of what it is
+    //  DESC: Init the script Ids from the owner's own <scriptList> and add them to the map.
+    //        Each <script> has one key attribute, the name the game prepares it by, set to the script's
+    //        registered name, plus the optional prepareOnInit, forceUpdate and ai flags.
+    //        Any other element in the list throws.
     //
     initScriptIds( xmlNode )
     {
-        // Check for scripting
-        this._scriptNode = xmlNode.getElementsByTagName( 'script' );
+        let scriptNode = xmlNode.querySelectorAll( ':scope > scriptList > *' );
 
-        if( !this.scriptFactoryMap && this._scriptNode.length )
-            this.scriptFactoryMap = new Map;
-
-        for( let i = 0; i < this._scriptNode.length; ++i )
+        for( let i = 0; i < scriptNode.length; ++i )
         {
-            this._prepareOnInit = false;
-            this._forceUpdate = false;
-            this._ai = false;
-            this._attr = this._scriptNode[i].getAttribute( 'prepareOnInit' );
-            if( this._attr !== null )
-                this._prepareOnInit = (this._attr === 'true')
+            let desc = `Script (<${xmlNode.nodeName}> script ${i + 1})`;
+            let key = null;
 
-            this._attr = this._scriptNode[i].getAttribute( 'forceUpdate' );
-            if( this._attr !== null )
-                this._forceUpdate = (this._attr === 'true')
+            if( scriptNode[i].nodeName !== 'script' )
+                throw new Error( `${desc}: <scriptList> takes only <script> elements, not <${scriptNode[i].nodeName}>!` );
 
-            // See if this is an ai
-            this._attr = this._scriptNode[i].getAttribute( 'ai' );
-            if( this._attr )
-                this._ai = (this._attr === 'true');
+            for( let j = 0; j < scriptNode[i].attributes.length; ++j )
+            {
+                let attr = scriptNode[i].attributes[j];
+                if( attr.name !== 'prepareOnInit' && attr.name !== 'forceUpdate' && attr.name !== 'ai' )
+                {
+                    if( key !== null )
+                        throw new Error( `${desc}: has two script keys (${key.name}, ${attr.name})!` );
 
-            this._attr = this._scriptNode[i].attributes[0];
-            if( this._attr && !this.scriptFactoryMap.has(this._attr.name) )
-                // This allocates the script info to the map
-                this.scriptFactoryMap.set( this._attr.name, new CScriptPrepareFunc(this._attr.value, this._prepareOnInit, this._forceUpdate, this._ai) );
+                    key = attr;
+                }
+            }
+
+            if( key === null )
+                throw new Error( `${desc}: needs a script key, like <script hit="Script_Name"/>!` );
+
+            this.setScriptInfo(
+                key.name,
+                key.value,
+                parseHelper.loadBool( scriptNode[i], 'prepareOnInit', desc ),
+                parseHelper.loadBool( scriptNode[i], 'forceUpdate', desc ),
+                parseHelper.loadBool( scriptNode[i], 'ai', desc ) );
         }
     }
 
     // 
-    //  DESC: Set script info to the map
+    //  DESC: Set script info to the map. A key that's already set keeps its script.
     //
-    setScriptInfo( key, funct_name, prepareOnInit = false, forceUpdate = false, ai = false )
+    setScriptInfo( key, funcName, prepareOnInit = false, forceUpdate = false, ai = false )
     {
-        if( this.scriptFactoryMap == null )
+        if( this.scriptFactoryMap === null )
             this.scriptFactoryMap = new Map;
 
         if( !this.scriptFactoryMap.has(key) )
-            // This allocates the script info to the map
-            this.scriptFactoryMap.set( key, new CScriptPrepareFunc(funct_name, prepareOnInit, forceUpdate, ai) );
-    }
-
-    // 
-    //  DESC: Recycle the script
-    //
-    //  NOTE: The function can call a script that can call this function so local variables need to be allocated
-    //
-    recycle(funcName, args)
-    {
-        let script = this.getScriptFromRecycle(funcName);
-
-        if( script )
         {
-            //console.log(`Script Recycle; Name: ${funcName}`);
+            // This allocates the script info to the map
+            this.scriptFactoryMap.set( key, new ScriptPrepareFunc(funcName, prepareOnInit, forceUpdate, ai) );
 
-            switch(args.length)
-            {
-                case 1:
-                    script.recycle();
-                break;
-                case 2:
-                    script.recycle(args[1]);
-                break;
-                case 3:
-                    script.recycle(args[1],args[2]);
-                break;
-                case 4:
-                    script.recycle(args[1],args[2],args[3]);
-                break;
-                case 5:
-                    script.recycle(args[1],args[2],args[3],args[4]);
-                break;
-                case 6:
-                    script.recycle(args[1],args[2],args[3],args[4],args[5]);
-                break;
-            }
+            if( prepareOnInit )
+                this.prepareOnInitAry.push( key );
         }
-
-        return script;
     }
 
     // 
@@ -121,173 +96,64 @@ export class ScriptComponent
         if( this.scriptAry.length )
         {
             for( let i = 0; i < this.scriptAry.length; i++ )
-                this.setScriptToRecycle(this.scriptAry[i])
+                this.setScriptToRecycle(this.scriptAry[i]);
 
             this.scriptAry.length = 0;
         }
     }
 
     // 
-    //  DESC: Prepare a script to run
-    //  NOTE: Function uses arguments object to handle multiple parameters
-    //        The last parameter will be the script Id so that it is ignored by the calling function
+    //  DESC: Prepare a script to run by its key, passing up to 5 arguments to the script
+    //        (a recycled one gets them in its recycle()). Returns the script, or null when the key isn't set.
     //
-    //  NOTE: The function can call a script that can call this function so local variables nee to be allocated
+    //  NOTE: A script can prepare another script while it runs (forceUpdate runs it right away),
+    //        so this function only uses locals.
     //
-    prepare(...args)
+    prepare( name, a0, a1, a2, a3, a4 )
     {
-        this._activeScript = null;
+        if( arguments.length > 6 )
+            throw new Error( `Script prepare takes a script name and up to 5 arguments, not ${arguments.length - 1} (${name})!` );
 
-        if( this.scriptFactoryMap && typeof args[0] === 'string' )
+        if( this.scriptFactoryMap === null )
+            return null;
+
+        let scriptPrepareFunc = this.scriptFactoryMap.get( name );
+        if( scriptPrepareFunc === undefined )
+            return null;
+
+        // See if this script was recycled
+        let activeScript = this.getScriptFromRecycle( scriptPrepareFunc.funcName );
+        if( activeScript )
         {
-            let scriptPrepareFunc = this.scriptFactoryMap.get( args[0] );
-            if( scriptPrepareFunc )
-            {
-                // See if this script was recycled
-                this._activeScript = this.recycle( scriptPrepareFunc.funcName, args );
-
-                // Create one if none is in recycle
-                if( !this._activeScript )
-                {
-                    if(scriptPrepareFunc.ai)
-                    {
-                        //console.log(`AI Script Create; Name: ${scriptPrepareFunc.funcName}`);
-                        this._activeScript = aiManager.get( scriptPrepareFunc.funcName, args[1] );
-                    }
-                    else
-                    {
-                        let script = scriptManager.get( scriptPrepareFunc.funcName );
-                        
-                        if( script )
-                        {
-                            //console.log(`Script Create; Name: ${scriptPrepareFunc.funcName}`);
-
-                            switch(args.length)
-                            {
-                                case 1:
-                                    this._activeScript = script();
-                                break;
-                                case 2:
-                                    this._activeScript = script(args[1]);
-                                break;
-                                case 3:
-                                    this._activeScript = script(args[1],args[2]);
-                                break;
-                                case 4:
-                                    this._activeScript = script(args[1],args[2],args[3]);
-                                break;
-                                case 5:
-                                    this._activeScript = script(args[1],args[2],args[3],args[4]);
-                                break;
-                                case 6:
-                                    this._activeScript = script(args[1],args[2],args[3],args[4],args[5]);
-                                break;
-                            }
-
-                            if( this._activeScript )
-                            {
-                                this._activeScript.name = scriptPrepareFunc.funcName;
-                            }
-                        }
-                    }
-                }
-
-                if( this._activeScript )
-                {
-                    if( scriptPrepareFunc.forceUpdate )
-                    {
-                        if( this._activeScript.execute() )
-                            this.setScriptToRecycle(this._activeScript);
-                        else
-                            this.scriptAry.push( this._activeScript );
-                    }
-                    else
-                    {
-                        this.scriptAry.push( this._activeScript );
-                    }
-                }
-            }
+            activeScript.recycle( a0, a1, a2, a3, a4 );
         }
-        // Load scripts directly like "Fade Screen"
-        else if( typeof args[0] === 'object' )
+        // Create one if none is in recycle
+        else
         {
-            this._activeScript = args[0];
-
-            if( args.length > 1 && args[1] )
-            {
-                if( this._activeScript.execute() )
-                    this.setScriptToRecycle(this._activeScript);
-                else
-                    this.scriptAry.push( this._activeScript );
-            }
+            if( scriptPrepareFunc.ai )
+                activeScript = aiManager.get( scriptPrepareFunc.funcName, a0 );
             else
-            {
-                this.scriptAry.push( this._activeScript );
-            }
+                activeScript = scriptManager.get( scriptPrepareFunc.funcName )( a0, a1, a2, a3, a4 );
+
+            activeScript.name = scriptPrepareFunc.funcName;
         }
 
-        return this._activeScript;
+        // A forceUpdate script runs once right away and is recycled if that finished it
+        if( scriptPrepareFunc.forceUpdate && activeScript.execute() )
+            this.setScriptToRecycle( activeScript );
+        else
+            this.scriptAry.push( activeScript );
+
+        return activeScript;
     }
 
     // 
-    //  DESC: Update the script
+    //  DESC: Prepare the scripts flagged prepareOnInit for the object
     //
     prepareOnInit( object )
     {
-        if( this.scriptFactoryMap )
-        {
-            for( this._scriptPrepareFunc of this.scriptFactoryMap.values() )
-            {
-                if( this._scriptPrepareFunc.prepareOnInit )
-                {
-                    // See if this script has been recycled
-                    let activeScript = this.getScriptFromRecycle(this._scriptPrepareFunc.funcName );
-                    if( activeScript )
-                    {
-                        //console.log(`Script Recycle; Name: ${this._scriptPrepareFunc.funcName}`);
-                        activeScript.recycle( object );
-                    }
-                    else
-                    {
-                        if(this._scriptPrepareFunc.ai)
-                        {
-                            //console.log(`AI Script Create; Name: ${this._scriptPrepareFunc.funcName}`);
-                            activeScript = aiManager.get( this._scriptPrepareFunc.funcName, object );
-                        }
-                        else
-                        {
-                            //console.log(`Script Create; Name: ${this._scriptPrepareFunc.funcName}`);
-                            this._script = scriptManager.get( this._scriptPrepareFunc.funcName );
-
-                            if( this._script )
-                            {
-                                activeScript = this._script(object);
-                            }
-                        }
-
-                        if( activeScript )
-                        {
-                            activeScript.name = this._scriptPrepareFunc.funcName;
-                        }
-                    }
-
-                    if( activeScript )
-                    {
-                        if( this._scriptPrepareFunc.forceUpdate )
-                        {
-                            if( activeScript.execute() )
-                                this.setScriptToRecycle(activeScript);
-                            else
-                                this.scriptAry.push( activeScript );
-                        }
-                        else
-                        {
-                            this.scriptAry.push( activeScript );
-                        }
-                    }
-                }
-            }
-        }
+        for( let i = 0; i < this.prepareOnInitAry.length; ++i )
+            this.prepare( this.prepareOnInitAry[i], object );
     }
 
     // 
@@ -312,7 +178,7 @@ export class ScriptComponent
             {
                 for( let j = 0; j < this.scriptAry.length; j++ )
                 {
-                    // If the script is finished, recycle it
+                    // Recycle the removed script
                     if( this.scriptAry[j].name === this.removeAry[i] )
                     {
                         this.setScriptToRecycle(this.scriptAry[j]);
@@ -327,7 +193,7 @@ export class ScriptComponent
     }
 
     // 
-    //  DESC: Remove script
+    //  DESC: Remove a running script by its registered name (at the end of the next update)
     //
     remove( name )
     {
@@ -341,35 +207,18 @@ export class ScriptComponent
     {
         return (this.scriptAry.length > 0);
     }
-    
-    // 
-    //  DESC: clear out the scripts
-    //
-    reset()
-    {
-        this.scriptAry.length = 0;
-    }
 
     // 
     //  DESC: Add a script to recycle
     //
     setScriptToRecycle(script)
     {
-        if( script.name != undefined )
-        {
-            //console.log(`Script recycled: ${script.name}`);
+        let recycleAry = this.scriptRecycleMap.get(script.name);
 
-            this._recycleAry = this.scriptRecycleMap.get(script.name);
-
-            if( this._recycleAry == undefined )
-            {
-                this.scriptRecycleMap.set(script.name, [script]);
-            }
-            else
-            {
-                this._recycleAry.push(script);
-            }
-        }
+        if( recycleAry === undefined )
+            this.scriptRecycleMap.set(script.name, [script]);
+        else
+            recycleAry.push(script);
     }
 
     // 
@@ -377,17 +226,12 @@ export class ScriptComponent
     //
     getScriptFromRecycle(key)
     {
-        this._recycleAry = this.scriptRecycleMap.get(key);
+        let recycleAry = this.scriptRecycleMap.get(key);
 
-        if( this._recycleAry == undefined || this._recycleAry.length === 0 )
-        {
+        if( recycleAry === undefined || recycleAry.length === 0 )
             return null;
-        }
 
-        this._script = this._recycleAry[this._recycleAry.length-1];
-        this._recycleAry.length--;
-
-        return this._script; 
+        return recycleAry.pop();
     }
 }
 

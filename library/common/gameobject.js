@@ -55,31 +55,15 @@ export class GameObject
     }
 
     // 
-    //  DESC: Prepare script functions. Script may also be recycled.
-    //        The script name and up to 4 arguments, the most the script component passes on.
+    //  DESC: Prepare a script by its key for this object. Script may also be recycled.
+    //        The script name and up to 4 arguments, the most the script component passes on after the object.
     //
-    prepareScript(...args)
+    prepareScript( name, a0, a1, a2, a3 )
     {
-        // First time script creation
-        switch(args.length)
-        {
-            case 1:
-                return this.scriptComponent.prepare( args[0],this );
+        if( arguments.length > 5 )
+            throw new Error( `prepareScript takes a script name and up to 4 arguments, not ${arguments.length - 1} (${name})!` );
 
-            case 2:
-                return this.scriptComponent.prepare( args[0],this,args[1] );
-
-            case 3:
-                return this.scriptComponent.prepare( args[0],this,args[1],args[2] );
-
-            case 4:
-                return this.scriptComponent.prepare( args[0],this,args[1],args[2],args[3] );
-
-            case 5:
-                return this.scriptComponent.prepare( args[0],this,args[1],args[2],args[3],args[4] );
-        }
-
-        throw new Error( `prepareScript takes a script name and up to 4 arguments, not ${args.length} values (${args[0]})!` );
+        return this.scriptComponent.prepare( name, this, a0, a1, a2, a3 );
     }
 
     // 

@@ -6,7 +6,7 @@
 
 "use strict";
 
-export class CScriptPrepareFunc
+export class ScriptPrepareFunc
 {
     constructor(funcName, prepareOnInit = false, forceUpdate = false, ai = false)
     {
