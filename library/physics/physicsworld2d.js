@@ -7,8 +7,11 @@
 "use strict";
 
 import { highResTimer } from '../utilities/highresolutiontimer';
-import * as genFunc from '../utilities/genfunc';
+import * as parseHelper from '../utilities/xmlparsehelper';
 import * as planck from 'planck-js';
+
+// The most fixed steps one frame runs, so a long stall can't make the simulation fall further behind
+const MAX_STEPS_PER_FRAME = 5;
 
 export class PhysicsWorld2D
 {
@@ -23,16 +26,13 @@ export class PhysicsWorld2D
         // If we're actively running simulations
         this.active = false;
 
-        // If we're going to start a step this frame
-        this.beginStep = 0;
-
         // Timer to let us know when to do another step
         this.timer = 0;
 
-        // The ammount of time to simulate in milliseconds
+        // The amount of time to simulate in milliseconds
         this.stepTime = 0;
 
-        // The ammount of time to simulate in Seconds
+        // The amount of time to simulate in Seconds
         this.stepTimeSec = 0;
 
         // The number of velocity and position steps to calculate
@@ -44,58 +44,47 @@ export class PhysicsWorld2D
     }
     
     //
-    //  DESC: Load the physics world from XML node
+    //  DESC: Load the physics world from XML node. Throws, naming the file, for bad data.
     //
-    loadFromNode( node )
+    loadFromNode( node, filePath )
     {
+        let desc = `Physics world (${filePath})`;
+
         // Get the world's settings, if any are set
-        let settingsNode = node.getElementsByTagName( "settings" );
-        if( settingsNode.length )
-        {
-            let attr = settingsNode[0].getAttribute( 'active' );
-            if( attr )
-                this.active = (attr === 'true');
-        }
+        let settingsNode = node.querySelector( ':scope > settings' );
+        if( settingsNode )
+            this.active = parseHelper.loadBool( settingsNode, 'active', desc, this.active );
 
         // Get the world's gravity, if any are set
-        let gravityNode = node.getElementsByTagName( "gravity" );
-        if( gravityNode.length )
+        let gravityNode = node.querySelector( ':scope > gravity' );
+        if( gravityNode )
         {
-            let gravity = planck.Vec2(
-                Number( gravityNode[0].getAttribute( "x" ) ),
-                Number( gravityNode[0].getAttribute( "y" ) ) );
-
-            this.world.setGravity( gravity );
+            this.world.setGravity( planck.Vec2(
+                parseHelper.loadNumber( gravityNode, 'x', desc ),
+                parseHelper.loadNumber( gravityNode, 'y', desc ) ) );
         }
 
-        // Get the stepping which determins how accurate the physics are
-        let steppingNode = node.getElementsByTagName( "stepping" );
-        if( steppingNode.length )
+        // Get the stepping which determines how accurate the physics are
+        let steppingNode = node.querySelector( ':scope > stepping' );
+        if( steppingNode )
         {
-            this.velStepCount = Number( steppingNode[0].getAttribute( "velocity" ) );
-            this.posStepCount = Number( steppingNode[0].getAttribute( "position" ) );
+            this.velStepCount = parseHelper.loadNumber( steppingNode, 'velocity', desc );
+            this.posStepCount = parseHelper.loadNumber( steppingNode, 'position', desc );
 
-            let fps = Number( steppingNode[0].getAttribute( "fps" ) );
-
-            // If the number is negative, get the current refresh rate
-            /*if( fps < 0.0 )
-            {
-                SDL_DisplayMode dm;
-                SDL_GetDesktopDisplayMode(0, &dm);
-
-                if( dm.refresh_rate == 0 )
-                    fps = 60.f;
-                else
-                    fps = dm.refresh_rate;
-            }*/
+            let fps = parseHelper.loadNumber( steppingNode, 'fps', desc );
+            if( !(fps > 1) )
+                throw new Error( `${desc}: <stepping fps="${fps}"> must be above 1!` );
 
             this.setFPS( fps );
         }
 
         // Get the conversion of pixels per meter because Box2D works in meters
-        let conversionNode = node.getElementsByTagName( "conversion" );
-        if( conversionNode.length )
-            this.pixelsPerMeter = Number( conversionNode[0].getAttribute( "pixelsPerMeter" ) );
+        let conversionNode = node.querySelector( ':scope > conversion' );
+        if( conversionNode )
+            this.pixelsPerMeter = parseHelper.loadNumber( conversionNode, 'pixelsPerMeter', desc );
+
+        if( !(this.pixelsPerMeter > 0) )
+            throw new Error( `${desc}: needs <conversion pixelsPerMeter> above 0!` );
     }
     
     //
@@ -133,7 +122,7 @@ export class PhysicsWorld2D
     }
     
     //
-    //  DESC: Perform fixed time step physics simulation
+    //  DESC: Perform fixed time step physics simulation: one step for every step time that passed
     //
     fixedTimeStep()
     {
@@ -142,15 +131,17 @@ export class PhysicsWorld2D
             // Increment the timer
             this.timer += highResTimer.elapsedTime;
 
-            if( this.timer > this.stepTime )
+            let steps = 0;
+            while( this.timer >= this.stepTime && steps < MAX_STEPS_PER_FRAME )
             {
-                this.timer = genFunc.modulus( this.timer, this.stepTime );
-
-                // Begin the physics world step
                 this.world.step( this.stepTimeSec, this.velStepCount, this.posStepCount );
+                this.timer -= this.stepTime;
+                ++steps;
             }
 
-            //this.timeRatio = this.timer / this.stepTime;
+            // Too far behind: drop the rest instead of catching up over the next frames
+            if( this.timer >= this.stepTime )
+                this.timer = 0;
         }
     }
 
@@ -174,7 +165,7 @@ export class PhysicsWorld2D
         // Make sure we don't have a negative or zero fps
         if( fps > 1.0 )
         {
-            // Calculate the step paramaters
+            // Calculate the step parameters
             this.stepTimeSec = 1.0 / fps;
             this.stepTime = this.stepTimeSec * 1000.0;
 

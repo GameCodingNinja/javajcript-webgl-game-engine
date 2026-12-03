@@ -11,6 +11,10 @@ import { Size } from '../common/size';
 import { statCounter } from '../utilities/statcounter';
 import * as planck from 'planck-js';
 
+// Reusable vectors for setting the body's transform and velocity. planck copies the vectors it's given.
+var gTempVec2 = planck.Vec2( 0, 0 );
+var gZeroVec2 = planck.Vec2( 0, 0 );
+
 export class PhysicsComponent2D
 {
     constructor( physicsData )
@@ -34,10 +38,6 @@ export class PhysicsComponent2D
         if( physicsData.isActive() )
         {
             this.world = physicsWorldManager.getWorld( physicsData.world );
-
-            // MAke sure the world has been loaded
-            if( this.world.pixelsPerMeter == 0 )
-                throw new Error( `Physics world not loaded (${physicsData.world})!` );
 
             // Re-init the constants to the values needed
             this.metersToPixels = this.world.pixelsPerMeter;
@@ -119,7 +119,7 @@ export class PhysicsComponent2D
     }
     
     // 
-    //  DESC: Create the circular shape fixture
+    //  DESC: Get the fixture definition: the fixture's material, sensor flag and collision filter
     //
     getFixtureDef( fixture )
     {
@@ -130,9 +130,9 @@ export class PhysicsComponent2D
             density : fixture.density,
             isSensor : fixture.sensor,
 
-            filterGroupIndex : 0,
-            filterCategoryBits : 0x0001,
-            filterMaskBits : 0xFFFF };
+            filterGroupIndex : fixture.filterGroupIndex,
+            filterCategoryBits : fixture.filterCategoryBits,
+            filterMaskBits : fixture.filterMaskBits };
         
         return fixtureDef;
     }
@@ -154,10 +154,6 @@ export class PhysicsComponent2D
     //
     createEdgeShapeFixture( fixture )
     {
-        // Do a sanity check because we need two points to define an edge
-        if( fixture.vertAry.length !== 2 )
-            throw new Error( `Physics object has incorrect number of points defined (${fixture.vertAry.length})!` );
-
         // Apply scale to the size and divide by 2
         let size = new Size(
             this.sprite.objData.size.w * this.sprite.scale.x * 0.5,
@@ -234,10 +230,6 @@ export class PhysicsComponent2D
     //
     createChainShapeFixture( fixture )
     {
-        // Do a sanity check because we need more then 1 point to define a chain
-        if( fixture.vertAry.length < 2 )
-            throw new Error( `Physics object has incorrect number of points defined (${fixture.vertAry.length})!` );
-        
         // Apply scale to the size and divide by 2
         let size = new Size(
             this.sprite.objData.size.w * this.sprite.scale.x * 0.5,
@@ -285,14 +277,13 @@ export class PhysicsComponent2D
     }
     
     // 
-    //  DESC: Update the physics
+    //  DESC: Copy the body's position and rotation to the sprite
     //
     applyTransforms()
     {
-        this._pos = this.body.getPosition();
-        this._angle = this.body.getAngle();
-        this.sprite.setPosXYZ( this._pos.x * this.metersToPixels, -(this._pos.y * this.metersToPixels) );
-        this.sprite.setRotXYZ( 0, 0, -this._angle, false );
+        let pos = this.body.getPosition();
+        this.sprite.setPosXYZ( pos.x * this.metersToPixels, -(pos.y * this.metersToPixels) );
+        this.sprite.setRotXYZ( 0, 0, -this.body.getAngle(), false );
     }
     
     // 
@@ -321,7 +312,7 @@ export class PhysicsComponent2D
     }
 
     // 
-    //  DESC: Update the physics
+    //  DESC: Destroy the body
     //
     destroyBody()
     {
@@ -333,42 +324,45 @@ export class PhysicsComponent2D
     }
 
     // 
-    //  DESC: Set the physics position and rotation
+    //  DESC: Set the physics position and rotation, in the sprite's pixels and radians
+    //        (flipped to the physics world's Y up like the position)
     //
     setTransform( x, y, angle, resetVelocity = false )
     {
         if( this.body !== null )
         {
-            this.body.setTransform( planck.Vec2( x * this.pixelsToMeters, -(y * this.pixelsToMeters) ), angle );
+            gTempVec2.set( x * this.pixelsToMeters, -(y * this.pixelsToMeters) );
+            this.body.setTransform( gTempVec2, -angle );
 
             if( resetVelocity )
             {
-                this.body.setLinearVelocity( planck.Vec2.zero() );
+                this.body.setLinearVelocity( gZeroVec2 );
                 this.body.setAngularVelocity( 0 );
             }
             
-            // If this body is staic, need to apply the transforms the the sprite position
+            // If this body is static, need to apply the transforms to the sprite position
             if( this.body.isStatic() )
                 this.applyTransforms();
         }
     }
 
     // 
-    //  DESC: Set the physics position and rotation
+    //  DESC: Set the physics position, in the sprite's pixels
     //
     setPosition( x, y, resetVelocity = false )
     {
         if( this.body !== null )
         {
-            this.body.setPosition( planck.Vec2( x * this.pixelsToMeters, -(y * this.pixelsToMeters) ) );
+            gTempVec2.set( x * this.pixelsToMeters, -(y * this.pixelsToMeters) );
+            this.body.setPosition( gTempVec2 );
 
             if( resetVelocity )
             {
-                this.body.setLinearVelocity( planck.Vec2.zero() );
+                this.body.setLinearVelocity( gZeroVec2 );
                 this.body.setAngularVelocity( 0 );
             }
             
-            // If this body is staic, need to apply the transforms the the sprite position
+            // If this body is static, need to apply the transforms to the sprite position
             if( this.body.isStatic() )
                 this.applyTransforms();
         }
@@ -384,7 +378,7 @@ export class PhysicsComponent2D
     }
     
     // 
-    //  DESC: Set the angular velocity
+    //  DESC: Apply an angular impulse
     //
     applyAngularImpulse( value, wake = false )
     {

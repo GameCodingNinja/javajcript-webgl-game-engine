@@ -13,6 +13,9 @@ import * as parseHelper from '../utilities/xmlparsehelper';
 var gBodyTypeMap = new Map( [['static', 'static'], ['dynamic', 'dynamic'], ['kinematic', 'kinematic']] );
 var gShapeMap = new Map( [['circle', 'circle'], ['polygon', 'polygon'], ['edge', 'edge'], ['chain', 'chain']] );
 
+// The most verts a polygon fixture can have (Box2D's limit; planck allows 12)
+const MAX_POLYGON_VERTS = 8;
+
 export class Fixture
 {
     constructor()
@@ -230,6 +233,36 @@ export class ObjectPhysicsData2D
                 fixture.leftMod = parseHelper.loadNumber( sizeModNode, 'left', desc, fixture.leftMod );
                 fixture.rightMod = parseHelper.loadNumber( sizeModNode, 'right', desc, fixture.rightMod );
             }
+        }
+
+        if( this.isActive() )
+            this.checkFixtures( desc );
+    }
+
+    // 
+    //  DESC: Check that every fixture of an active body can be created
+    //
+    checkFixtures( desc )
+    {
+        if( !this.world )
+            throw new Error( `${desc}: a physics body needs a <physics world>!` );
+
+        for( let i = 0; i < this.fixtureAry.length; ++i )
+        {
+            let fixture = this.fixtureAry[i];
+            let count = fixture.vertAry.length;
+
+            if( fixture.shape === null )
+                throw new Error( `${desc}: fixture ${i + 1} needs a shape (circle, polygon, edge or chain)!` );
+
+            else if( (fixture.shape === 'edge') && (count !== 2) )
+                throw new Error( `${desc}: an edge fixture needs 2 verts, not ${count}!` );
+
+            else if( (fixture.shape === 'chain') && (count < 2) )
+                throw new Error( `${desc}: a chain fixture needs at least 2 verts, not ${count}!` );
+
+            else if( (fixture.shape === 'polygon') && (count !== 0) && ((count < 3) || (count > MAX_POLYGON_VERTS)) )
+                throw new Error( `${desc}: a polygon fixture needs no verts (a box from the size) or 3 to ${MAX_POLYGON_VERTS}, not ${count}!` );
         }
     }
     

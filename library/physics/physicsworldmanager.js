@@ -66,7 +66,7 @@ class PhysicsWorldManager extends ManagerBase
             }
             else
             {
-                throw new Error( `Physics world group has alread been loaded (${group})!` );
+                throw new Error( `Physics world group has already been loaded (${group})!` );
             }
         }
         else
@@ -85,7 +85,7 @@ class PhysicsWorldManager extends ManagerBase
         if( world === undefined )
             throw new Error( `Physics World doesn't exist (${group}, ${filePath})!` );
         
-        world.loadFromNode( xmlNode );
+        world.loadFromNode( xmlNode, filePath );
     }
     
     //
