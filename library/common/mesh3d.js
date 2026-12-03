@@ -13,7 +13,7 @@ export class MeshGroup
         // Array texture paths for loading
         this.uniqueTexturePathAry = [];
         
-        // Array of loaded textures
+        // Array of meshes
         this.meshAry = [];
     }
 }

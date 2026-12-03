@@ -9,32 +9,34 @@ export class KeyCodeAction
 {
     constructor( id )
     {
-        this.idAry = [id];
+        this.idAry = [];
+        this.setId( id );
     }
-    
-    // Set additional id's
+
+    //
+    //  DESC: Add an id. The unbound id (-1) isn't added.
+    //
     setId( id )
     {
-        // Only set id's that are positive numbers
-        if( !((id == -1) || (id == '---')) )
+        if( id !== -1 && id !== '---' )
             this.idAry.push( id );
     }
-    
-    // Remove an id
+
+    //
+    //  DESC: Remove an id
+    //
     removeId( id )
     {
-        var index = this.idAry.indexOf( id );
-        
+        let index = this.idAry.indexOf( id );
         if( index > -1 )
             this.idAry.splice( index, 1 );
     }
 
-    // Check for action
+    //
+    //  DESC: Check for action
+    //
     wasAction( id )
     {
-        if( this.idAry.indexOf( id ) > -1 )
-            return true;
-
-        return false;
+        return this.idAry.indexOf( id ) > -1;
     }
 }

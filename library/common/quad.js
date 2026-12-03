@@ -37,26 +37,23 @@ export class Quad
     }
     
     // 
-    //  DESC: Is the point in the Quad
-    //  Note: Fast but does not work when quad is rotated
+    //  DESC: Is the point in the Quad (a ray casting test, so the quad can be rotated)
     //
     isPointInQuad( x, y )
     {
-        this._result = false;
-        
-        //console.log( `isPointInQuad - X: ${x}, Y: ${y}` );
+        let result = false;
         
         for( let i = 0, j = 3; i < 4; ++i )
         {
             if( ((this.point[i].y > y) != (this.point[j].y > y)) && 
                 (x < (this.point[j].x - this.point[i].x) * (y - this.point[i].y) / (this.point[j].y - this.point[i].y) + this.point[i].x) )
             {
-                this._result = !this._result;
+                result = !result;
             }
 
             j = i;
         }
 
-        return this._result;
+        return result;
     }
 }

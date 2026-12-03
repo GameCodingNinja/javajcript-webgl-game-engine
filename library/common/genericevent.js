@@ -8,9 +8,9 @@
 
 export class GenericEvent
 {
-    constructor( type, ...args )
+    constructor( type, arg )
     {
         this.type = type;
-        this.arg = args[0];
+        this.arg = arg;
     }
 }

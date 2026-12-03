@@ -58,7 +58,7 @@ export class Rect
     }
 
     // 
-    //  DESC: Is this rect equil
+    //  DESC: Is this rect equal
     //
     isEqual( rect )
     {

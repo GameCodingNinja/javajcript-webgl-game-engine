@@ -48,7 +48,7 @@ export class Point
     }
     
     // 
-    //  DESC: Covert rotation data to radians
+    //  DESC: Convert rotation data to radians
     //
     convertToRads()
     {
@@ -98,79 +98,26 @@ export class Point
     }
 
     // 
-    //  DESC: Cap the value
+    //  DESC: Wrap each value back into 0..value by one step (ex: a rotation into 0..2 PI). value is above 0.
     //
     cap( value )
     {
-        if( value > 0 )
-        {
-            if( this.x > value )
-            {
-                this.x -= value;
-            }
-            else if ( this.x < 0 )
-            {
-                this.x += value;
-            }
+        if( this.x > value )
+            this.x -= value;
+        else if( this.x < 0 )
+            this.x += value;
 
-            if( this.y > value )
-            {
-                this.y -= value;
-            }
-            else if ( this.y < 0 )
-            {
-                this.y += value;
-            }
+        if( this.y > value )
+            this.y -= value;
+        else if( this.y < 0 )
+            this.y += value;
 
-            if( this.z > value )
-            {
-                this.z -= value;
-            }
-            else if ( this.z < 0 )
-            {
-                this.z += value;
-            }
-        }
-        else
-        {
-            if( this.x > value )
-            {
-                this.x += value;
-            }
-            else if ( this.x < 0 )
-            {
-                this.x -= value;
-            }
-
-            if( this.y > value )
-            {
-                this.y += value;
-            }
-            else if ( this.y < 0 )
-            {
-                this.y -= value;
-            }
-
-            if( this.z > value )
-            {
-                this.z += value;
-            }
-            else if ( this.z < 0 )
-            {
-                this.z -= value;
-            }
-        }
+        if( this.z > value )
+            this.z -= value;
+        else if( this.z < 0 )
+            this.z += value;
     }
     
-    // 
-    //  DESC: Invert a copy of this point and return it
-    //  NOTE: ALLOCATES - use getInvertTemp() in hot paths
-    //
-    getInvert()
-    {
-        return new Point(-this.data[0], -this.data[1], -this.data[2]);
-    }
-
     // 
     //  DESC: Returns inverted point via global temp (no allocation)
     //  NOTE: Use immediately - do not store reference
@@ -221,7 +168,7 @@ export class Point
     }
 
     // 
-    //  DESC: Is this point equil
+    //  DESC: Is this point equal
     //
     isEqual( pos )
     {
@@ -240,7 +187,7 @@ export class Point
     }
     
     // 
-    //  DESC: Is this point equil
+    //  DESC: Is this point equal
     //
     isEqualXYZ( x, y, z )
     {
@@ -276,19 +223,19 @@ export class Point
     //
     calcLengthSquared( point )
     {
-        this._dx = this.data[0] - point.data[0];
-        this._dy = this.data[1] - point.data[1];
-        this._dz = this.data[2] - point.data[2];
+        let dx = this.data[0] - point.data[0];
+        let dy = this.data[1] - point.data[1];
+        let dz = this.data[2] - point.data[2];
 
-        return ( this._dx * this._dx ) + ( this._dy * this._dy ) + ( this._dz * this._dz );
+        return ( dx * dx ) + ( dy * dy ) + ( dz * dz );
     }
 
     calcLengthSquared2D( point )
     {
-        this._dx = this.data[0] - point.data[0];
-        this._dy = this.data[1] - point.data[1];
+        let dx = this.data[0] - point.data[0];
+        let dy = this.data[1] - point.data[1];
 
-        return ( this._dx * this._dx ) + ( this._dy * this._dy );
+        return ( dx * dx ) + ( dy * dy );
     }
 
     // 
@@ -328,15 +275,6 @@ export class Point
     getDotProduct2D( point )
     {
         return ( this.data[0] * point.data[0] ) + ( this.data[1] * point.data[1] );
-    }
-
-    // 
-    //  DESC: Get the distance
-    //  NOTE: ALLOCATES - use getDistanceTemp() in hot paths
-    //
-    getDistance( point )
-    {
-        return new Point( this.data[0] - point.data[0], this.data[1] - point.data[1], this.data[2] - point.data[2] );
     }
 
     // 

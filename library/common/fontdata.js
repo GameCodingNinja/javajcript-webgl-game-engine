@@ -37,15 +37,15 @@ export class FontData
     //
     loadFromNode( node )
     {
-        let fontNode = node.getElementsByTagName( 'font' );
-        if( fontNode.length )
+        let fontNode = node.querySelector( ':scope > font' );
+        if( fontNode )
         {
             // See if a font string has been defined
-            let attr = fontNode[0].getAttribute( 'fontString' );
+            let attr = fontNode.getAttribute( 'fontString' );
             if( attr )
                 this.fontString = attr;
 
-            this.fontProp.loadFromNode( fontNode[0] );
+            this.fontProp.loadFromNode( fontNode );
         }
     }
 }

@@ -61,7 +61,7 @@ export class Size
     }
 
     // 
-    //  DESC: Is this size equil
+    //  DESC: Is this size equal
     //
     isEqual( w = 0, h = 0 )
     {
@@ -112,14 +112,6 @@ export class Size
     getLength()
     {
         return Math.sqrt( this.getLengthSquared() );
-    }
-
-    // 
-    //  DESC: Return a value for this class that can be compared
-    //
-    valueOf()
-    {
-        return (Math.trunc(this.w) * 100000) + Math.trunc(this.h)
     }
     
     // 

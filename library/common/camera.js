@@ -10,10 +10,15 @@ import { Matrix } from '../utilities/matrix';
 import { GameObject } from '../common/gameobject';
 import { Point } from '../common/point';
 import { settings } from '../utilities/settings';
+import * as parseHelper from '../utilities/xmlparsehelper';
 import * as defs from './defs';
 
 // Temp point for inViewWrapped() to avoid garbage collection
 var gWrapPoint = new Point;
+
+// The allowed projection types and cull modes
+var gProjTypeMap = new Map( [['orthographic', defs.EPT_ORTHOGRAPHIC], ['perspective', defs.EPT_PERSPECTIVE]] );
+var gCullMap = new Map( [['cull_full', defs.CULL_FULL], ['cull_x_only', defs.CULL_X_ONLY], ['cull_y_only', defs.CULL_Y_ONLY]] );
 
 export class Camera extends GameObject
 {
@@ -24,7 +29,7 @@ export class Camera extends GameObject
         // Custom projection matrix
         this.projectionMatrix = new Matrix;
 
-        // Custom projection matrix
+        // View matrix times the projection matrix
         this.finalMatrix = new Matrix;
 
         // Matrix for rotations only, used for normal calculations
@@ -54,7 +59,7 @@ export class Camera extends GameObject
     {
         if( xmlNode )
             this.xmlNode = xmlNode;
-        else if( !xmlNode && this.xmlNode )
+        else if( this.xmlNode )
             xmlNode = this.xmlNode;
         else
             throw new Error( 'Camera XML is NULL!' );
@@ -63,48 +68,19 @@ export class Camera extends GameObject
         if( attr )
             this.id = attr;
 
-        attr = xmlNode.getAttribute('projectType');
-        if( attr )
-        {
-            if( attr === 'orthographic' )
-                this.projType = defs.EPT_ORTHOGRAPHIC;
-            else
-                this.projType = defs.EPT_PERSPECTIVE;
-        }
-        
-        attr = xmlNode.getAttribute('minZDist');
-        if( attr )
-            this.minZDist = Number(attr);
+        let desc = `Camera (${this.id})`;
 
-        attr = xmlNode.getAttribute('maxZDist');
-        if( attr )
-            this.maxZDist = Number(attr);
+        this.projType = parseHelper.loadEnum( xmlNode, 'projectType', gProjTypeMap, desc, this.projType );
+        this.minZDist = parseHelper.loadNumber( xmlNode, 'minZDist', desc, this.minZDist );
+        this.maxZDist = parseHelper.loadNumber( xmlNode, 'maxZDist', desc, this.maxZDist );
+        this.projWidth = parseHelper.loadNumber( xmlNode, 'projWidth', desc, this.projWidth );
+        this.projHeight = parseHelper.loadNumber( xmlNode, 'projHeight', desc, this.projHeight );
 
-        attr = xmlNode.getAttribute('projWidth');
-            if( attr )
-                this.projWidth = Number(attr);
+        if( xmlNode.getAttribute('view_angle') )
+            this.angle = parseHelper.loadNumber( xmlNode, 'view_angle', desc ) * defs.DEG_TO_RAD;
 
-        attr = xmlNode.getAttribute('projHeight');
-            if( attr )
-                this.projHeight = Number(attr);
+        this.cull = parseHelper.loadEnum( xmlNode, 'cull', gCullMap, desc, this.cull );
 
-        attr = xmlNode.getAttribute('view_angle');
-        if( attr )
-            this.angle = Number(attr) * defs.DEG_TO_RAD;
-
-        attr = xmlNode.getAttribute('cull');
-        if( attr )
-        {
-            if( attr === 'cull_full' )
-                this.cull = defs.CULL_FULL;
-
-            else if( attr === 'cull_x_only' )
-                this.cull = defs.CULL_X_ONLY;
-
-            else if( attr === 'cull_y_only' )
-                this.cull = defs.CULL_Y_ONLY;
-        }
-        
         // Load the transform data from node
         this.loadTransFromNode( xmlNode );
 
@@ -200,11 +176,11 @@ export class Camera extends GameObject
     //
     transform()
     {
-        this._wasTransformed = this.parameters.isSet( defs.TRANSFORM );
-    
+        let wasTransformed = this.parameters.isSet( defs.TRANSFORM );
+
         super.transform();
 
-        if( this._wasTransformed )
+        if( wasTransformed )
             this.calcFinalMatrix();
     }
     
@@ -231,18 +207,18 @@ export class Camera extends GameObject
     }
 
     //
-    //  DESC: Check if the raduis is in the view frustrum
+    //  DESC: Check if the radius is in the view frustum
     //
     inView( transPos, radius )
     {
         if(this.projType == defs.EPT_ORTHOGRAPHIC)
         {
             // Check the right and left sides of the screen
-            if( Math.abs(-this.transPos.x - (this.scale.x * transPos.x)) > (settings.deviceRes_half.w + (this.scale.x * radius)) )
+            if( Math.abs(-this.transPos.x - (this.scale.x * transPos.x)) > ((this.projWidth / 2) + (this.scale.x * radius)) )
                 return false;
 
             // Check the top and bottom sides of the screen
-            if( Math.abs(-this.transPos.y - (this.scale.y * transPos.y)) > (settings.deviceRes_half.h + (this.scale.y * radius)) )
+            if( Math.abs(-this.transPos.y - (this.scale.y * transPos.y)) > ((this.projHeight / 2) + (this.scale.y * radius)) )
                 return false;
         }
         else
@@ -260,39 +236,33 @@ export class Camera extends GameObject
     }
 
     //
-    //  DESC: Check if the raduis is in the view frustrum on a wrap-around (looping) X axis:
+    //  DESC: Check if the radius is in the view frustum on a wrap-around (looping) X axis:
     //        tests the position and its copies one loop span to either side
     //        wrapSpan: the full length of the loop (ex: 2 * wrap distance)
     //
     inViewWrapped( transPos, radius, wrapSpan )
     {
-        this._wrapInView = this.inView( transPos, radius );
+        if( this.inView( transPos, radius ) )
+            return true;
 
-        if( !this._wrapInView )
-        {
-            gWrapPoint.copy( transPos );
-            gWrapPoint.x = transPos.x + wrapSpan;
-            this._wrapInView = this.inView( gWrapPoint, radius );
+        gWrapPoint.copy( transPos );
+        gWrapPoint.x = transPos.x + wrapSpan;
+        if( this.inView( gWrapPoint, radius ) )
+            return true;
 
-            if( !this._wrapInView )
-            {
-                gWrapPoint.x = transPos.x - wrapSpan;
-                this._wrapInView = this.inView( gWrapPoint, radius );
-            }
-        }
-
-        return this._wrapInView;
+        gWrapPoint.x = transPos.x - wrapSpan;
+        return this.inView( gWrapPoint, radius );
     }
 
     //
-    //  DESC: Check if the raduis is in the view frustrum of the Y
+    //  DESC: Check if the radius is in the view frustum of the Y
     //
     inViewY( transPos, radius )
     {
         if(this.projType == defs.EPT_ORTHOGRAPHIC)
         {
             // Check the top and bottom sides of the screen
-            if( Math.abs(-this.transPos.y - (this.scale.y * transPos.y)) > (settings.deviceRes_half.h + (this.scale.y * radius)) )
+            if( Math.abs(-this.transPos.y - (this.scale.y * transPos.y)) > ((this.projHeight / 2) + (this.scale.y * radius)) )
                 return false;
         }
         else
@@ -306,14 +276,14 @@ export class Camera extends GameObject
     }
 
     //
-    //  DESC: Check if the raduis is in the view frustrum
+    //  DESC: Check if the radius is in the view frustum
     //
     inViewX( transPos, radius )
     {
         if(this.projType == defs.EPT_ORTHOGRAPHIC)
         {
             // Check the right and left sides of the screen
-            if( Math.abs(-this.transPos.x - (this.scale.x * transPos.x)) > (settings.deviceRes_half.w + (this.scale.x * radius)) )
+            if( Math.abs(-this.transPos.x - (this.scale.x * transPos.x)) > ((this.projWidth / 2) + (this.scale.x * radius)) )
                 return false;
         }
         else

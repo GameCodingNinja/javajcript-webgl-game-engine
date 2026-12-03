@@ -76,7 +76,7 @@ export var exampleManager = new ExampleManager;
 - **Singleton Managers**: All resource managers exported as pre-instantiated objects
 - **Component Composition**: Sprites compose visual, physics, collision, script components
 - **Object Recycling**: Strategy and ScriptComponent implement pooling to avoid GC
-- **XML Configuration**: Game data from XML parsed via xmlparsehelper.js. Its helpers read only the node's own (direct-child) `<position>`, `<rotation>`, `<scale>`, `<color>`, `<size>`, `<dynamicOffset>` and `<point>`s, never those of nodes inside it. A `<line>` needs two `<point>`s and a `<polygon>` three (throws at load); an unknown `horzAlign`/`vertAlign` warns. A `visible` attribute (`GameObject.loadTransFromNode()`) must be `true` or `false` (throws at load).
+- **XML Configuration**: Game data from XML parsed via xmlparsehelper.js. Its helpers read only the node's own (direct-child) `<position>`, `<rotation>`, `<scale>`, `<color>`, `<size>`, `<dynamicOffset>` and `<point>`s, never those of nodes inside it. A `<line>` needs two `<point>`s and a `<polygon>` three (throws at load); an unknown `horzAlign`/`vertAlign` warns. A `visible` attribute (`GameObject.loadTransFromNode()`) must be `true` or `false` (throws at load). A camera's `projectType` (`orthographic`/`perspective`), `cull` (`cull_full`/`cull_x_only`/`cull_y_only`) and numbers are checked at load, naming the camera; a font's `<attributes>` and `<alignment>` are read from its own `<font>`, and the numbers checked. Color channels above 1.5 are 0–255 (divided by 255), so `new Color( 255, 140, 0, 1 )` and `<color r="255" .../>` work.
 - **Font strings**: `\n` starts a new line (in XML attributes write it as `&#10;`; a literal line break in an attribute becomes a space). `|` is an ordinary character, but fonts made before it was printable have no glyph for it, and an unknown character throws in `Font.getCharData()`. A font's `fontStrSize` is the longest line's width and all the lines' height. Building a font string doesn't allocate (reused vertex, index and line arrays; WebGL2 uploads by length) unless the string is longer than any built before.
 - **Promise-based Loading**: Async asset loading with `genFunc.downloadFile()`
 - **Bitmask Flags**: Transform dirty flags (`defs.TRANSLATE | defs.TRANSFORM`)
@@ -211,7 +211,7 @@ Sound playback is managed by `soundManager` with per-type enable/disable via `se
 
 ## Wrap-Around (looping) Worlds
 - `genFunc.wrapDelta( delta, span )` (utilities/genfunc.js): shortest delta to the nearest copy of a target on a looping axis, between -span/2 and span/2. `span` is the full loop length (2 × the wrap distance). Wrap-aware distance is `Math.abs( wrapDelta( x1 - x2, span ) )`.
-- `camera.inViewWrapped( transPos, radius, span )` (common/camera.js): `inView()` that also tests the copies one span to either side on X. Uses a module temp point, no allocation.
+- `camera.inViewWrapped( transPos, radius, span )` (common/camera.js): `inView()` that also tests the copies one span to either side on X. Uses a module temp point, no allocation. The `inView*()` tests use the camera's own projection size (`projWidth`/`projHeight`, the screen size unless the camera sets them).
 
 ## Platform SDKs (system/platform.js)
 - `platform` wraps the optional game portal SDKs, detected at runtime: CrazyGames (`window.CrazyGames`: `init`, loading/gameplay start/stop, rewarded ads), YouTube Playables (`window.ytgame`: first frame/game ready, score, audio/pause/resume hooks) and GameMonetize (`window.SDK_OPTIONS` + `window.sdk`: ads).

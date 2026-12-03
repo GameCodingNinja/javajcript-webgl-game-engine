@@ -1,7 +1,7 @@
 
 // 
 //  FILE NAME:  gamepadevent.js
-//  DESC:       class for holding a generic event
+//  DESC:       class for holding a gamepad button or axis event
 //
 
 "use strict";
@@ -76,7 +76,7 @@ export class GamepadEvent
     }
 
     //
-    //  DESC: Was this button touched?
+    //  DESC: The event type (GAMEPAD_BUTTON_DOWN, GAMEPAD_BUTTON_UP, ...)
     //
     get type()
     {
@@ -93,7 +93,7 @@ export class GamepadEvent
 
     //
     //  DESC: Was this button pressed?
-    //  NOTE: This is hear for convience. The type indicates the state we car about
+    //  NOTE: This is here for convenience. The type indicates the state we care about
     //
     get pressed()
     {
@@ -121,29 +121,11 @@ export class GamepadEvent
     }
 
     //
-    //  DESC: Return the value of this button.
-    //  NOTE: Only the triggers have a value we might care about
+    //  DESC: Return the index of this button
     //
     get buttonIndex()
     {
         return this.eventIndex;
-    }
-
-    //
-    //  DESC: Return the value of the axises
-    //
-    get axis()
-    {
-        if( this.type == GAMEPAD_AXIS_LEFT )
-        {
-            return {
-                'axisX' : this.gamepad.axes[GAMEPAD_AXIS_LEFT_X].toFixed(2),
-                'axisY' : this.gamepad.axes[GAMEPAD_AXIS_LEFT_Y].toFixed(2)};
-        }
-
-        return {
-            'axisX' : this.gamepad.axes[GAMEPAD_AXIS_RIGHT_X].toFixed(2),
-            'axisY' : this.gamepad.axes[GAMEPAD_AXIS_RIGHT_Y].toFixed(2)};
     }
 
     //

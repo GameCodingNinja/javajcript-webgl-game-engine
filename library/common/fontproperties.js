@@ -17,7 +17,7 @@ export class FontProperties
         // font to use
         this.fontName = fontName;
 
-        // horzontal alignment
+        // horizontal alignment
         this.hAlign = hAlign;
 
         // vertical alignment
@@ -71,33 +71,23 @@ export class FontProperties
         fontManager.getFont( this.fontName );
 
         // Get the attributes node
-        let attrNode = node.getElementsByTagName( 'attributes' );
-        if( attrNode.length )
+        let desc = `Font (${this.fontName})`;
+        let attrNode = node.querySelector( ':scope > attributes' );
+        if( attrNode )
         {
-            attr = attrNode[0].getAttribute( 'kerning' );
-            if( attr )
-                this.kerning = Number(attr);
-
-            attr = attrNode[0].getAttribute( 'spaceCharKerning' );
-            if( attr )
-                this.spaceCharKerning = Number(attr);
-
-            attr = attrNode[0].getAttribute( 'lineWrapWidth' );
-            if( attr )
-                this.lineWrapWidth = Number(attr);
-
-            attr = attrNode[0].getAttribute( 'lineWrapHeight' );
-            if( attr )
-                this.lineWrapHeight = Number(attr);
+            this.kerning = parseHelper.loadNumber( attrNode, 'kerning', desc, this.kerning );
+            this.spaceCharKerning = parseHelper.loadNumber( attrNode, 'spaceCharKerning', desc, this.spaceCharKerning );
+            this.lineWrapWidth = parseHelper.loadNumber( attrNode, 'lineWrapWidth', desc, this.lineWrapWidth );
+            this.lineWrapHeight = parseHelper.loadNumber( attrNode, 'lineWrapHeight', desc, this.lineWrapHeight );
         }
 
         // Get the alignment node
-        let alignmentNode = node.getElementsByTagName( 'alignment' );
-        if( alignmentNode.length )
+        let alignmentNode = node.querySelector( ':scope > alignment' );
+        if( alignmentNode )
         {
             // Set the default alignment
-            this.hAlign = parseHelper.loadHorzAlignment( alignmentNode[0], defs.EHA_HORZ_CENTER );
-            this.vAlign = parseHelper.loadVertAlignment( alignmentNode[0], defs.EVA_VERT_CENTER );
+            this.hAlign = parseHelper.loadHorzAlignment( alignmentNode, defs.EHA_HORZ_CENTER );
+            this.vAlign = parseHelper.loadVertAlignment( alignmentNode, defs.EVA_VERT_CENTER );
         }
     }
 }

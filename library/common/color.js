@@ -109,7 +109,6 @@ export class Color
     //
     convert()
     {
-        // 0.00390625f = 1 / 256;
         if( this.r > 1.5 )
             this.r *= defs.RGB_TO_DEC;
 
