@@ -9,6 +9,7 @@
 import * as parseHelper from '../utilities/xmlparsehelper';
 import { Line } from '../common/line';
 import { Rect } from '../common/rect';
+import { Point } from '../common/point';
 import { Polygon } from '../common/polygon';
 import * as defs from '../common/defs';
 
@@ -16,8 +17,41 @@ export class ObjectCollisionData2D
 {
     constructor()
     {
+        this.reset();
+    }
+
+    // 
+    //  DESC: Back to no collision
+    //
+    reset()
+    {
         // Data type
         this.type = defs.ECT_NULL;
+
+        // Collision filter
+        this.filterCategoryBits = 0x00000001;
+        this.filterMaskBits = 0xFFFFFFFF;
+
+        // Send the collision signal
+        this.collisionSignal = false;
+
+        // Radius (squared, -1 when not defined), radius from the visual size and the radius modifier (not squared)
+        this.radius = -1;
+        this.radiusFromVisual = false;
+        this.radiusModifier = 0;
+
+        // Shape options
+        this.pointsToModelView = false;
+        this.optionalPointCheck = false;
+        this.rectFromVisual = false;
+        this.rectAsSizeModifier = false;
+        this.rectToModelView = false;
+
+        // The shapes
+        this.lineAry = [];
+        this.rectAry = [];
+        this.polygonAry = [];
+        this.pointAry = [];
     }
     
     // 
@@ -26,134 +60,106 @@ export class ObjectCollisionData2D
     copy( obj )
     {
         this.type = obj.type;
-
+        this.filterCategoryBits = obj.filterCategoryBits;
+        this.filterMaskBits = obj.filterMaskBits;
+        this.collisionSignal = obj.collisionSignal;
         this.radius = obj.radius;
         this.radiusFromVisual = obj.radiusFromVisual;
         this.radiusModifier = obj.radiusModifier;
-        
-        if( obj.type === defs.ECT_LINE )
-        {
-            this.pointsToModelView = obj.pointsToModelView;
-            this.lineAry = [];
+        this.pointsToModelView = obj.pointsToModelView;
+        this.optionalPointCheck = obj.optionalPointCheck;
+        this.rectFromVisual = obj.rectFromVisual;
+        this.rectAsSizeModifier = obj.rectAsSizeModifier;
+        this.rectToModelView = obj.rectToModelView;
 
-            for( let i = 0; i < obj.lineAry.length; ++i )
-                this.lineAry.push( new Line( obj.lineAry[i] ) )
-        }
-        else if( obj.type === defs.ECT_RECT )
-        {
-            this.rectToModelView = obj.rectToModelView;
+        this.lineAry = [];
+        for( let i = 0; i < obj.lineAry.length; ++i )
+            this.lineAry.push( new Line( obj.lineAry[i] ) );
 
-            for( let i = 0; i < obj.rectAry.length; ++i )
-                this.rectAry.push( new Rect(obj.rectAry[i]) );
-        }
-        else if( obj.type === defs.ECT_POLYGON )
-        {
-            this.pointsToModelView = obj.pointsToModelView;
-            this.optionalPointCheck = obj.optionalPointCheck;
-            this.polygonAry = [];
+        this.rectAry = [];
+        for( let i = 0; i < obj.rectAry.length; ++i )
+            this.rectAry.push( new Rect( obj.rectAry[i] ) );
 
-            for( let i = 0; i < obj.polygonAry.length; ++i )
-                this.polygonAry.push( new Polygon( obj.polygonAry[i] ) )
-        }
+        this.polygonAry = [];
+        for( let i = 0; i < obj.polygonAry.length; ++i )
+            this.polygonAry.push( new Polygon( obj.polygonAry[i] ) );
+
+        this.pointAry = [];
+        for( let i = 0; i < obj.pointAry.length; ++i )
+            this.pointAry.push( new Point( obj.pointAry[i] ) );
     }
     
     // 
-    //  DESC: Load the object data
+    //  DESC: Load the object data. An object's <collision> replaces the default's.
+    //        desc names the object in the load errors.
     //
-    loadObjData( xmlNode )
+    loadObjData( xmlNode, desc )
     {
-        let collisionNode = xmlNode.getElementsByTagName( 'collision' );
+        let collisionNode = xmlNode.querySelector( ':scope > collision' );
 
         // Check if the object has any collision data
-        if( collisionNode.length )
-        {
-            this.filterCategoryBits = 0x00000001;
-            this.filterMaskBits = 0xFFFFFFFF;
-            this.collisionSignal = false;
+        if( collisionNode === null )
+            return;
 
-            let attr = collisionNode[0].getAttribute( 'filterCategoryBits' );
-            if( attr )
-            {
-                this.filterCategoryBits = Number(attr);
-            }
+        this.reset();
 
-            attr = collisionNode[0].getAttribute( 'filterMaskBits' );
-            if( attr )
-            {
-                this.filterMaskBits = Number(attr);
-            }
+        this.filterCategoryBits = parseHelper.loadNumber( collisionNode, 'filterCategoryBits', desc, this.filterCategoryBits );
+        this.filterMaskBits = parseHelper.loadNumber( collisionNode, 'filterMaskBits', desc, this.filterMaskBits );
+        this.collisionSignal = parseHelper.loadBool( collisionNode, 'collisionSignal', desc, this.collisionSignal );
 
-            attr = collisionNode[0].getAttribute( 'collisionSignal' );
-            if( attr )
-            {
-                this.collisionSignal = (attr === 'true');
-            }
+        // The shape is the first element
+        let shapeNode = collisionNode.firstElementChild;
+        if( shapeNode === null )
+            throw new Error( `${desc}: <collision> needs a lineList, rectList, circle, pointList or polygonList!` );
 
-            // Load the radius data
-            this.loadRadiusData( collisionNode[0].children[0] );
+        // Load the radius data
+        this.loadRadiusData( shapeNode, desc );
 
-            if( collisionNode[0].children[0].nodeName == 'lineList' )
-                this.loadLineData( collisionNode[0].children[0] );
+        if( shapeNode.nodeName === 'lineList' )
+            this.loadLineData( shapeNode, desc );
 
-            else if( collisionNode[0].children[0].nodeName == 'rectList' )
-                this.loadRectData( collisionNode[0].children[0] );
+        else if( shapeNode.nodeName === 'rectList' )
+            this.loadRectData( shapeNode, desc );
 
-            else if( collisionNode[0].children[0].nodeName == 'circle' )
-                this.type = defs.ECT_CIRCLE;
+        else if( shapeNode.nodeName === 'circle' )
+            this.type = defs.ECT_CIRCLE;
 
-            else if( collisionNode[0].children[0].nodeName == 'pointList' )
-                this.loadPointData( collisionNode[0].children[0] );
+        else if( shapeNode.nodeName === 'pointList' )
+            this.loadPointData( shapeNode, desc );
 
-            else if( collisionNode[0].children[0].nodeName == 'polygonList' )
-                this.loadPolygonData( collisionNode[0].children[0] );
-        }
+        else if( shapeNode.nodeName === 'polygonList' )
+            this.loadPolygonData( shapeNode, desc );
+
+        else
+            throw new Error( `${desc}: unknown <collision> element <${shapeNode.nodeName}> (expected lineList, rectList, circle, pointList or polygonList)!` );
     }
 
     // 
     //  DESC: Load the radius data
     //
-    loadRadiusData( xmlNode )
+    loadRadiusData( xmlNode, desc )
     {
-        this.radius = -1;
-        let attr = xmlNode.getAttribute( 'radius' );
-        if( attr )
-        {
-            // Radius is calculated in square space
-            this.radius = Number(attr) * Number(attr);
-        }
+        // Radius is calculated in square space
+        let radius = parseHelper.loadNumber( xmlNode, 'radius', desc, -1 );
+        if( radius !== -1 )
+            this.radius = radius * radius;
 
-        this.radiusFromVisual = false;
-        attr = xmlNode.getAttribute( 'radiusFromVisual' );
-        if( attr )
-        {
-            this.radiusFromVisual = (attr === 'true');
-        }
+        this.radiusFromVisual = parseHelper.loadBool( xmlNode, 'radiusFromVisual', desc );
 
-        this.radiusModifier = 0;
-        attr = xmlNode.getAttribute( 'radiusModifier' );
-        if( attr )
-        {
-            // Modifer is calculated in square space
-            this.radiusModifier = Number(attr) * Number(attr);
-        }
+        // Added to the radius (not squared) by the collision component
+        this.radiusModifier = parseHelper.loadNumber( xmlNode, 'radiusModifier', desc );
     }
 
     // 
     //  DESC: Load the line data
     //
-    loadLineData( xmlNode )
+    loadLineData( xmlNode, desc )
     {
         this.type = defs.ECT_LINE;
-        this.lineAry = [];
 
-        this.pointsToModelView = false;
-        let attr = xmlNode.getAttribute( 'pointsToModelView' );
-        if( attr )
-        {
-            this.pointsToModelView = (attr === 'true');
-        }
+        this.pointsToModelView = parseHelper.loadBool( xmlNode, 'pointsToModelView', desc );
 
-        let lineNodeAry = xmlNode.getElementsByTagName( 'line' );
+        let lineNodeAry = xmlNode.querySelectorAll( ':scope > line' );
         for( let i = 0; i < lineNodeAry.length; ++i )
             this.lineAry.push( parseHelper.loadLine( lineNodeAry[i] ) );
     }
@@ -161,34 +167,16 @@ export class ObjectCollisionData2D
     // 
     //  DESC: Load the AABB data
     //
-    loadRectData( xmlNode )
+    loadRectData( xmlNode, desc )
     {
         this.type = defs.ECT_RECT;
 
-        this.rectFromVisual = false;
-        let attr = xmlNode.getAttribute( 'rectFromVisual' );
-        if( attr )
-        {
-            this.rectFromVisual = (attr === 'true');
-        }
-
-        this.rectAsSizeModifier = false;
-        attr = xmlNode.getAttribute( 'rectAsSizeModifier' );
-        if( attr )
-        {
-            this.rectAsSizeModifier = (attr === 'true');
-        }
-
-        this.rectToModelView = false;
-        attr = xmlNode.getAttribute( 'rectToModelView' );
-        if( attr )
-        {
-            this.rectToModelView = (attr === 'true');
-        }
+        this.rectFromVisual = parseHelper.loadBool( xmlNode, 'rectFromVisual', desc );
+        this.rectAsSizeModifier = parseHelper.loadBool( xmlNode, 'rectAsSizeModifier', desc );
+        this.rectToModelView = parseHelper.loadBool( xmlNode, 'rectToModelView', desc );
 
         // Load any rects
-        this.rectAry = [];
-        let rectNodeAry = xmlNode.getElementsByTagName( 'rect' );
+        let rectNodeAry = xmlNode.querySelectorAll( ':scope > rect' );
         for( let i = 0; i < rectNodeAry.length; ++i )
             this.rectAry.push( parseHelper.loadRectFromNode( rectNodeAry[i] ) );
     }
@@ -196,26 +184,14 @@ export class ObjectCollisionData2D
     // 
     //  DESC: Load the polygon data
     //
-    loadPolygonData( xmlNode )
+    loadPolygonData( xmlNode, desc )
     {
         this.type = defs.ECT_POLYGON;
-        this.polygonAry = [];
 
-        this.pointsToModelView = false;
-        let attr = xmlNode.getAttribute( 'pointsToModelView' );
-        if( attr )
-        {
-            this.pointsToModelView = (attr === 'true');
-        }
+        this.pointsToModelView = parseHelper.loadBool( xmlNode, 'pointsToModelView', desc );
+        this.optionalPointCheck = parseHelper.loadBool( xmlNode, 'optionalPointCheck', desc );
 
-        this.optionalPointCheck = false;
-        attr = xmlNode.getAttribute( 'optionalPointCheck' );
-        if( attr )
-        {
-            this.optionalPointCheck = (attr === 'true');
-        }
-
-        let polygonNodeAry = xmlNode.getElementsByTagName( 'polygon' );
+        let polygonNodeAry = xmlNode.querySelectorAll( ':scope > polygon' );
         for( let i = 0; i < polygonNodeAry.length; ++i )
             this.polygonAry.push( parseHelper.loadPolygon( polygonNodeAry[i] ) );
     }
@@ -223,19 +199,13 @@ export class ObjectCollisionData2D
     // 
     //  DESC: Load the point data
     //
-    loadPointData( xmlNode )
+    loadPointData( xmlNode, desc )
     {
         this.type = defs.ECT_POINT;
-        this.pointAry = [];
 
-        this.pointsToModelView = false;
-        let attr = xmlNode.getAttribute( 'pointsToModelView' );
-        if( attr )
-        {
-            this.pointsToModelView = (attr === 'true');
-        }
+        this.pointsToModelView = parseHelper.loadBool( xmlNode, 'pointsToModelView', desc );
 
-        let pointNodeAry = xmlNode.getElementsByTagName( 'point' );
+        let pointNodeAry = xmlNode.querySelectorAll( ':scope > point' );
         for( let i = 0; i < pointNodeAry.length; ++i )
             this.pointAry.push( parseHelper.loadPoint( pointNodeAry[i] ) );
     }
@@ -253,18 +223,6 @@ export class ObjectCollisionData2D
     //
     dispose()
     {
-        this.type = defs.ECT_NULL;
-
-        if( this.lineAry )
-            this.lineAry = [];
-
-        if( this.rectAry )
-            this.rectAry = [];
-
-        if( this.polygonAry )
-            this.polygonAry = [];
-
-        if( this.pointAry )
-            this.pointAry = [];
+        this.reset();
     }
 }

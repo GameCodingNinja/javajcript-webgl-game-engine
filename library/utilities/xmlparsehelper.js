@@ -336,3 +336,53 @@ export function loadDynamicOffset( xmlNode )
 
     return null;
 }
+
+// 
+//  DESC: Load a number attribute. A missing or empty attribute returns defaultValue.
+//        Throws, naming desc (ex: the object), when it isn't a number.
+//
+export function loadNumber( xmlNode, attrName, desc, defaultValue = 0 )
+{
+    let attr = xmlNode.getAttribute( attrName );
+    if( !attr )
+        return defaultValue;
+
+    let value = Number( attr );
+    if( Number.isNaN( value ) )
+        throw new Error( `${desc}: <${xmlNode.nodeName} ${attrName}="${attr}"> isn't a number!` );
+
+    return value;
+}
+
+// 
+//  DESC: Load a true/false attribute. A missing or empty attribute returns defaultValue.
+//        Throws, naming desc, for any other value.
+//
+export function loadBool( xmlNode, attrName, desc, defaultValue = false )
+{
+    let attr = xmlNode.getAttribute( attrName );
+    if( !attr )
+        return defaultValue;
+
+    if( attr !== 'true' && attr !== 'false' )
+        throw new Error( `${desc}: <${xmlNode.nodeName} ${attrName}="${attr}"> must be true or false!` );
+
+    return (attr === 'true');
+}
+
+// 
+//  DESC: Load an attribute whose allowed values are the keys of valueMap, returning the mapped value.
+//        A missing or empty attribute returns defaultValue. Throws, naming desc, for any other value.
+//
+export function loadEnum( xmlNode, attrName, valueMap, desc, defaultValue )
+{
+    let attr = xmlNode.getAttribute( attrName );
+    if( !attr )
+        return defaultValue;
+
+    let value = valueMap.get( attr );
+    if( value === undefined )
+        throw new Error( `${desc}: <${xmlNode.nodeName} ${attrName}="${attr}"> isn't one of ${[...valueMap.keys()].join( ', ' )}!` );
+
+    return value;
+}

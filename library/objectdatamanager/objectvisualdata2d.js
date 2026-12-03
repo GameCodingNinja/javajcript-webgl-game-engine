@@ -20,6 +20,24 @@ import { device } from '../system/device';
 import * as defs from '../common/defs';
 import * as parseHelper from '../utilities/xmlparsehelper';
 
+// The allowed values of the visual's attributes
+var gGenTypeMap = new Map( [
+    ['null', defs.EGT_NULL],
+    ['quad', defs.EGT_QUAD],
+    ['sprite_sheet', defs.EGT_SPRITE_SHEET],
+    ['scaled_frame', defs.EGT_SCALED_FRAME],
+    ['mesh_file', defs.EGT_MESH_FILE],
+    ['font', defs.EGT_FONT]] );
+var gMirrorMap = new Map( [
+    ['horizontal', defs.EM_HORIZONTAL],
+    ['vertical', defs.EM_VERTICAL],
+    ['horizontal_vertical', defs.EM_HORIZONTAL_VERTICAL]] );
+var gFilterMap = new Map( [['LINEAR', WebGLRenderingContext.LINEAR], ['NEAREST', WebGLRenderingContext.NEAREST]] );
+var gWrapMap = new Map( [
+    ['REPEAT', WebGLRenderingContext.REPEAT],
+    ['CLAMP_TO_EDGE', WebGLRenderingContext.CLAMP_TO_EDGE],
+    ['MIRRORED_REPEAT', WebGLRenderingContext.MIRRORED_REPEAT]] );
+
 export class ObjectVisualData2D extends iObjectVisualData
 {
     constructor()
@@ -122,171 +140,111 @@ export class ObjectVisualData2D extends iObjectVisualData
     }
     
     // 
-    //  DESC: Load the object data
+    //  DESC: Load the object data. desc names the object in the load errors.
     //
-    loadObjData( node )
+    loadObjData( node, desc )
     {
-        let visualNode = node.getElementsByTagName( 'visual' );
-        if( visualNode.length )
+        let visualNode = node.querySelector( ':scope > visual' );
+        if( visualNode === null )
+            return;
+
+        this.defaultUniformScale = parseHelper.loadNumber( visualNode, 'defaultUniformScale', desc, this.defaultUniformScale );
+        
+        // See if we have a texture to load
+        let textureNode = visualNode.querySelector( ':scope > texture' );
+        if( textureNode )
         {
-            let attr = visualNode[0].getAttribute( 'defaultUniformScale' );
+            let attr = textureNode.getAttribute( 'file' );
             if( attr !== null )
-                this.defaultUniformScale = Number(attr);
-            
-            // See if we have a texture to load
-            let textureNode = visualNode[0].getElementsByTagName( 'texture' );
-            if( textureNode.length )
             {
-                let attr = textureNode[0].getAttribute( 'file' );
-                if( attr !== null )
-                {
-                    this.textureFilePath = attr;
-                    this.textureSequenceCount = 1;
-                }
-
-                attr = textureNode[0].getAttribute( 'count' );
-                if( attr !== null )
-                    this.textureSequenceCount = Number(attr);
-
-                attr = textureNode[0].getAttribute( 'filter' );
-                if( attr === 'LINEAR' )
-                    this.textureFilter = device.gl.LINEAR;
-                else if( attr === 'NEAREST' )
-                    this.textureFilter = device.gl.NEAREST;
-
-                attr = textureNode[0].getAttribute( 'wrap' );
-                if( attr === 'REPEAT' )
-                    this.textureWrap = device.gl.REPEAT;
-                else if( attr === 'CLAMP_TO_EDGE' )
-                    this.textureWrap = device.gl.CLAMP_TO_EDGE;
-                else if( attr === 'MIRRORED_REPEAT' )
-                    this.textureWrap = device.gl.MIRRORED_REPEAT;
+                this.textureFilePath = attr;
+                this.textureSequenceCount = 1;
             }
 
-            // Get the mesh node
-            let meshNode = visualNode[0].getElementsByTagName( 'mesh' );
-            if( meshNode.length )
-            {
-                let genTypeStr = meshNode[0].getAttribute('genType');
-                if( genTypeStr )
-                {
-                    if( genTypeStr === 'null' )
-                        this.genType = defs.EGT_NULL;
-
-                    else if( genTypeStr === 'quad' )
-                        this.genType = defs.EGT_QUAD;
-
-                    else if( genTypeStr === 'sprite_sheet' )
-                        this.genType = defs.EGT_SPRITE_SHEET;
-
-                    else if( genTypeStr === 'scaled_frame' )
-                        this.genType = defs.EGT_SCALED_FRAME;
-
-                    else if( genTypeStr === 'mesh_file' )
-                        this.genType = defs.EGT_MESH_FILE;
-
-                    else if( genTypeStr === 'font' )
-                        this.genType = defs.EGT_FONT;
-                }
-                
-                let mirrorStr = meshNode[0].getAttribute('mirror');
-                if( mirrorStr )
-                {
-                    if( mirrorStr === 'horizontal' )
-                        this.mirror = defs.EM_HORIZONTAL;
-
-                    else if( mirrorStr === 'vertical' )
-                        this.mirror = defs.EM_VERTICAL;
-
-                    else if( mirrorStr === 'horizontal_vertical' )
-                        this.mirror = defs.EM_HORIZONTAL_VERTICAL;
-                }
-                
-                let spriteSheetNode = meshNode[0].getElementsByTagName( 'spriteSheet' );
-                if( spriteSheetNode.length )
-                {
-                    let defaultIndex = 0;
-                    let glyphCount = 0;
-                    let columns = 0;
-                    
-                    let attr = spriteSheetNode[0].getAttribute( 'defIndex' );
-                    if( attr !== null )
-                        defaultIndex = Number(attr);
-
-                    // Make sure all elements are defined for manually building the sprite sheet data
-                    attr = spriteSheetNode[0].getAttribute( 'glyphCount' );
-                    if( attr !== null )
-                    {
-                        glyphCount = Number(attr);
-
-                        attr = spriteSheetNode[0].getAttribute( 'columns' );
-                        if( attr !== null )
-                            columns = Number(attr);
-                    }
-                    
-                    // Get the sprite sheet glyph file
-                    attr = spriteSheetNode[0].getAttribute( 'file' );
-                    // Check for null because might want to replace with an empty string
-                    if( attr !== null )
-                        this.spriteSheetFilePath = attr;
-
-                    // See if any glyph Id's have been defined
-                    let glyphNode = spriteSheetNode[0].getElementsByTagName( 'glyph' );
-                    if( glyphNode.length )
-                    {
-                        this.glyphIDs = [];
-                        for( let i = 0; i < glyphNode.length; ++i )
-                            this.glyphIDs.push( glyphNode[i].getAttribute( 'id' ) );
-                    }
-                    
-                    // make sure this is a valid sprite sheet before allocating
-                    if( (this.spriteSheet === null) && (this.glyphIDs || defaultIndex || glyphCount || columns) )
-                        this.spriteSheet = new SpriteSheet( defaultIndex, glyphCount, columns );
-                }
-
-                let scaledFrameNode = meshNode[0].getElementsByTagName( 'scaledFrame' );
-                if( scaledFrameNode.length )
-                {
-                    if( this.scaledFrame === null )
-                        this.scaledFrame = new ScaledFrame;
-                    
-                    this.scaledFrame.frame.w = Number(scaledFrameNode[0].getAttribute( 'thicknessWidth' ));
-                    this.scaledFrame.frame.h = Number(scaledFrameNode[0].getAttribute( 'thicknessHeight' ));
-
-                    let centerQuadAttr = scaledFrameNode[0].getAttribute( 'centerQuad' );
-                    if( centerQuadAttr )
-                        this.scaledFrame.centerQuad = (centerQuadAttr === 'true');
-
-                    let frameBottomAttr = scaledFrameNode[0].getAttribute('frameBottom');
-                    if( frameBottomAttr )
-                        this.scaledFrame.bottomFrame = (frameBottomAttr === 'true');
-                }
-
-                let fileNode = meshNode[0].getElementsByTagName( 'file' );
-                if( fileNode.length )
-                    this.meshFilePath = fileNode[0].getAttribute( 'name' );
-            }
-
-            // The shader node determines which shader to use
-            let shaderNode = visualNode[0].getElementsByTagName( 'shader' );
-            if( shaderNode.length )
-            {
-                this.shaderID = shaderNode[0].getAttribute( 'id' );
-            }
-
-            // Load the color
-            this.color = parseHelper.loadColor( visualNode[0], this.color );
-
-            // Raise an exception if there's a genType but no shader
-            if( (this.genType != defs.EGT_NULL) && (this.shaderID === null) )
-                throw new Error( 'Shader effect or techique not set!' );
+            this.textureSequenceCount = parseHelper.loadNumber( textureNode, 'count', desc, this.textureSequenceCount );
+            this.textureFilter = parseHelper.loadEnum( textureNode, 'filter', gFilterMap, desc, this.textureFilter );
+            this.textureWrap = parseHelper.loadEnum( textureNode, 'wrap', gWrapMap, desc, this.textureWrap );
         }
+
+        // Get the mesh node
+        let meshNode = visualNode.querySelector( ':scope > mesh' );
+        if( meshNode )
+        {
+            this.genType = parseHelper.loadEnum( meshNode, 'genType', gGenTypeMap, desc, this.genType );
+            this.mirror = parseHelper.loadEnum( meshNode, 'mirror', gMirrorMap, desc, this.mirror );
+            
+            let spriteSheetNode = meshNode.querySelector( ':scope > spriteSheet' );
+            if( spriteSheetNode )
+            {
+                // Start from the default's sprite sheet, if it has one
+                let sheet = this.spriteSheet;
+                let defaultIndex = parseHelper.loadNumber( spriteSheetNode, 'defIndex', desc, sheet ? sheet.defaultIndex : 0 );
+                let glyphCount = parseHelper.loadNumber( spriteSheetNode, 'glyphCount', desc, sheet ? sheet.glyphCount : 0 );
+                let columns = parseHelper.loadNumber( spriteSheetNode, 'columns', desc, sheet ? sheet.columns : 0 );
+                
+                // Get the sprite sheet glyph file
+                let attr = spriteSheetNode.getAttribute( 'file' );
+                // Check for null because might want to replace with an empty string
+                if( attr !== null )
+                    this.spriteSheetFilePath = attr;
+
+                // See if any glyph Id's have been defined
+                let glyphNode = spriteSheetNode.querySelectorAll( ':scope > glyph' );
+                if( glyphNode.length )
+                {
+                    this.glyphIDs = [];
+                    for( let i = 0; i < glyphNode.length; ++i )
+                        this.glyphIDs.push( glyphNode[i].getAttribute( 'id' ) );
+                }
+                
+                if( sheet !== null )
+                {
+                    sheet.defaultIndex = defaultIndex;
+                    sheet.glyphCount = glyphCount;
+                    sheet.columns = columns;
+                }
+                // make sure this is a valid sprite sheet before allocating
+                else if( this.glyphIDs || defaultIndex || glyphCount || columns )
+                {
+                    this.spriteSheet = new SpriteSheet( defaultIndex, glyphCount, columns );
+                }
+            }
+
+            let scaledFrameNode = meshNode.querySelector( ':scope > scaledFrame' );
+            if( scaledFrameNode )
+            {
+                if( this.scaledFrame === null )
+                    this.scaledFrame = new ScaledFrame;
+
+                let scaledFrame = this.scaledFrame;
+                scaledFrame.frame.w = parseHelper.loadNumber( scaledFrameNode, 'thicknessWidth', desc, scaledFrame.frame.w );
+                scaledFrame.frame.h = parseHelper.loadNumber( scaledFrameNode, 'thicknessHeight', desc, scaledFrame.frame.h );
+                scaledFrame.centerQuad = parseHelper.loadBool( scaledFrameNode, 'centerQuad', desc, scaledFrame.centerQuad );
+                scaledFrame.bottomFrame = parseHelper.loadBool( scaledFrameNode, 'frameBottom', desc, scaledFrame.bottomFrame );
+            }
+
+            let fileNode = meshNode.querySelector( ':scope > file' );
+            if( fileNode )
+                this.meshFilePath = fileNode.getAttribute( 'name' );
+        }
+
+        // The shader node determines which shader to use
+        let shaderNode = visualNode.querySelector( ':scope > shader' );
+        if( shaderNode )
+            this.shaderID = shaderNode.getAttribute( 'id' );
+
+        // Load the color
+        this.color = parseHelper.loadColor( visualNode, this.color );
+
+        // Raise an exception if there's a genType but no shader
+        if( (this.genType !== defs.EGT_NULL) && !this.shaderID )
+            throw new Error( `${desc}: a visual with a mesh genType needs a <shader id>!` );
     }
     
     // 
-    //  DESC: Create the objects from data
+    //  DESC: Create the objects from data. desc names the object in the errors.
     //
-    createFromData( group, size )
+    createFromData( group, size, desc )
     {
         // Set the texture ID if one exists
         if( this.textureFilePath.length )
@@ -319,9 +277,17 @@ export class ObjectVisualData2D extends iObjectVisualData
         }
         else if( this.genType === defs.EGT_SPRITE_SHEET )
         {
+            if( this.spriteSheet === null )
+                throw new Error( `${desc}: a sprite_sheet mesh needs <spriteSheet> data!` );
+
             // Build the simple (grid) sprite sheet from XML data
             if( this.spriteSheetFilePath === null )
+            {
+                if( !this.spriteSheet.glyphCount || !this.spriteSheet.columns )
+                    throw new Error( `${desc}: a <spriteSheet> without a file needs glyphCount and columns!` );
+
                 this.spriteSheet.build( size );
+            }
 
             // Load complex sprite sheet data from the manager. It's assumed
             // that string Id's are for complex sprite sheets that are shared
@@ -329,7 +295,7 @@ export class ObjectVisualData2D extends iObjectVisualData
             else
             {
                 if( this.glyphIDs === null )
-                    throw new Error( `Sprite sheet glyph IDs missing! (${group}, ${this.spriteSheetFilePath}).` );
+                    throw new Error( `${desc}: sprite sheet glyph IDs missing (${this.spriteSheetFilePath})!` );
 
                 // This will return the sprite sheet if it's been loaded
                 let spriteSheet = spriteSheetManager.get( group, this.spriteSheetFilePath );
@@ -510,23 +476,23 @@ export class ObjectVisualData2D extends iObjectVisualData
         // Check if the width or height is odd. If so, we offset 
         // by 0.5 for proper orthographic rendering
         let additionalOffsetX = 0;
-        if( Math.trunc(frameSize.w) % 2 != 0 )
+        if( Math.trunc(frameSize.w) % 2 !== 0 )
             additionalOffsetX = 0.5;
 
         let additionalOffsetY = 0;
-        if( Math.trunc(frameSize.h) % 2 != 0 )
+        if( Math.trunc(frameSize.h) % 2 !== 0 )
             additionalOffsetY = 0.5;
 
         // This converts the data to a center aligned vertex buffer
         let centerAlignSize = new Size(-(frameSize.w / 2), (frameSize.h / 2));
 
-        // Open and parse the XML file:
-        let node = assetHolder.get( group, this.meshFilePath );
-        let vboNode = node.getElementsByTagName( 'vbo' );
+        // The parsed XML file: <mesh> with <vbo> (verts) and <ibo> (indexes)
+        let meshNode = assetHolder.get( group, this.meshFilePath );
+        let vboNode = meshNode.querySelector( ':scope > vbo' );
         
-        if( vboNode.length )
+        if( vboNode )
         {
-            let vertNode = vboNode[0].getElementsByTagName( 'vert' );
+            let vertNode = vboNode.querySelectorAll( ':scope > vert' );
 
             for( let i = 0; i < vertNode.length; ++i )
             {
@@ -542,10 +508,10 @@ export class ObjectVisualData2D extends iObjectVisualData
             }
         }
 
-        let iboNode = node.getElementsByTagName( 'ibo' );
-        if( iboNode.length )
+        let iboNode = meshNode.querySelector( ':scope > ibo' );
+        if( iboNode )
         {
-            let iNode = iboNode[0].getElementsByTagName( 'i' );
+            let iNode = iboNode.querySelectorAll( ':scope > i' );
             
             for( let i = 0; i < iNode.length; ++i )
                 iboAry.push( iboOffset + Number(iNode[i].childNodes[0].nodeValue) );

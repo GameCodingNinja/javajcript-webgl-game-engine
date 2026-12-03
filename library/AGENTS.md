@@ -33,12 +33,12 @@ Component-based 2D/3D WebGL game engine with scene graph architecture, manager s
 | managers/ | Singleton resource managers |
 | gui/ | UI system (menus, buttons, sliders, checkboxes) |
 | strategy/ | Entity lifecycle, pooling, culling, rendering |
-| objectdatamanager/ | Object definition data loading with validation and dispose lifecycle |
+| objectdatamanager/ | Object definition data loading (checked at load) and dispose lifecycle |
 | physics/ | Planck.js/Box2D physics integration (opt-in, see "Physics") |
 | collision/ | Collision detection components |
 | script/ | Generator-based scripting system |
 | sound/ | Web Audio API sound system |
-| utilities/ | Math helpers, matrix, timer, easing functions, definition validation |
+| utilities/ | Math helpers, matrix, timer, easing functions, XML parse helpers |
 | system/ | WebGL context (device singleton) |
 
 ## Code Conventions
@@ -81,10 +81,10 @@ export var exampleManager = new ExampleManager;
 - **Promise-based Loading**: Async asset loading with `genFunc.downloadFile()`
 - **Bitmask Flags**: Transform dirty flags (`defs.TRANSLATE | defs.TRANSFORM`)
 - **Generator Scripts**: JavaScript generators for coroutine-style behavior
-- **Global temp variables**: Reuse objects to avoid allocations (e.g., `gTempMatrix`, `gValidationContext`)
+- **Global temp variables**: Reuse objects to avoid allocations (e.g., `gTempMatrix`, `gTempPoint`)
 - **Pre-bound callbacks**: Sort comparators and other callbacks used in hot paths should be class methods bound once in constructor (e.g., `this.sortByZDesc = this.sortByZDesc.bind(this)`) to avoid closure allocation
 - **Dispose Lifecycle**: All data classes implement `dispose()` for GPU/physics resource cleanup
-- **Definition Validation**: XML definitions validated via `definitionValidator` before loading
+- **Load-time checks**: data loaders read numbers, booleans and named values with `parseHelper.loadNumber/loadBool/loadEnum( node, attr, [valueMap,] desc, default )`, which return the default for a missing or empty attribute and throw `desc: <node attr="x"> ...` for a bad one, so bad data stops the load with a message naming the object
 
 ### Style
 - 4-space indentation
@@ -193,13 +193,19 @@ Sound playback is managed by `soundManager` with per-type enable/disable via `se
 - A `frameIndex` attribute that isn't a whole number below the frame count throws at load, naming the object.
 - `getSize()` returns the visual's size times the sprite's scale in a shared scratch `Size` (copy it to keep it), empty when the visual component has no size. It doesn't include the sprite's position.
 
+## Object Data (objectdatamanager/)
+- A `.lst` is `<objectDataList2D|3D>` > `<default>` + `<objectList>` > `<object name>`; every read is direct-child (`:scope >`), so an object never takes a nested node's data. A missing object name throws.
+- Each object starts as a copy of the list's `<default>` (desc `Object (group, name)`, the default's name is `(default)`), then its own nodes update it: visual and physics attributes update the copied values (an object's `<spriteSheet>` attributes update the default's sheet, an object's `<vertLst>` replaces the fixture's default verts), while an object's `<collision>` replaces the default's entirely.
+- Checked at load: genType, mirror, texture filter/wrap, body type and fixture shape are named values (`loadEnum`). Fixture shapes are `circle`, `polygon`, `edge` and `chain` (the ones `PhysicsComponent2D` creates); fixtures are in `<physics>` > `<fixtureLst>` > `<fixture>`, verts in `<fixture>` > `<vertLst>` > `<vert>`, the filter in `<fixture>` > `<collisionFilter categoryBits maskBits groupIndex>`. A `<collision>` needs at least one of `lineList`, `rectList`, `circle`, `pointList`, `polygonList` and nothing else. A visual with a mesh genType needs `<shader id>`; a `sprite_sheet` needs `<spriteSheet>` data (and `glyphCount`/`columns` without a sheet file).
+- `ObjectData2D.radiusSquared` is the circle around the size: `(w² + h²) / 4`.
+
 ## Collision (collision/collisioncomponent.js)
 - `checkForCollision( nodeAry, checkChildren = false )` tests the sprites of the top-level nodes in `nodeAry` and returns the first one hit (broadcasting the collision signal). With `checkChildren = true` it also recurses into each node's child nodes, so a child sprite with collision data (e.g. a shield that's a child of the player ship) can be hit. It's opt-in because it walks every child of every node on each check.
 - `sweepForCollision( nodeAry, moveX, moveY, maxStep, checkChildren = false )` checks along a move in steps of at most `maxStep` (calling `checkForCollision()` at each), stopping at the first hit, and returns it like `checkForCollision()`. For fast objects that would jump past thin parts of a target between frames. It starts from the last transform's position (scripts check before this frame's transform) and the caller passes the move, because positions can jump (a strategy wrap shifts them by the map span). `offsetTransform( x, y )` shifts the transformed collision position in place until the next transform (the sweep uses it; also for checking a copy across a wrap point). Both support point and circle collision only and throw for other types. No allocations.
 - Child nodes inherit the head node's `userId` (a child's own `id` attribute is ignored), so a collision callback has to tell a child hit apart by the sprite itself.
 - Child sprites collide in world space: their `transPos` and collision matrix include the parent's transform.
 - Every shape scales with the sprite, including a `<circle>` and every shape's broad-phase `radius`: `transform()` scales `radius` (`baseRadius`, the object's own units, squared, for every collision type) by the matrix scale (the sprite's and its parents'), every frame, only for sprites with collision enabled. So a circle radius is in the art's own pixels, like the other shapes' points.
-- `radius` is stored **squared** (the loader squares the XML value), so compare it against squared distances. `radiusFromVisual` makes it the circle around the art: half the diagonal, squared (`size.getLengthSquared() / 4`). `circleToCircleCheck()` is the broad phase of the shape-vs-shape tests: fast, not exact. It compares the squared distance with `2 × (r1² + r2²)`, which is never less than `(r1 + r2)²`, so it never misses a hit and needs no sqrt (exact for equal radii, looser the more they differ; `r1² + r2²` alone is too tight and misses hits near the edge). `lineToCircleCheck()` (circle vs a polygon edge or a line) measures to the closest point on the line **segment** (clamped to its ends), not the endless line through the two points, which would make a circle anywhere along an edge's extension a hit. The full circle-vs-circle test uses the exact `circleToCircleCollision()` (one sqrt per radius). Point tests use `pointToCircleCheck()`.
+- `radius` is stored **squared** (the loader squares the XML value; `radiusModifier` is in plain units, added to the unsquared radius, clamped at 0, then squared; a modifier on `radius="-1"` warns), so compare it against squared distances. `radiusFromVisual` makes it the circle around the art: half the diagonal, squared (`size.getLengthSquared() / 4`). `circleToCircleCheck()` is the broad phase of the shape-vs-shape tests: fast, not exact. It compares the squared distance with `2 × (r1² + r2²)`, which is never less than `(r1 + r2)²`, so it never misses a hit and needs no sqrt (exact for equal radii, looser the more they differ; `r1² + r2²` alone is too tight and misses hits near the edge). `lineToCircleCheck()` (circle vs a polygon edge or a line) measures to the closest point on the line **segment** (clamped to its ends), not the endless line through the two points, which would make a circle anywhere along an edge's extension a hit. The full circle-vs-circle test uses the exact `circleToCircleCollision()` (one sqrt per radius). Point tests use `pointToCircleCheck()`.
 
 ## Physics (physics/)
 - **Opt-in:** only a game that imports `physicsWorldManager` (`physics/physicsworldmanager.js`) bundles planck-js (about 200 KiB of the minified bundle). The manager's constructor registers `PhysicsComponent2D` with `setPhysicsComponent2D()` in `sprite/sprite.js`, which creates the component for objects with active physics data. Core modules (`sprite.js`, `objectdata2d.js`, `objectphysicsdata2d.js`) must not import planck-js or the physics component: fixture vertices are stored as `Point`s and converted to planck vectors in meters by `PhysicsComponent2D`. An object with active physics data in a game that doesn't import the manager throws a clear error. `gameTemplate` uses physics; Invaders and `gameTemplateSimple` don't.

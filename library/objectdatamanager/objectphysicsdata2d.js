@@ -7,6 +7,11 @@
 "use strict";
 
 import { Point } from '../common/point';
+import * as parseHelper from '../utilities/xmlparsehelper';
+
+// The allowed body types and fixture shapes (planck's names, the ones the physics component creates)
+var gBodyTypeMap = new Map( [['static', 'static'], ['dynamic', 'dynamic'], ['kinematic', 'kinematic']] );
+var gShapeMap = new Map( [['circle', 'circle'], ['polygon', 'polygon'], ['edge', 'edge'], ['chain', 'chain']] );
 
 export class Fixture
 {
@@ -54,8 +59,8 @@ export class Fixture
     copy( obj )
     {
         this.shape = obj.shape;
-        this.radius = obj.radius;  
-        this.friction = obj.friction;  
+        this.radius = obj.radius;
+        this.friction = obj.friction;
         this.density = obj.density;
         this.restitution = obj.restitution;
         this.topMod = obj.topMod;
@@ -126,141 +131,104 @@ export class ObjectPhysicsData2D
     }
     
     // 
-    //  DESC: Load the object data
+    //  DESC: Load the object data. desc names the object in the load errors.
     //
-    loadObjData( node )
+    loadObjData( node, desc )
     {
-        let physicsNode = node.getElementsByTagName( 'physics' );
+        let physicsNode = node.querySelector( ':scope > physics' );
 
         // Check if the object has any physics data
-        if( physicsNode.length )
+        if( physicsNode === null )
+            return;
+
+        let attr = physicsNode.getAttribute( 'world' );
+        if( attr )
+            this.world = attr;
+
+        // The body of the physics sprite used for physics
+        let bodyNode = physicsNode.querySelector( ':scope > body' );
+        if( bodyNode )
         {
-            let attr = physicsNode[0].getAttribute( 'world' );
-            if( attr )
-                this.world = attr;
+            // Get the body type - default is static
+            this.bodyType = parseHelper.loadEnum( bodyNode, 'type', gBodyTypeMap, desc, this.bodyType );
 
-            // The body of the physics sprite used for physics
-            let bodyNode = physicsNode[0].getElementsByTagName( 'body' );
-            if( bodyNode.length )
+            // The damping is the constant decceleration of movement
+            this.linearDamping = parseHelper.loadNumber( bodyNode, 'linearDamping', desc, this.linearDamping );
+
+            // The angular damping is the constant decceleration of rotation
+            this.angularDamping = parseHelper.loadNumber( bodyNode, 'angularDamping', desc, this.angularDamping );
+
+            // Whether the rotation due to physicss is fixed
+            this.fixedRotation = parseHelper.loadBool( bodyNode, 'fixedRotation', desc, this.fixedRotation );
+        }
+
+        // The fixtures of the body. They update the default's fixtures in order.
+        let fixtureNode = physicsNode.querySelectorAll( ':scope > fixtureLst > fixture' );
+
+        for( let i = 0; i < fixtureNode.length; ++i )
+        {
+            let fixture = this.fixtureAry[i];
+
+            if( fixture === undefined )
             {
-                // Get the body type - default is static
-                attr = bodyNode[0].getAttribute( 'type' );
-                if( attr )
-                    this.bodyType = attr;
-
-                // The damping is the constant decceleration of movement
-                attr = bodyNode[0].getAttribute( 'linearDamping' );
-                if( attr )
-                    this.linearDamping = Number( attr );
-
-                // The angular damping is the constant decceleration of rotation
-                attr = bodyNode[0].getAttribute( 'angularDamping' );
-                if( attr )
-                    this.angularDamping = Number( attr );
-
-                // Whether the rotation due to physicss is fixed
-                attr = bodyNode[0].getAttribute( 'fixedRotation' );
-                if( attr )
-                    this.fixedRotation = (attr === 'true');
+                fixture = new Fixture;
+                this.fixtureAry.push(fixture);
             }
 
-            // The body of the physics sprite used for physics
-            let fixtureNode = physicsNode[0].getElementsByTagName( 'fixture' );
+            // Get the fixture shape
+            fixture.shape = parseHelper.loadEnum( fixtureNode[i], 'shape', gShapeMap, desc, fixture.shape );
 
-            for( let i = 0; i < fixtureNode.length; ++i )
+            // The friction is how much drag this object has on another object
+            fixture.friction = parseHelper.loadNumber( fixtureNode[i], 'friction', desc, fixture.friction );
+
+            // The density is how much the object resists movement
+            fixture.density = parseHelper.loadNumber( fixtureNode[i], 'density', desc, fixture.density );
+
+            // The restitution is the percentage of velocity retained upon physics
+            fixture.restitution = parseHelper.loadNumber( fixtureNode[i], 'restitution', desc, fixture.restitution );
+
+            // Radius if shape is a circle
+            fixture.radius = parseHelper.loadNumber( fixtureNode[i], 'radius', desc, fixture.radius );
+
+            // Is chain shape a loop?
+            fixture.chainLoop = parseHelper.loadBool( fixtureNode[i], 'chainLoop', desc, fixture.chainLoop );
+
+            // Is fixture a sensor?
+            fixture.sensor = parseHelper.loadBool( fixtureNode[i], 'sensor', desc, fixture.sensor );
+
+            // See if there is a vert list. It replaces the default's. The physics component converts them to planck
+            // vectors in meters, so this data doesn't need planck-js (only games that use physics bundle it).
+            let vertNode = fixtureNode[i].querySelectorAll( ':scope > vertLst > vert' );
+            if( vertNode.length )
             {
-                let fixture = this.fixtureAry[i];
-
-                if( fixture === undefined )
-                {
-                    fixture = new Fixture;
-                    this.fixtureAry.push(fixture);
-                }
-
-                // Get the fixture shape
-                attr = fixtureNode[i].getAttribute( 'shape' );
-                if( attr )
-                    fixture.shape = attr;
-
-                // The friction is how much drag this object has on another object
-                attr = fixtureNode[i].getAttribute( 'friction' );
-                if( attr )
-                    fixture.friction = Number( attr );
-
-                // The density is how much the object resists movement
-                attr = fixtureNode[i].getAttribute( 'density' );
-                if( attr )
-                    fixture.density = Number( attr );
-
-                // The restitution is the percentage of velocity retained upon physics
-                attr = fixtureNode[i].getAttribute( 'restitution' );
-                if( attr )
-                    fixture.restitution = Number( attr );
-
-                // Radius if shape is a circle
-                attr = fixtureNode[i].getAttribute( 'radius' );
-                if( attr )
-                    fixture.radius = Number( attr );
-
-                // Is chain shape a loop?
-                attr = fixtureNode[i].getAttribute( 'chainLoop' );
-                if( attr )
-                    fixture.chainLoop = (attr === 'true');
-
-                // Is fixture a sensor?
-                attr = fixtureNode[i].getAttribute( 'sensor' );
-                if( attr )
-                    fixture.sensor = (attr === 'true');
-
-                // See if there is a vert list. The physics component converts them to planck vectors in
-                // meters, so this data doesn't need planck-js (only games that use physics bundle it).
-                let vertNode = fixtureNode[i].getElementsByTagName( 'vert' );
+                fixture.vertAry.length = 0;
 
                 for( let j = 0; j < vertNode.length; ++j )
                 {
                     fixture.vertAry.push( 
                         new Point(
-                            Number( vertNode[j].getAttribute('x') ),
-                            Number( vertNode[j].getAttribute('y') ) ) );
+                            parseHelper.loadNumber( vertNode[j], 'x', desc ),
+                            parseHelper.loadNumber( vertNode[j], 'y', desc ) ) );
                 }
+            }
 
-                // See if the filter is defined
-                let filterNode = fixtureNode[i].getElementsByTagName( 'collisionFilter' );
-                if( filterNode.length )
-                {
-                    attr = filterNode[0].getAttribute('categoryBits');
-                    if( attr )
-                        fixture.filterGroupIndex = Number( attr );
+            // See if the filter is defined
+            let filterNode = fixtureNode[i].querySelector( ':scope > collisionFilter' );
+            if( filterNode )
+            {
+                fixture.filterCategoryBits = parseHelper.loadNumber( filterNode, 'categoryBits', desc, fixture.filterCategoryBits );
+                fixture.filterMaskBits = parseHelper.loadNumber( filterNode, 'maskBits', desc, fixture.filterMaskBits );
+                fixture.filterGroupIndex = parseHelper.loadNumber( filterNode, 'groupIndex', desc, fixture.filterGroupIndex );
+            }
 
-                    attr = filterNode[0].getAttribute('maskBits');
-                    if( attr )
-                        fixture.filterMaskBits = Number( attr );
-
-                    attr = filterNode[0].getAttribute('groupIndex');
-                    if( attr )
-                        fixture.filterGroupIndex = Number( attr );
-                }
-
-                // The size mod is how much the mesh size should be adjusted on each side
-                let sizeModNode = fixtureNode[i].getElementsByTagName( 'sizeMod' );
-                if( sizeModNode.length )
-                {
-                    attr = sizeModNode[0].getAttribute('top');
-                    if( attr )
-                        fixture.topMod = Number( attr );
-
-                    attr = sizeModNode[0].getAttribute('bottom');
-                    if( attr )
-                        fixture.bottomMod = Number( attr );
-
-                    attr = sizeModNode[0].getAttribute('left');
-                    if( attr )
-                        fixture.leftMod = Number( attr );
-
-                    attr = sizeModNode[0].getAttribute('right');
-                    if( attr )
-                        fixture.rightMod = Number( attr );
-                }
+            // The size mod is how much the mesh size should be adjusted on each side
+            let sizeModNode = fixtureNode[i].querySelector( ':scope > sizeMod' );
+            if( sizeModNode )
+            {
+                fixture.topMod = parseHelper.loadNumber( sizeModNode, 'top', desc, fixture.topMod );
+                fixture.bottomMod = parseHelper.loadNumber( sizeModNode, 'bottom', desc, fixture.bottomMod );
+                fixture.leftMod = parseHelper.loadNumber( sizeModNode, 'left', desc, fixture.leftMod );
+                fixture.rightMod = parseHelper.loadNumber( sizeModNode, 'right', desc, fixture.rightMod );
             }
         }
     }

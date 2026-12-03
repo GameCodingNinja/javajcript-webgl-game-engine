@@ -1,6 +1,6 @@
 
 // 
-//  FILE NAME: ojectvisualdata3d.js
+//  FILE NAME: objectvisualdata3d.js
 //  DESC:      Class containing the 3D object's visual data
 //
 
@@ -11,6 +11,13 @@ import { Color } from '../common/color';
 import { textureManager } from '../managers/texturemanager';
 import { device } from '../system/device';
 import * as parseHelper from '../utilities/xmlparsehelper';
+
+// Texture filter and wrap values
+var gFilterMap = new Map( [['LINEAR', WebGLRenderingContext.LINEAR], ['NEAREST', WebGLRenderingContext.NEAREST]] );
+var gWrapMap = new Map( [
+    ['REPEAT', WebGLRenderingContext.REPEAT],
+    ['CLAMP_TO_EDGE', WebGLRenderingContext.CLAMP_TO_EDGE],
+    ['MIRRORED_REPEAT', WebGLRenderingContext.MIRRORED_REPEAT]] );
 
 export class ObjectVisualData3D extends iObjectVisualData
 {
@@ -49,41 +56,28 @@ export class ObjectVisualData3D extends iObjectVisualData
     }
     
     // 
-    //  DESC: Load the object data
+    //  DESC: Load the object data. desc names the object in the load errors.
     //
-    loadObjData( node )
+    loadObjData( node, desc )
     {
-        let visualNode = node.getElementsByTagName('visual');
-        if( visualNode.length )
+        let visualNode = node.querySelector( ':scope > visual' );
+        if( visualNode )
         {
-            let attr = visualNode[0].getAttribute('file');
+            let attr = visualNode.getAttribute('file');
             // Check for null because might want to replace with an empty string
             if( attr !== null )
                 this.meshFilePath = attr;
                 
             // The shader node determines which shader to use
-            let shaderNode = visualNode[0].getElementsByTagName( 'shader' );
-            if( shaderNode.length )
-            {
-                this.shaderID = shaderNode[0].getAttribute( 'id' );
-            }
+            let shaderNode = visualNode.querySelector( ':scope > shader' );
+            if( shaderNode )
+                this.shaderID = shaderNode.getAttribute( 'id' );
 
             // Load the color
-            this.color = parseHelper.loadColor( visualNode[0], this.color );
+            this.color = parseHelper.loadColor( visualNode, this.color );
 
-            attr = visualNode[0].getAttribute( 'filter' );
-            if( attr === 'LINEAR' )
-                this.textureFilter = device.gl.LINEAR;
-            else if( attr === 'NEAREST' )
-                this.textureFilter = device.gl.NEAREST;
-
-            attr = visualNode[0].getAttribute( 'wrap' );
-            if( attr === 'REPEAT' )
-                this.textureWrap = device.gl.REPEAT;
-            else if( attr === 'CLAMP_TO_EDGE' )
-                this.textureWrap = device.gl.CLAMP_TO_EDGE;
-            else if( attr === 'MIRRORED_REPEAT' )
-                this.textureWrap = device.gl.MIRRORED_REPEAT;
+            this.textureFilter = parseHelper.loadEnum( visualNode, 'filter', gFilterMap, desc, this.textureFilter );
+            this.textureWrap = parseHelper.loadEnum( visualNode, 'wrap', gWrapMap, desc, this.textureWrap );
         }
     }
     
@@ -96,7 +90,7 @@ export class ObjectVisualData3D extends iObjectVisualData
         {
             for( let j = 0; j < this.meshGrp.meshAry[i].textureIndexAry.length; ++j )
             {
-                let textIndex = this.meshGrp.meshAry[i].textureIndexAry[j]
+                let textIndex = this.meshGrp.meshAry[i].textureIndexAry[j];
                 
                 let textPath = this.meshGrp.uniqueTexturePathAry[textIndex].path;
                 

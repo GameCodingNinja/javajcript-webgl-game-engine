@@ -71,17 +71,23 @@ export class CollisionComponent
     //
     loadRadiusData( objectData )
     {
+        // Squared, -1 when it isn't defined
         this.radius = objectData.collisionData.radius;
 
         // Create the radius from visual size: half the diagonal, squared (diagonal² / 4)
         if( objectData.collisionData.radiusFromVisual )
             this.radius = objectData.size.getLengthSquared() / 4;
 
-        // Adjust the radius based on the modifier
-        this.radius += objectData.collisionData.radiusModifier;
-
-        if( this.radius == -1 )
+        if( this.radius === -1 )
+        {
             console.warn( `Radius has not been defined (${objectData.group}, ${objectData.name})!` );
+        }
+        // Adjust the radius (not squared) by the modifier, then square it again
+        else if( objectData.collisionData.radiusModifier !== 0 )
+        {
+            let radius = Math.max( Math.sqrt( this.radius ) + objectData.collisionData.radiusModifier, 0 );
+            this.radius = radius * radius;
+        }
 
         // Radius in the object's own units. transform() scales it by the sprite (and parent) scale, for every shape.
         this.baseRadius = this.radius;

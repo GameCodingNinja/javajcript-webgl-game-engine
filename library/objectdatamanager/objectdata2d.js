@@ -61,17 +61,25 @@ export class ObjectData2D extends iObjectData
         this.name = name;
         this.group = group;
 
+        // Names the object in the load errors
+        let desc = `Object (${group}, ${name})`;
+
         // Load the size
-        this.size = parseHelper.loadSize( node, this.size );
+        let sizeNode = node.querySelector( ':scope > size' );
+        if( sizeNode )
+        {
+            this.size.w = parseHelper.loadNumber( sizeNode, 'width', desc, this.size.w );
+            this.size.h = parseHelper.loadNumber( sizeNode, 'height', desc, this.size.h );
+        }
 
         // Load the visual data
-        this.visualData.loadObjData( node );
+        this.visualData.loadObjData( node, desc );
 
         // Load the physics data
-        this.physicsData.loadObjData( node );
+        this.physicsData.loadObjData( node, desc );
 
         // Load the collision data
-        this.collisionData.loadObjData( node );
+        this.collisionData.loadObjData( node, desc );
     }
     
     // 
@@ -80,9 +88,9 @@ export class ObjectData2D extends iObjectData
     createFromData( group )
     {
         // Create the visuales
-        this.visualData.createFromData( group, this.size );
+        this.visualData.createFromData( group, this.size, `Object (${group}, ${this.name})` );
 
-        this.radiusSquared = this.size.getLengthSquared() / 2;
+        this.radiusSquared = this.size.getLengthSquared() / 4;
         this.radius = this.size.getLength() / 2;
     }
 
@@ -99,13 +107,8 @@ export class ObjectData2D extends iObjectData
     //
     dispose()
     {
-        if( this.visualData && this.visualData.dispose )
-            this.visualData.dispose();
-
-        if( this.physicsData && this.physicsData.dispose )
-            this.physicsData.dispose();
-
-        if( this.collisionData && this.collisionData.dispose )
-            this.collisionData.dispose();
+        this.visualData.dispose();
+        this.physicsData.dispose();
+        this.collisionData.dispose();
     }
 }

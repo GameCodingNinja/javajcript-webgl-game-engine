@@ -50,7 +50,7 @@ export class ObjectData3D extends iObjectData
         this.group = group;
 
         // Load the visual data
-        this.visualData.loadObjData( xmlNode );
+        this.visualData.loadObjData( xmlNode, `Object (${group}, ${name})` );
 
         // Load the physics data
         //m_physicsData.LoadFromNode( xmlNode );
@@ -78,7 +78,6 @@ export class ObjectData3D extends iObjectData
     //
     dispose()
     {
-        if( this.visualData && this.visualData.dispose )
-            this.visualData.dispose();
+        this.visualData.dispose();
     }
 }
