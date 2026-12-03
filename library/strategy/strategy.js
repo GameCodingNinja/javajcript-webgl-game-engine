@@ -35,13 +35,13 @@ export class Strategy extends Object
         // Array of nodes to be added to the active vector
         this.activateAry = [];
         
-        // Array of nodess to be removed from the active vector
+        // Array of nodes to be removed from the active vector
         this.deactivateAry = [];
         
-        // Array of nodess to be removed from the active vector and deleted
+        // Array of nodes to be removed from the active vector and deleted
         this.deleteAry = [];
 
-        // Array of nodess to be removed from the active vector and added to the pool
+        // Array of nodes to be removed from the active vector and added to the pool
         this.recycleAry = [];
 
         // Clear all array
@@ -76,11 +76,15 @@ export class Strategy extends Object
 
         attr = xmlNode.getAttribute( 'defaultId' );
         if( attr !== null )
+        {
             defaultId = Number(attr);
+            if( Number.isNaN( defaultId ) )
+                throw new Error( `Strategy defaultId (${attr}) isn't a number! (${filePath})` );
+        }
 
         attr = xmlNode.getAttribute( 'defaultCamera' );
         if( attr !== null )
-            this.setCamera( attr )
+            this.setCamera( attr );
 
         // Load any transforms for the strategy
         //this.loadTransFromNode( xmlNode );
@@ -95,6 +99,9 @@ export class Strategy extends Object
                 let nodeName = xmlNodeLst[i].getAttribute( 'name' );
                 if( !nodeName )
                     throw new Error( `Strategy missing node name! (${filePath})` );
+
+                if( this.dataMap.has( nodeName ) )
+                    throw new Error( `Strategy has two nodes named ${nodeName}! (${filePath})` );
 
                 // Allocate the node data list and add it to the map
                 this.dataMap.set( nodeName, new StrategyNodeDataList( xmlNodeLst[i], defaultGroup, defaultObjName, defaultId ) );
@@ -116,15 +123,25 @@ export class Strategy extends Object
     }
 
     //
-    //  DESC: Do some cleanup
+    //  DESC: Do some cleanup: every node the strategy holds, active, waiting to be activated,
+    //        inactive with an instance name or in the pool. Cleaning up a node twice is harmless.
     //
     cleanUp()
     {
-        for( this._node of this.nodeMap.values() )
-            this._node.cleanUp();
+        for( let node of this.nodeMap.values() )
+            node.cleanUp();
 
         for( let i = 0; i < this.nodeAry.length; ++i )
             this.nodeAry[i].cleanUp();
+
+        for( let i = 0; i < this.activateAry.length; ++i )
+            this.activateAry[i].cleanUp();
+
+        for( let poolNodeAry of this.recycleMap.values() )
+        {
+            for( let i = 0; i < poolNodeAry.length; ++i )
+                poolNodeAry[i].cleanUp();
+        }
     }
 
     //
@@ -134,8 +151,8 @@ export class Strategy extends Object
     {
         // If the data can't be found, this could be a simple one-off sprite node 
         // which can be generated from the group and object data name
-        this._data = this.dataMap.get( name );
-        if( this._data === undefined )
+        let data = this.dataMap.get( name );
+        if( data === undefined )
         {
             // If we can't find the data and the group param is empty, see if we can find the group 
             // in the Object Data Manager as a last attemp. 
@@ -154,79 +171,70 @@ export class Strategy extends Object
                 this.loadFromNode( 
                     genFunc.stringLoadXML(`<strategy defaultGroup="${group}"><node name="${name}"><sprite/></node></strategy>`).getElementsByTagName( 'strategy' )[0],
                     'Dynamic generation');
-                this._data = this.dataMap.get( name );
+                data = this.dataMap.get( name );
             }
             else
                 throw new Error( `Error finding node data (${name})!` );
         }
 
-        return this._data;
+        return data;
     }
 
     //
-    //  DESC: create the sprite node
+    //  DESC: create the sprite node, from the pool when it has one
     //
     create( dataName, instanceName = null, makeActive = true, group = '' )
     {
         // Get the data for this data name
-        this._nodeDataAry = this.getData( dataName, group ).dataAry;
+        let nodeDataAry = this.getData( dataName, group ).dataAry;
+
+        // Check for duplicate names
+        if( instanceName && this.nodeMap.has( instanceName ) )
+            throw new Error( `Duplicate node instance name (${instanceName})!` );
+
+        let headNode = null;
 
         // Do we have any nodes from the pool to draw from?
-        this._poolNodeAry = this.recycleMap.get( this._nodeDataAry[0].nodeName );
-        if( this._poolNodeAry != undefined && this._poolNodeAry.length )
+        let poolNodeAry = this.recycleMap.get( nodeDataAry[0].nodeName );
+        if( poolNodeAry !== undefined && poolNodeAry.length )
         {
-            this._node = this._poolNodeAry[this._poolNodeAry.length-1];
-            this._poolNodeAry.length -= 1;
-            this._node.resetTree();
-
-            if( !instanceName || makeActive )
-                this.activateAry.push( this._node );
-
-            //console.log(`Sprite Recycle; Name: ${dataName}; Node: ${this._node}`);
-
-            return this._node;
+            headNode = poolNodeAry.pop();
+            headNode.resetTree();
         }
-
-        //console.log(`Sprite Create; Name: ${dataName}`);
-
-        // Build the node list
-        this._headNode = null;
-        for( let i = 0; i < this._nodeDataAry.length; ++i )
+        else
         {
-            this._node = nodeFactory.create( this._nodeDataAry[i] );
+            // Build the node list
+            for( let i = 0; i < nodeDataAry.length; ++i )
+            {
+                let node = nodeFactory.create( nodeDataAry[i] );
 
-            if( this._headNode === null )
-                this._headNode = this._node;
+                if( headNode === null )
+                    headNode = node;
 
-            else if( !this._headNode.addNode( this._node ) )
-                throw new Error( `Parent node not found or node does not support adding children (${this._nodeDataAry[i].nodeName}, ${this._node.parentId})!` );
+                else if( !headNode.addNode( node ) )
+                    throw new Error( `Parent node not found or node does not support adding children (${nodeDataAry[i].nodeName}, ${node.parentId})!` );
+            }
+
+            // Init the head node
+            headNode.init();
+
+            // Set the strategy for easy reference
+            headNode.strategy = this;
         }
-
-        // Init the head node
-        this._headNode.init();
-
-        // Set the strategy for easy reference
-        this._headNode.strategy = this;
 
         // Add the node to the array for adding to the active list
         if( !instanceName || makeActive )
-            this.activateAry.push( this._headNode );
+            this.activateAry.push( headNode );
 
         // If there is an instance name with this node, add it to the map
         if( instanceName )
-        {
-            // Check for duplicate names
-            if( this.nodeMap.has( instanceName ) )
-                throw new Error( `Duplicate node instance name (${instanceName})!` );
+            this.nodeMap.set( instanceName, headNode );
 
-            this.nodeMap.set( instanceName, this._headNode );
-        }
-
-        return this._headNode;
+        return headNode;
     }
 
     //
-    //  DESC: activate node
+    //  DESC: Count of active nodes
     //
     activateCount()
     {
@@ -238,38 +246,26 @@ export class Strategy extends Object
     //
     awakeCount()
     {
-        this._result = 0;
+        let result = 0;
 
         for( let i = 0; i < this.nodeAry.length; ++i )
         {
-            this._sprite = this.nodeAry[i].get();
-            if( this._sprite.isPhysicsActive() )
-            {
-                if( this._sprite.isPhysicsAwake() )
-                {
-                    this._result += 1;
-                }
-            }
+            if( this.nodeAry[i].get().isPhysicsAwake() )
+                ++result;
         }
 
-        return this._result;
+        return result;
     }
 
     //
-    //  DESC: activate node
+    //  DESC: Is any node awake
     //
     isPhysicsAwake()
     {
         for( let i = 0; i < this.nodeAry.length; ++i )
         {
-            this._sprite = this.nodeAry[i].get();
-            if( this._sprite.isPhysicsActive() )
-            {
-                if( this._sprite.isPhysicsAwake() )
-                {
-                    return true;
-                }
-            }
+            if( this.nodeAry[i].get().isPhysicsAwake() )
+                return true;
         }
 
         return false;
@@ -280,20 +276,16 @@ export class Strategy extends Object
     //
     activateNode( instanceName )
     {
-        this._node = this.nodeMap.get( instanceName );
-        if( this._node !== undefined )
-        {
-            this._index = genFunc.indexOf( this.nodeAry, this._node );
+        let node = this.nodeMap.get( instanceName );
+        if( node === undefined )
+            throw new Error( `Node can't be found (${instanceName})!` );
 
-            if( this._index === -1 )
-                this.activateAry.push( this._node );
-            else
-                console.warn( `Node is already active (${instanceName})!` );
-        }
+        if( genFunc.indexOf( this.nodeAry, node ) === -1 && genFunc.indexOf( this.activateAry, node ) === -1 )
+            this.activateAry.push( node );
         else
-            throw new Error( `Node can't be found (%s) (${instanceName})!` );
+            console.warn( `Node is already active (${instanceName})!` );
         
-        return this._node;
+        return node;
     }
     
     //
@@ -301,16 +293,14 @@ export class Strategy extends Object
     //
     deactivateNode( instanceName )
     {
-        this._node = this.nodeMap.get( instanceName );
-        if( this._node !== undefined )
-        {
-            if( genFunc.indexOf( this.nodeAry, this._node ) !== -1 )
-                this.deactivateAry.push( this._node );
-            else
-                console.warn( `Node is not active (${instanceName})!` );
-        }
+        let node = this.nodeMap.get( instanceName );
+        if( node === undefined )
+            throw new Error( `Node can't be found (${instanceName})!` );
+
+        if( genFunc.indexOf( this.nodeAry, node ) !== -1 )
+            this.deactivateAry.push( node );
         else
-            console.error( `Node can't be found (%s) (${instanceName})!` );
+            console.warn( `Node is not active (${instanceName})!` );
     }
 
     //
@@ -331,7 +321,7 @@ export class Strategy extends Object
         {
             for( let i = 0; i < this.nodeAry.length; ++i )
             {
-                if( this.nodeAry[i].name === node  )
+                if( this.nodeAry[i].name === node )
                 {
                     this.deleteAry.push( this.nodeAry[i] );
                     break;
@@ -351,7 +341,7 @@ export class Strategy extends Object
         {
             for( let i = 0; i < this.nodeAry.length; ++i )
             {
-                if( this.nodeAry[i].name === node  )
+                if( this.nodeAry[i].name === node )
                 {
                     this.recycleAry.push( this.nodeAry[i] );
                     break;
@@ -363,38 +353,26 @@ export class Strategy extends Object
     }
 
     //
-    //  DESC: Get the node by id
+    //  DESC: Get the node by instance name or by user id (the first active node with it)
     //
     get( id )
     {
-        this._node = null;
-    
         if( typeof id === 'string' )
         {
-            this._node = this.nodeMap.get( id );
-            if( this._node === undefined )
+            let node = this.nodeMap.get( id );
+            if( node === undefined )
                 throw new Error( `Node instance name can't be found (${id})!` );
+
+            return node;
         }
-        else
+
+        for( let i = 0; i < this.nodeAry.length; ++i )
         {
-            this._index = -1;
-
-            for( let i = 0; i < this.nodeAry.length; ++i )
-            {
-                if( this.nodeAry[i].userId === id  )
-                {
-                    this._index = i;
-                    break;
-                }
-            }
-
-            if( this._index !== -1 )
-                this._node = this.nodeAry[this._index];
-            else
-                throw new Error( `Node index can't be found (${id})!` );
+            if( this.nodeAry[i].userId === id )
+                return this.nodeAry[i];
         }
 
-        return this._node;
+        throw new Error( `Node id can't be found (${id})!` );
     }
 
     //
@@ -434,40 +412,40 @@ export class Strategy extends Object
     //
     render( overrideCamera = null )
     {
-        this._camera = this.camera;
+        let camera = this.camera;
         if( overrideCamera )
-            this._camera = overrideCamera;
+            camera = overrideCamera;
 
-        // Cull frustrum on the head node
-        if( this._camera.cull === defs.CULL_NULL )
+        // Cull frustum on the head node
+        if( camera.cull === defs.CULL_NULL )
         {
             for( let i = 0; i < this.nodeAry.length; ++i )
-                this.nodeAry[i].render( this._camera );
+                this.nodeAry[i].render( camera );
         }
         else
         {
-            if( this._camera.cull === defs.CULL_FULL )
+            if( camera.cull === defs.CULL_FULL )
             {
                 for( let i = 0; i < this.nodeAry.length; ++i )
                 {
-                    if( this._camera.inView( this.nodeAry[i].get().transPos, this.nodeAry[i].radius ) )
-                        this.nodeAry[i].render( this._camera );
+                    if( camera.inView( this.nodeAry[i].get().transPos, this.nodeAry[i].radius ) )
+                        this.nodeAry[i].render( camera );
                 }
             }
-            else if( this._camera.cull === defs.CULL_X_ONLY )
+            else if( camera.cull === defs.CULL_X_ONLY )
             {
                 for( let i = 0; i < this.nodeAry.length; ++i )
                 {
-                    if( this._camera.inViewX( this.nodeAry[i].get().transPos, this.nodeAry[i].radius ) )
-                        this.nodeAry[i].render( this._camera );
+                    if( camera.inViewX( this.nodeAry[i].get().transPos, this.nodeAry[i].radius ) )
+                        this.nodeAry[i].render( camera );
                 }
             }
-            else if( this._camera.cull === defs.CULL_Y_ONLY )
+            else if( camera.cull === defs.CULL_Y_ONLY )
             {
                 for( let i = 0; i < this.nodeAry.length; ++i )
                 {
-                    if( this._camera.inViewY( this.nodeAry[i].get().transPos, this.nodeAry[i].radius ) )
-                        this.nodeAry[i].render( this._camera );
+                    if( camera.inViewY( this.nodeAry[i].get().transPos, this.nodeAry[i].radius ) )
+                        this.nodeAry[i].render( camera );
                 }
             }
         }
@@ -493,7 +471,7 @@ export class Strategy extends Object
     }
 
     //
-    //  DESC: Remove deleted nodes from the active list and map
+    //  DESC: Remove deactivated nodes from the active list
     //
     removeFromActiveList()
     {
@@ -501,10 +479,10 @@ export class Strategy extends Object
         {
             for( let i = 0; i < this.deactivateAry.length; ++i )
             {
-                this._index = genFunc.indexOf( this.nodeAry, this.deactivateAry[i] );
+                let index = genFunc.indexOf( this.nodeAry, this.deactivateAry[i] );
 
-                if( this._index !== -1 )
-                    genFunc.removeAt( this.nodeAry, this._index );
+                if( index !== -1 )
+                    genFunc.removeAt( this.nodeAry, index );
                 else
                     throw new Error( `Node id can't be found to remove from active list!` );
             }
@@ -512,9 +490,33 @@ export class Strategy extends Object
             this.deactivateAry.length = 0;
         }
     }
+
+    //
+    //  DESC: Take a node out of the active list, or out of the list waiting to be activated
+    //        (created this frame). Returns false when it's in neither.
+    //
+    removeNode( node )
+    {
+        let index = genFunc.indexOf( this.nodeAry, node );
+        if( index !== -1 )
+        {
+            genFunc.removeAt( this.nodeAry, index );
+            return true;
+        }
+
+        index = genFunc.indexOf( this.activateAry, node );
+        if( index !== -1 )
+        {
+            genFunc.removeAt( this.activateAry, index );
+            return true;
+        }
+
+        return false;
+    }
     
     //
-    //  DESC: Remove deleted nodes from the active list and map
+    //  DESC: Remove deleted nodes from the active list and map.
+    //        A node can be active, waiting to be activated or inactive with an instance name.
     //
     deleteFromActiveList()
     {
@@ -522,22 +524,18 @@ export class Strategy extends Object
         {
             for( let i = 0; i < this.deleteAry.length; ++i )
             {
-                this._index = genFunc.indexOf( this.nodeAry, this.deleteAry[i] );
+                let node = this.deleteAry[i];
+                let key = genFunc.getKey( this.nodeMap, node );
 
-                if( this._index !== -1 )
-                {
-                    // Clean up if font or physics sprite
-                    this.nodeAry[this._index].cleanUp();
-                    genFunc.removeAt( this.nodeAry, this._index );
-                }
-                else
-                    throw new Error( `Node can't be found to delete!` );
+                if( !this.removeNode( node ) && key === undefined )
+                    throw new Error( `Node can't be found to delete (${node.name})!` );
+
+                // Clean up if font or physics sprite
+                node.cleanUp();
                 
                 // If this same node is in the map, delete it here too.
-                this._key = genFunc.getKey( this.nodeMap, this.deleteAry[i] );
-
-                if( this._key !== undefined )
-                    this.nodeMap.delete(this._key);
+                if( key !== undefined )
+                    this.nodeMap.delete( key );
             }
 
             this.deleteAry.length = 0;
@@ -545,7 +543,8 @@ export class Strategy extends Object
     }
 
     //
-    //  DESC: Remove recycled nodes from the active list and add to pool
+    //  DESC: Remove recycled nodes from the active list and add to pool.
+    //        A node can be active, waiting to be activated or inactive with an instance name.
     //
     recycleFromActiveList()
     {
@@ -553,18 +552,12 @@ export class Strategy extends Object
         {
             for( let i = 0; i < this.recycleAry.length; ++i )
             {
-                this._index = genFunc.indexOf( this.nodeAry, this.recycleAry[i] );
+                let node = this.recycleAry[i];
 
-                if( this._index !== -1 )
-                {
-                    this.setNodeToRecycle( this.nodeAry[this._index] );
-                    genFunc.removeAt( this.nodeAry, this._index );
-                    
-                }
+                if( this.removeNode( node ) || genFunc.getKey( this.nodeMap, node ) !== undefined )
+                    this.setNodeToRecycle( node );
                 else
-                {
-                    console.warn( `Node can't be found to recycle!: ${this.recycleAry[i].name}` );
-                }
+                    console.warn( `Node can't be found to recycle!: ${node.name}` );
             }
 
             this.recycleAry.length = 0;
@@ -603,7 +596,7 @@ export class Strategy extends Object
     }
 
     //
-    //  DESC: Sort the active nodes based on sort function
+    //  DESC: Sort the nodes waiting to be activated based on sort function
     //
     sortPending( sortFunc = null )
     {
@@ -617,23 +610,40 @@ export class Strategy extends Object
     }
 
     //
-    //  DESC: Add a node to recycle
+    //  DESC: Add a node to the pool. Its instance name, if it has one, is freed.
     //
     setNodeToRecycle( node )
     {
-        //console.log(`set recycled node: ${node.name}`);
+        this.stopTree( node );
 
-        this._recycleAry = this.recycleMap.get(node.name);
+        let key = genFunc.getKey( this.nodeMap, node );
+        if( key !== undefined )
+            this.nodeMap.delete( key );
 
-        node.get().scriptComponent.recycleActiveScripts();
-
-        if( this._recycleAry == undefined )
-        {
-            this.recycleMap.set(node.name, [node]);
-        }
+        let poolNodeAry = this.recycleMap.get( node.name );
+        if( poolNodeAry === undefined )
+            this.recycleMap.set( node.name, [node] );
         else
+            poolNodeAry.push( node );
+    }
+
+    //
+    //  DESC: Stop a node going to the pool, with all its children: recycle the active scripts
+    //        and turn off the physics bodies (Sprite.reset() turns them back on)
+    //
+    stopTree( node )
+    {
+        let object = node.get();
+
+        object.scriptComponent.recycleActiveScripts();
+
+        if( object.physicsComponent )
+            object.physicsComponent.setActive( false );
+
+        if( !node.isLeaf() )
         {
-            this._recycleAry.push(node);
+            for( let i = 0; i < node.nodeAry.length; ++i )
+                this.stopTree( node.nodeAry[i] );
         }
     }
 

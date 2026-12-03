@@ -60,46 +60,37 @@ class StrategyManager extends ManagerBase
     //
     activateStrategy( strategyId )
     {
-        this._strategy = this.strategyMap.get( strategyId );
-        if( this._strategy )
+        let strategy = this.strategyMap.get( strategyId );
+        if( strategy )
         {
-            this._index = genFunc.indexOf( this.strategyAry, this._strategy );
-            if( this._index === -1 )
-                this.strategyAry.push( this._strategy );
+            if( genFunc.indexOf( this.strategyAry, strategy ) === -1 )
+                this.strategyAry.push( strategy );
             else
                 console.warn( `Strategy is already active (${strategyId})!` );
         }
         else
             throw new Error( `Strategy id can't be found (${strategyId})! Need to add the strategy before you can activate it.` );
         
-        return this._strategy;
+        return strategy;
     }
     
     //
-    //  DESC: deactivate strategy
+    //  DESC: deactivate strategy, by id or the strategy itself
     //
     deactivateStrategy( strategyId )
     {
+        let strategy = strategyId;
         if( typeof strategyId === 'string' )
-        {
-            this._strategy = this.strategyMap.get( strategyId );
-            if( this._strategy )
-            {
-                this._index = genFunc.indexOf( this.strategyAry, this._strategy );
+            strategy = this.strategyMap.get( strategyId );
 
-                if( this._index !== -1 )
-                    genFunc.removeAt( this.strategyAry, this._index );
-            }
-            
-            return this._strategy;
-        }
-        else
+        if( strategy )
         {
-            this._index = genFunc.indexOf( this.strategyAry, strategyId );
-
-            if( this._index !== -1 )
-                genFunc.removeAt( this.strategyAry, this._index );
+            let index = genFunc.indexOf( this.strategyAry, strategy );
+            if( index !== -1 )
+                genFunc.removeAt( this.strategyAry, index );
         }
+        
+        return strategy;
     }
     
     //
@@ -107,24 +98,24 @@ class StrategyManager extends ManagerBase
     //
     deleteStrategy( strategyGrp )
     {
-        this._strategyGrpAry = strategyGrp;
+        let strategyGrpAry = strategyGrp;
         if( !(strategyGrp instanceof Array) )
-            this._strategyGrpAry = [strategyGrp];
+            strategyGrpAry = [strategyGrp];
 
-        for( let i = 0; i < this._strategyGrpAry.length; ++i )
+        for( let i = 0; i < strategyGrpAry.length; ++i )
         {
             // First deactivate the strategy
-            this.deactivateStrategy( this._strategyGrpAry[i] );
+            this.deactivateStrategy( strategyGrpAry[i] );
 
             // Cleanup and delete the strategy
-            this._strategy = this.strategyMap.get( this._strategyGrpAry[i] );
-            if( this._strategy )
+            let strategy = this.strategyMap.get( strategyGrpAry[i] );
+            if( strategy )
             {
-                this._strategy.cleanUp();
-                this.strategyMap.delete( this._strategyGrpAry[i] );
+                strategy.cleanUp();
+                this.strategyMap.delete( strategyGrpAry[i] );
             }
             else
-                console.warn( `Strategy id can't be found to clean up (${this._strategyGrpAry[i]})!` );
+                console.warn( `Strategy id can't be found to clean up (${strategyGrpAry[i]})!` );
         }
     }
     
@@ -134,11 +125,11 @@ class StrategyManager extends ManagerBase
     get( strategyId )
     {
         // Make sure the strategy we are looking for is available
-        this._strategy = this.strategyMap.get( strategyId );
-        if( !this._strategy )
-            throw new Error( `Sprite Manager strategy Id can't be found (${strategyId})!` );
+        let strategy = this.strategyMap.get( strategyId );
+        if( !strategy )
+            throw new Error( `Strategy id can't be found (${strategyId})!` );
         
-        return this._strategy;
+        return strategy;
     }
     
     //
@@ -157,8 +148,8 @@ class StrategyManager extends ManagerBase
     //
     cleanUp()
     {
-        for( this._each of this.strategyMap.values() )
-            this._each.cleanUp();
+        for( let strategy of this.strategyMap.values() )
+            strategy.cleanUp();
     }
 
     //

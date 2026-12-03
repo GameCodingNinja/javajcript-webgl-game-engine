@@ -115,7 +115,7 @@ export class Sprite extends Object
     }
 
     // 
-    //  DESC: Reload from XML node
+    //  DESC: Reload from XML node. A physics body starts over at the new transform, not moving.
     //
     reload( xmlNode )
     {
@@ -126,7 +126,7 @@ export class Sprite extends Object
         this.init();
         
         if( this.physicsComponent )
-            this.physicsComponent.setTransform(this.pos.x, this.pos.y, this.rot.z);
+            this.physicsComponent.setTransform( this.pos.x, this.pos.y, this.rot.z, true );
     }
 
     // 
@@ -157,6 +157,10 @@ export class Sprite extends Object
 
         if( this.collisionComponent && this.objData.collisionData.isActive() )
             this.collisionComponent.enable = true;
+
+        // The body was turned off when the sprite went to the pool
+        if( this.physicsComponent )
+            this.physicsComponent.setActive( true );
 
         // Reload from XML node
         this.reload( xmlNode );
