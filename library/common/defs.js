@@ -55,8 +55,8 @@ export const EVA_VERT_TOP     = 0,
              EVA_VERT_BOTTOM  = 2;
 
 // Character codes
-export const CHAR_CODE_SPACE = 32,
-             CHAR_CODE_PIPE  = 124;
+export const CHAR_CODE_SPACE   = 32,
+             CHAR_CODE_NEWLINE = 10;
 
 // EActionPress
 export const EAP_IDLE = 0,

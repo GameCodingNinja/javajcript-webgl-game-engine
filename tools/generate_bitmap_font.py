@@ -14,7 +14,7 @@
 #
 #    python3 ../tools/generate_bitmap_font.py \
 #        /usr/share/fonts/TTF/DejaVuSansCondensed-Bold.ttf 32 data/textures/fonts/dejavu_sans_cond_bold_32 \
-#        --chars 32-123,125-126,192-255 --padding 1,0,0,1 --spacing 1,1
+#        --chars 32-126,192-255 --padding 1,0,0,1 --spacing 1,1
 #
 #    python3 ../tools/generate_bitmap_font.py \
 #        /usr/share/fonts/TTF/DejaVuSansCondensed.ttf 25 data/textures/fonts/dejavu_sans_cond_outline_25 --outline 2
@@ -30,8 +30,8 @@ from pathlib import Path
 from xml.sax.saxutils import quoteattr
 
 
-# Printable ASCII without '|', which the engine uses as a line break
-DEFAULT_CHARS = '32-123,125-126'
+# Printable ASCII
+DEFAULT_CHARS = '32-126'
 AUTO_WIDTHS = (256, 512, 1024, 2048, 4096)
 
 
@@ -329,8 +329,7 @@ def main():
     parser.add_argument('size', type=int, help='line height in pixels (BMFont size)')
     parser.add_argument('output', help='output path without extension, e.g. data/textures/fonts/dejavu_sans_reg_45')
     parser.add_argument('--chars', default=DEFAULT_CHARS,
-                        help=f'character code ranges (default {DEFAULT_CHARS}: printable ASCII without "|", '
-                             'the engine\'s line break)')
+                        help=f'character code ranges (default {DEFAULT_CHARS}: printable ASCII)')
     parser.add_argument('--padding', default='1,0,0,1',
                         help='transparent pixels inside each glyph rect: up,right,down,left (default 1,0,0,1, '
                              'like the existing fonts). The engine reads single digits and adds the left/up '

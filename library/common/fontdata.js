@@ -18,8 +18,7 @@ export class FontData
         // Font members
         this.fontProp = new FontProperties;
 
-        // Font string size
-        // Not usefull for multiline strings
+        // Font string size: the width of the longest line and the height of all the lines
         this.fontStrSize = new Size;
     }
     

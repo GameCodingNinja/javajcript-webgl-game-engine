@@ -1046,19 +1046,19 @@ class ConfirmBtn_execute
     {
         if( this.control.name === 'play_game_btn' )
         {
-            this.conformationMsg = "Are you sure you|want to play the game?";
+            this.conformationMsg = "Are you sure you\nwant to play the game?";
             this.actionType = uiControlDefs.ECAT_GAME_STATE_CHANGE;
             this.executionAction = "level_1_state";
         }
         else if( this.control.name === 'title_screen_btn' )
         {
-            this.conformationMsg = 'Are you sure you|want to go back to|the Title Screen?';
+            this.conformationMsg = 'Are you sure you\nwant to go back to\nthe Title Screen?';
             this.actionType = uiControlDefs.ECAT_GAME_STATE_CHANGE;
             this.executionAction = 'title_screen_state';
         }
         else if( this.control.name === 'Key_Binding_reset_btn' )
         {
-            this.conformationMsg = 'Are you sure you want|to reset keybinding back|to the default settings?';
+            this.conformationMsg = 'Are you sure you want\nto reset keybinding back\nto the default settings?';
             this.actionType = uiControlDefs.ECAT_SCRIPT_EXECUTE;
             this.executionAction = 'keybindReset';
         }

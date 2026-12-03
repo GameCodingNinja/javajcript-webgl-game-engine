@@ -24,9 +24,9 @@
             <filePath file="data/objects/2d/menu/control/menu_label_cond_45.ctrl"/>
             <position x="0" y="0" z="0"/>
             <fontStringList>
-                <string text="Try to keep the alien invaders|from destroying the buildings!"/>
-                <string text="Watching the AD helps me|maintain and create new games.|Your reward(s) has been enabled."/>
-                <string text="The AD may have been stopped or|blocked. Reward not enabled."/>
+                <string text="Try to keep the alien invaders&#10;from destroying the buildings!"/>
+                <string text="Watching the AD helps me&#10;maintain and create new games.&#10;Your reward(s) has been enabled."/>
+                <string text="The AD may have been stopped or&#10;blocked. Reward not enabled."/>
             </fontStringList>
         </control>
 

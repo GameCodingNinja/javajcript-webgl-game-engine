@@ -40,10 +40,10 @@ export class Font
         // Horizontal padding
         this.horzPadding = 0;
 
-        // Vertival padding
+        // Vertical padding
         this.vertPadding = 0;
 
-        // The texture in set from font manager
+        // The texture is set by the font manager
         this.texture = null;
     }
     
@@ -52,10 +52,14 @@ export class Font
     //
     loadFromNode( xmlNode )
     {
-        // Get the padding (up,right,down,left)
-        let padding = xmlNode.getElementsByTagName('info')[0].getAttribute('padding').split(',');
-        this.horzPadding = Number(padding[3]);
-        this.vertPadding = Number(padding[0]);
+        // Get the padding (up,right,down,left). None means no padding.
+        let paddingAttr = xmlNode.getElementsByTagName('info')[0].getAttribute('padding');
+        if( paddingAttr )
+        {
+            let padding = paddingAttr.split(',');
+            this.horzPadding = Number(padding[3]);
+            this.vertPadding = Number(padding[0]);
+        }
 
         // Get the common font info
         let commonNode = xmlNode.getElementsByTagName( 'common' );

@@ -1,7 +1,7 @@
 
 // 
-//  FILE NAME:  visualcomponentquad.js
-//  DESC:       Class for handling the visual part of the sprite
+//  FILE NAME:  nullvisualcomponent.js
+//  DESC:       Visual component for sprites that have nothing to render
 //
 
 "use strict";

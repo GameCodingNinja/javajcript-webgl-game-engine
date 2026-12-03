@@ -36,10 +36,10 @@ export class Sprite extends Object
         super( parentNode );
 
         // The object data
-        this.objData = objData
+        this.objData = objData;
         
         // The visual part of the sprite
-        this.visualComponent = null
+        this.visualComponent = null;
         
         // The physics part of the sprite
         this.physicsComponent = null;
@@ -83,6 +83,9 @@ export class Sprite extends Object
         // Allocate the null component if no visual component was created
         if( this.visualComponent === null )
             this.visualComponent = new NullVisualComponent( objData );
+
+        // Offset for the default glyph of a cropped sprite sheet
+        this.applyCropOffset();
     }
     
     // 
@@ -102,7 +105,13 @@ export class Sprite extends Object
         // Set the frame of the animation
         let attr = xmlNode.getAttribute( 'frameIndex' );
         if( attr )
-            this.setFrame( Number(attr) );
+        {
+            let index = Number( attr );
+            if( !Number.isInteger( index ) || (index < 0) || (index >= this.getFrameCount()) )
+                throw new Error( `Bad frameIndex (${attr}) for object (${this.objData.name})! It must be a whole number below the frame count (${this.getFrameCount()}).` );
+
+            this.setFrame( index );
+        }
     }
 
     // 
@@ -138,6 +147,13 @@ export class Sprite extends Object
             this.setFrame( this.objData.visualData.spriteSheet.defaultIndex );
         else
             this.setFrame( 0 );
+
+        // The cleared parameters dropped the crop offset flag and setFrame only applies it on a change
+        this.applyCropOffset();
+
+        // Back to the default color. A recycled sprite still has any color a script gave it
+        if( !(this.visualComponent instanceof NullVisualComponent) )
+            this.setDefaultColor();
 
         if( this.collisionComponent && this.objData.collisionData.isActive() )
             this.collisionComponent.enable = true;
@@ -230,9 +246,11 @@ export class Sprite extends Object
         this.visualComponent.color.copy( color );
     }
 
+    // 
+    //  DESC: Set the color from values between 0.0 and 1.0
+    //
     setRGBA( r, g, b, a )
     {
-        // This function assumes values between 0.0 to 1.0.
         this.visualComponent.color.set( r, g, b, a );
     }
     
@@ -256,14 +274,6 @@ export class Sprite extends Object
     }
     
     // 
-    //  DESC: Get the default Alpha
-    //
-    getDefaultAlpha()
-    {
-        return this.objData.visualData.color.a;
-    }
-    
-    // 
     //  DESC: Set the default color
     //
     setDefaultColor()
@@ -280,7 +290,7 @@ export class Sprite extends Object
     }
 
     // 
-    //  DESC: Get the color
+    //  DESC: Get the default color
     //
     getDefaultColor()
     {
@@ -288,22 +298,29 @@ export class Sprite extends Object
     }
     
     // 
-    //  DESC: Set the texture ID from index
+    //  DESC: Set the frame from index
     //
     setFrame( index = 0 )
     {
-        if( this.visualComponent.frameIndex != index )
+        if( this.visualComponent.frameIndex !== index )
         {
             this.visualComponent.setFrame( index );
 
-            if( this.objData.visualData.genType === defs.EGT_SPRITE_SHEET )
-                if( index < this.objData.visualData.spriteSheet.getCount() )
-                    this.setCropOffset( this.objData.visualData.spriteSheet.getGlyph(index).cropOffset );
+            this.applyCropOffset();
         }
+    }
+
+    // 
+    //  DESC: Apply the crop offset of the current sprite sheet glyph
+    //
+    applyCropOffset()
+    {
+        if( (this.objData.visualData.genType === defs.EGT_SPRITE_SHEET) && (this.visualComponent.glyph !== null) )
+            this.setCropOffset( this.visualComponent.glyph.cropOffset );
     }
     
     // 
-    //  DESC: Set the texture ID from index
+    //  DESC: Get the frame count
     //
     getFrameCount()
     {
@@ -315,10 +332,7 @@ export class Sprite extends Object
     //
     isPhysicsActive()
     {
-        if( this.physicsComponent && this.physicsComponent.isActive() )
-            return true;
-
-        return false;
+        return (this.physicsComponent !== null) && this.physicsComponent.isActive();
     }
 
     //
@@ -326,10 +340,7 @@ export class Sprite extends Object
     //
     isPhysicsAwake()
     {
-        if( this.isPhysicsActive() && this.physicsComponent.isAwake() )
-            return true;
-
-        return false;
+        return this.isPhysicsActive() && this.physicsComponent.isAwake();
     }
 
     //
@@ -369,60 +380,30 @@ export class Sprite extends Object
     }
 
     //
-    //  DESC: Get the size of this sprite from orgin 0,0
+    //  DESC: Get the size of this sprite from orgin 0,0. Empty when the visual has no size.
     //
     getSize()
     {
-        this._vSize = this.visualComponent.getSize();
-        this._size = super.getSize();
+        let vSize = this.visualComponent.getSize();
+        let size = super.getSize();
 
-        if( this._vSize !== null )
+        if( vSize === null )
         {
-            // If this sprite has a parent node, take the position into account
-            // because it might add to the radius
-            if(this.parentNode && this.parentNode.isChild())
-            {
-                this._size.w = (this._vSize.w + Math.abs(this.pos.x)) * this.scale.x;
-                this._size.h = (this._vSize.h + Math.abs(this.pos.y)) * this.scale.y;
-            }
-            else
-            {
-                this._size.w = this._vSize.w * this.scale.x;
-                this._size.h = this._vSize.h * this.scale.y;
-            }
+            size.clear();
+        }
+        // If this sprite has a parent node, take the position into account
+        // because it might add to the radius
+        else if( this.parentNode && this.parentNode.isChild() )
+        {
+            size.w = (vSize.w + Math.abs(this.pos.x)) * this.scale.x;
+            size.h = (vSize.h + Math.abs(this.pos.y)) * this.scale.y;
+        }
+        else
+        {
+            size.w = vSize.w * this.scale.x;
+            size.h = vSize.h * this.scale.y;
         }
         
-        return this._size;
-    }
-
-    //
-    //  DESC: Returns the current radius of this sprite only.
-    //        Use this function if scale is constantly changing
-    //
-    getRadius()
-    {
-        return this.getSize().getLength() / 2;
-    }
-
-    //
-    //  DESC: Get the rect of this sprite from orgin 0,0
-    //
-    getRect()
-    {
-        this._vSize = this.visualComponent.getSize();
-        this._rect = super.getRect();
-
-        if( !this._vSize )
-            return this._rect;
-
-        this._halfX = this._vSize.w / 2;
-        this._halfY = this._vSize.h / 2;
-
-        this._rect.x1 = (-this._halfX + this.pos.x) * this.scale.x;
-        this._rect.y1 = (this._halfY + this.pos.y) * this.scale.y;
-        this._rect.x2 = (this._halfX + this.pos.x) * this.scale.x;
-        this._rect.y2 = (-this._halfY + this.pos.y) * this.scale.y;
-
-        return this._rect;
+        return size;
     }
 }

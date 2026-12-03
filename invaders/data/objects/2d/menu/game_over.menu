@@ -22,7 +22,7 @@
             <filePath file="data/objects/2d/menu/control/menu_label_cond_45.ctrl"/>
             <position x="0" y="70" z="0"/>
             <fontStringList>
-                <string text="Choose rewards and enter|the frey again"/>
+                <string text="Choose rewards and enter&#10;the frey again"/>
             </fontStringList>
         </control>
 

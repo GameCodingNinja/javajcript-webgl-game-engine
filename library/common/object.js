@@ -7,7 +7,6 @@
 "use strict";
 import { Point } from './point';
 import { Size } from './size';
-import { Rect } from './rect';
 import { BitMask } from '../utilities/bitmask';
 import { Matrix } from '../utilities/matrix';
 import { ScriptComponent } from '../script/scriptcomponent';
@@ -17,7 +16,6 @@ import * as defs from '../common/defs';
 // Reusable global objects so as to avoid exessive allocations and cleanup
 var gDummyPoint = new Point;
 var gSize = new Size;
-var gRect = new Rect;
 
 export class Object
 {
@@ -234,15 +232,22 @@ export class Object
     }
 
     //
-    //  DESC: Set the object's crop offset
+    //  DESC: Set the object's crop offset. A null or empty offset clears it.
     //
     setCropOffset( offset )
     {
-        if( !this.centerPos.isEmpty() || ((offset !== null) && (!offset.isEmpty())) )
+        if( (offset !== null) && !offset.isEmpty() )
         {
             this.parameters.add( defs.CROP_OFFSET | defs.TRANSFORM );
 
             this.cropOffset.copy( offset );
+        }
+        else if( this.parameters.isSet( defs.CROP_OFFSET ) )
+        {
+            this.parameters.remove( defs.CROP_OFFSET );
+            this.parameters.add( defs.TRANSFORM );
+
+            this.cropOffset.clear();
         }
     }
 
@@ -446,14 +451,5 @@ export class Object
     getSize()
     {
         return gSize;
-    }
-
-    //
-    //  DESC: Get the global resuable rect scratch buffer
-    //
-    getRect()
-    {
-        gRect.clear();
-        return gRect;
     }
 }

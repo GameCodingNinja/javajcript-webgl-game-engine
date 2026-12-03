@@ -32,7 +32,7 @@
             <filePath file="data/objects/2d/menu/control/key_binding_instructions_label.ctrl"/>
             <position x="-500" y="-338" z="0"/>
             <fontStringList>
-                <string text="Select the desired action to change. Press the button of the device to bind.|Press the same device button to unbind. Press Esc to cancel."/>
+                <string text="Select the desired action to change. Press the button of the device to bind.&#10;Press the same device button to unbind. Press Esc to cancel."/>
             </fontStringList>
         </control>
 

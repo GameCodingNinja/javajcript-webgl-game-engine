@@ -16,9 +16,12 @@ import { Color } from '../common/color';
 import { device } from '../system/device';
 import * as defs from '../common/defs';
 
+// Bytes per vertex: x, y, z, u, v floats
+const VERTEX_BUF_SIZE = 20;
+
 // Global final matrix to be reused by every render call so that an object specific
-// one doesn't have to be created each time a render call is made or a perminate one
-// allocated and heald within each class
+// one doesn't have to be created each time a render call is made or a permanent one
+// allocated and held within each class
 var gFinalMatrix = new Matrix;
 
 export class VisualComponentQuad extends ivisualComponent
@@ -34,13 +37,16 @@ export class VisualComponentQuad extends ivisualComponent
         this.uvLocation = null;
         this.matrixLocation = null;
         this.colorLocation = null;
-        this.VERTEX_BUF_SIZE = 20;
         this.frameIndex = 0;
         this.vbo = visualData.vbo;
         this.ibo = visualData.ibo;
         this.iboCount = visualData.iboCount;
         this.texture = visualData.getTexture();
         this.color = new Color;
+
+        // How the IBO is drawn. Subclasses with other meshes change these.
+        this.drawMode = WebGLRenderingContext.TRIANGLE_FAN;
+        this.indexType = WebGLRenderingContext.UNSIGNED_BYTE;
         
         if( visualData.isActive() )
         {
@@ -76,7 +82,7 @@ export class VisualComponentQuad extends ivisualComponent
             shaderManager.bind( this.shaderData );
             
             // Setup the vertex attribute shader data
-            device.gl.vertexAttribPointer( this.vertexLocation, 3, device.gl.FLOAT, false, this.VERTEX_BUF_SIZE, 0 );
+            device.gl.vertexAttribPointer( this.vertexLocation, 3, device.gl.FLOAT, false, VERTEX_BUF_SIZE, 0 );
 
             // Increment our stat counter to keep track of what is going on.
             statCounter.vObjCounter++;
@@ -88,7 +94,7 @@ export class VisualComponentQuad extends ivisualComponent
                 device.gl.uniform1i( this.text0Location, 0 ); // 0 = TEXTURE0
 
                 // Setup the UV attribute shade data
-                device.gl.vertexAttribPointer( this.uvLocation, 2, device.gl.FLOAT, false, this.VERTEX_BUF_SIZE, 12 );
+                device.gl.vertexAttribPointer( this.uvLocation, 2, device.gl.FLOAT, false, VERTEX_BUF_SIZE, 12 );
             }
             
             // Send the color to the shader
@@ -96,16 +102,39 @@ export class VisualComponentQuad extends ivisualComponent
             
             // Calculate the final matrix
             gFinalMatrix.initilizeMatrix();
-            gFinalMatrix.setScaleFromSize( this.visualData.vertexScale );
+
+            let vertexScale = this.getVertexScale();
+            if( vertexScale !== null )
+                gFinalMatrix.setScaleFromSize( vertexScale );
+
             gFinalMatrix.mergeMatrix( object.matrix.matrix );
             gFinalMatrix.mergeMatrix( camera.finalMatrix.matrix );
 
             // Send the final matrix to the shader
             device.gl.uniformMatrix4fv( this.matrixLocation, false, gFinalMatrix.matrix );
+
+            // Send any uniforms of the subclass
+            this.setUniforms();
             
             // Do the render
-            device.gl.drawElements(device.gl.TRIANGLE_FAN, this.iboCount, device.gl.UNSIGNED_BYTE, 0);
+            device.gl.drawElements( this.drawMode, this.iboCount, this.indexType, 0 );
         }
+    }
+
+    //
+    //  DESC: Get the scale that sizes the unit mesh. Null when the mesh is built to size.
+    //
+    getVertexScale()
+    {
+        return this.visualData.vertexScale;
+    }
+
+    //
+    //  DESC: Send the shader uniforms only this type of visual component uses
+    //
+    setUniforms()
+    {
+        // Empty by design
     }
     
     //
@@ -113,7 +142,7 @@ export class VisualComponentQuad extends ivisualComponent
     //
     allowRender()
     {
-        return (this.visualData.genType != defs.EGT_NULL);
+        return (this.visualData.genType !== defs.EGT_NULL);
     }
     
     //

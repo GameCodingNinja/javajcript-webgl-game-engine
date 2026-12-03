@@ -1046,7 +1046,7 @@ class ConfirmBtn_execute
     {
         if( this.control.name === 'Key_Binding_reset_btn' )
         {
-            this.conformationMsg = 'Are you sure you want|to reset keybinding back|to the default settings?';
+            this.conformationMsg = 'Are you sure you want\nto reset keybinding back\nto the default settings?';
             this.actionType = uiControlDefs.ECAT_SCRIPT_EXECUTE;
             this.executionAction = 'keybindReset';
         }

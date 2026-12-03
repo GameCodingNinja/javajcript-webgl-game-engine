@@ -7,42 +7,42 @@
 "use strict";
 
 import { VisualComponentQuad } from '../2d/visualcomponentquad';
-import { shaderManager } from '../managers/shadermanager';
-import { textureManager } from '../managers/texturemanager';
 import { vertexBufferManager } from '../managers/vertexbuffermanager';
 import { fontManager } from '../managers/fontmanager';
 import { FontData } from '../common/fontdata';
-import { Matrix } from '../utilities/matrix';
 import { device } from '../system/device';
-import { statCounter } from '../utilities/statcounter';
 import * as defs from '../common/defs';
 import * as genFunc from '../utilities/genfunc';
-
-// Global final matrix to be reused by every render call so that an object specific
-// one doesn't have to be created each time a render call is made or a perminate one
-// allocated and heald within each class
-var gFinalMatrix = new Matrix;
 
 // init with 50 characters that will satisfy most interface needs
 var gVertAry = new Float32Array(50 * 4 * 5);
 var gIndexAry = new Uint16Array(50 * 6);
+
+// The x offset of each line of the font string being built, reused so building doesn't allocate
+var gLineWidthOffsetAry = [];
 
 export class VisualComponentFont extends VisualComponentQuad
 {
     constructor( visualData )
     {
         super( visualData );
+
+        // The font mesh is a list of triangles with 16 bit indices
+        this.drawMode = WebGLRenderingContext.TRIANGLES;
+        this.indexType = WebGLRenderingContext.UNSIGNED_SHORT;
+
+        // Storage for the font. Null when the visual data isn't active.
+        this.fontData = null;
+
+        // The font string in the VBO. fontData.fontString can change without a rebuild
+        this.builtFontString = null;
         
         if( visualData.isActive() )
         {
             this.uvLocation = this.shaderData.getLocation( 'in_uv' );
             this.text0Location = this.shaderData.getLocation( 'text0' );
             
-            // Allocate the storage for the font if this is a font sprite
             this.fontData = new FontData;
-
-            // The font string in the VBO. fontData.fontString can change without a rebuild
-            this.builtFontString = null;
         }
     }
     
@@ -64,48 +64,11 @@ export class VisualComponentFont extends VisualComponentQuad
     }
 
     //
-    //  DESC: do the render
+    //  DESC: The font mesh is built to size, so it isn't scaled
     //
-    render( object, camera )
+    getVertexScale()
     {
-        if( this.allowRender() )
-        {
-            // Bind the VBO and IBO
-            vertexBufferManager.bind( this.vbo, this.ibo );
-
-            // Bind the shader.
-            shaderManager.bind( this.shaderData );
-            
-            // Setup the vertex attribute shader data
-            device.gl.vertexAttribPointer( this.vertexLocation, 3, device.gl.FLOAT, false, this.VERTEX_BUF_SIZE, 0 );
-
-            // Increment our stat counter to keep track of what is going on.
-            statCounter.vObjCounter++;
-            
-            if( this.texture )
-            {
-                // Bind the texture
-                textureManager.bind( this.texture.id );
-                device.gl.uniform1i( this.text0Location, 0 ); // 0 = TEXTURE0
-
-                // Setup the UV attribute shade data
-                device.gl.vertexAttribPointer( this.uvLocation, 2, device.gl.FLOAT, false, this.VERTEX_BUF_SIZE, 12 );
-            }
-            
-            // Send the color to the shader
-            device.gl.uniform4fv( this.colorLocation, this.color.data );
-            
-            // Calculate the final matrix
-            gFinalMatrix.initilizeMatrix();
-            gFinalMatrix.mergeMatrix( object.matrix.matrix );
-            gFinalMatrix.mergeMatrix( camera.finalMatrix.matrix );
-
-            // Send the final matrix to the shader
-            device.gl.uniformMatrix4fv( this.matrixLocation, false, gFinalMatrix.matrix );
-            
-            // Do the render
-            device.gl.drawElements(device.gl.TRIANGLES, this.iboCount, device.gl.UNSIGNED_SHORT, 0);
-        }
+        return null;
     }
     
     //
@@ -113,7 +76,7 @@ export class VisualComponentFont extends VisualComponentQuad
     //
     allowRender()
     {
-        return (this.fontData.fontString && this.vbo);
+        return (this.fontData !== null) && (this.fontData.fontString !== '') && (this.vbo !== null);
     }
     
     //
@@ -180,7 +143,7 @@ export class VisualComponentFont extends VisualComponentQuad
     }
 
     //
-    //  DESC: Create the font string
+    //  DESC: Create the font string. A '\n' starts a new line.
     //
     createFontString( fontString )
     {
@@ -190,226 +153,192 @@ export class VisualComponentFont extends VisualComponentQuad
             (this.fontData.fontProp.fontName !== null) &&
             ((fontString !== this.builtFontString) || (this.vbo === null)) )
         {
-            this.fontData.fontStrSize.clear();
-            this._lastCharDif = 0;
+            let fontProp = this.fontData.fontProp;
+            let fontStrSize = this.fontData.fontStrSize;
 
-            this._font = fontManager.getFont( this.fontData.fontProp.fontName );
+            fontStrSize.clear();
+            let lastCharDif = 0;
 
-            this.texture = this._font.texture;
+            let font = fontManager.getFont( fontProp.fontName );
+
+            this.texture = font.texture;
 
             this.fontData.fontString = fontString;
 
-            // count up the number of space characters
-            this._spaceCharCount = genFunc.countStrOccurrence( this.fontData.fontString, ' ' );
-
-            // count up the number of bar | characters
-            this._barCharCount = genFunc.countStrOccurrence( this.fontData.fontString, '|' );
-
-            // Size of the allocation
-            this._charCount = this.fontData.fontString.length - this._spaceCharCount - this._barCharCount;
-            this.iboCount = this._charCount * 6;
+            // Spaces and line breaks don't get a quad
+            let charCount = fontString.length -
+                genFunc.countStrOccurrence( fontString, ' ' ) -
+                genFunc.countStrOccurrence( fontString, '\n' );
+            this.iboCount = charCount * 6;
             
-            // Set a flag to indicate if the IBO should be built
-            this._BUILD_FONT_IBO = (this.iboCount > vertexBufferManager.currentMaxFontIndices);
+            // All fonts share the same IBO because it's always the same and the only difference is its length.
+            // Build it when this string needs more indices than it has.
+            let buildFontIbo = (this.iboCount > vertexBufferManager.currentMaxFontIndices);
             
             // Allocate the vert array if necessary
-            if(gVertAry.length < (this._charCount * 4 * 5))
-                gVertAry = new Float32Array(this._charCount * 4 * 5);
+            if( gVertAry.length < (charCount * 4 * 5) )
+                gVertAry = new Float32Array(charCount * 4 * 5);
 
-            // Should we build or rebuild the font IBO
-            // All fonts share the same IBO because it's always the same and the only difference is it's length
-            if( this._BUILD_FONT_IBO )
-            {
-                if(gIndexAry.length < this.iboCount)
-                    gIndexAry = new Uint16Array(this.iboCount);
-            }
+            if( buildFontIbo && (gIndexAry.length < this.iboCount) )
+                gIndexAry = new Uint16Array(this.iboCount);
                 
-            this._xOffset = 0;
-            this._width = 0;
-            this._lineHeightOffset = 0;
-            this._lineHeightWrap = this._font.lineHeight + this._font.vertPadding + this.fontData.fontProp.lineWrapHeight;
-            this._initialHeightOffset = this._font.baselineOffset + this._font.vertPadding;
-            this._lineSpace = this._font.lineHeight - this._font.baselineOffset;
+            let width = 0;
+            let lineHeightOffset = 0;
+            let lineHeightWrap = font.lineHeight + font.vertPadding + fontProp.lineWrapHeight;
+            let initialHeightOffset = font.baselineOffset + font.vertPadding;
+            let lineSpace = font.lineHeight - font.baselineOffset;
 
-            this._counter = 0;
-            this._vertAryIndex = 0;
-            this._lineCount = 0;
+            let counter = 0;
+            let vertAryIndex = 0;
+            let lineCount = 0;
 
             // Get the size of the texture
-            this._textureSize = this._font.texture.size;
+            let textureSize = font.texture.size;
 
             // Handle the horizontal alignment
-            this._lineWidthOffsetAry = this.calcLineWidthOffset( this._font, this.fontData.fontString );
+            let lineWidthOffsetAry = this.calcLineWidthOffset( font, fontString );
 
             // Set the initial line offset
-            this._xOffset = this._lineWidthOffsetAry[this._lineCount++];
+            let xOffset = lineWidthOffsetAry[lineCount++];
 
-            // Handle the vertical alighnmenrt
-            if( this.fontData.fontProp.vAlign === defs.EVA_VERT_TOP )
-                this._lineHeightOffset = -this._initialHeightOffset;
-
-            if( this.fontData.fontProp.vAlign === defs.EVA_VERT_CENTER )
+            // Handle the vertical alignment
+            if( fontProp.vAlign === defs.EVA_VERT_TOP )
             {
-                this._lineHeightOffset = -(this._initialHeightOffset - ((this._font.baselineOffset-this._lineSpace) / 2) - this._font.vertPadding);
-
-                if( this._lineWidthOffsetAry.length > 1 )
-                    this._lineHeightOffset = ((this._lineHeightWrap * this._lineWidthOffsetAry.length) / 2) - this._font.baselineOffset;
+                lineHeightOffset = -initialHeightOffset;
             }
-
-            else if( this.fontData.fontProp.vAlign === defs.EVA_VERT_BOTTOM )
+            else if( fontProp.vAlign === defs.EVA_VERT_CENTER )
             {
-                this._lineHeightOffset = -(this._initialHeightOffset - this._font.baselineOffset - this._font.vertPadding);
+                lineHeightOffset = -(initialHeightOffset - ((font.baselineOffset - lineSpace) / 2) - font.vertPadding);
 
-                if( this._lineWidthOffsetAry.length > 1 )
-                    this._lineHeightOffset += (this._lineHeightWrap * (this._lineWidthOffsetAry.length-1));
+                if( lineWidthOffsetAry.length > 1 )
+                    lineHeightOffset = ((lineHeightWrap * lineWidthOffsetAry.length) / 2) - font.baselineOffset;
+            }
+            else if( fontProp.vAlign === defs.EVA_VERT_BOTTOM )
+            {
+                lineHeightOffset = -(initialHeightOffset - font.baselineOffset - font.vertPadding);
+
+                if( lineWidthOffsetAry.length > 1 )
+                    lineHeightOffset += (lineHeightWrap * (lineWidthOffsetAry.length-1));
             }
 
             // Remove any fractional component of the line height offset
-            this._lineHeightOffset = Math.trunc(this._lineHeightOffset);
+            lineHeightOffset = Math.trunc(lineHeightOffset);
 
             // Setup each character in the vertex buffer
-            for( let i = 0; i < this.fontData.fontString.length; ++i )
+            for( let i = 0; i < fontString.length; ++i )
             {
-                this._id = this.fontData.fontString.charCodeAt(i);
+                let id = fontString.charCodeAt(i);
 
-                // Line wrap if '|' character was used
-                if( this._id === defs.CHAR_CODE_PIPE )
+                // Start a new line
+                if( id === defs.CHAR_CODE_NEWLINE )
                 {
-                    this._xOffset = this._lineWidthOffsetAry[this._lineCount];
-                    this._width = 0;
+                    xOffset = lineWidthOffsetAry[lineCount];
+                    width = 0;
 
-                    this._lineHeightOffset += -this._lineHeightWrap;
-                    ++this._lineCount;
+                    lineHeightOffset -= lineHeightWrap;
+                    ++lineCount;
                 }
                 else
                 {
                     // See if we can find the character
-                    this._charData = this._font.getCharData(this._id);
+                    let charData = font.getCharData(id);
 
                     // Ignore space characters
-                    if( this._id != defs.CHAR_CODE_SPACE )
+                    if( id !== defs.CHAR_CODE_SPACE )
                     {
-                        this._rect = this._charData.rect;
+                        let rect = charData.rect;
 
-                        this._yOffset = (this._font.lineHeight - this._rect.y2 - this._charData.offset.h) + this._lineHeightOffset;
+                        let yOffset = (font.lineHeight - rect.y2 - charData.offset.h) + lineHeightOffset;
 
                         // Check if the width or height is odd. If so, we offset
                         // by 0.5 for proper orthographic rendering
-                        // speed enhancement - if( Math.trunc(rect.x2) % 2 != 0 )
-                        this._additionalOffsetX = 0;
-                        if( Math.trunc(this._rect.x2) & 1 !== 0 )
-                            this._additionalOffsetX = 0.5;
-
-                        this._additionalOffsetY = 0;
-                        if( Math.trunc(this._rect.y2) & 1 !== 0 )
-                            this._additionalOffsetY = 0.5;
+                        let additionalOffsetX = ((Math.trunc(rect.x2) & 1) !== 0) ? 0.5 : 0;
+                        let additionalOffsetY = ((Math.trunc(rect.y2) & 1) !== 0) ? 0.5 : 0;
                         
-                        gVertAry[this._vertAryIndex]   = this._xOffset + this._charData.offset.w + this._additionalOffsetX;
-                        gVertAry[this._vertAryIndex+1] = this._yOffset + this._additionalOffsetY;
-                        gVertAry[this._vertAryIndex+2] = 0;
-                        gVertAry[this._vertAryIndex+3] = this._rect.x1 / this._textureSize.w;
-                        gVertAry[this._vertAryIndex+4] = (this._rect.y1 + this._rect.y2) / this._textureSize.h;
+                        gVertAry[vertAryIndex]   = xOffset + charData.offset.w + additionalOffsetX;
+                        gVertAry[vertAryIndex+1] = yOffset + additionalOffsetY;
+                        gVertAry[vertAryIndex+2] = 0;
+                        gVertAry[vertAryIndex+3] = rect.x1 / textureSize.w;
+                        gVertAry[vertAryIndex+4] = (rect.y1 + rect.y2) / textureSize.h;
 
                         // Calculate the second vertex of the first face
-                        gVertAry[this._vertAryIndex+5] = this._xOffset + this._rect.x2 + this._charData.offset.w + this._additionalOffsetX;
-                        gVertAry[this._vertAryIndex+6] = this._yOffset + this._rect.y2 + this._additionalOffsetY;
-                        gVertAry[this._vertAryIndex+7] = 0;
-                        gVertAry[this._vertAryIndex+8] = (this._rect.x1 + this._rect.x2) / this._textureSize.w;
-                        gVertAry[this._vertAryIndex+9] = this._rect.y1 / this._textureSize.h;
+                        gVertAry[vertAryIndex+5] = xOffset + rect.x2 + charData.offset.w + additionalOffsetX;
+                        gVertAry[vertAryIndex+6] = yOffset + rect.y2 + additionalOffsetY;
+                        gVertAry[vertAryIndex+7] = 0;
+                        gVertAry[vertAryIndex+8] = (rect.x1 + rect.x2) / textureSize.w;
+                        gVertAry[vertAryIndex+9] = rect.y1 / textureSize.h;
 
                         // Calculate the third vertex of the first face
-                        gVertAry[this._vertAryIndex+10] = gVertAry[this._vertAryIndex];
-                        gVertAry[this._vertAryIndex+11] = gVertAry[this._vertAryIndex+6];
-                        gVertAry[this._vertAryIndex+12] = 0;
-                        gVertAry[this._vertAryIndex+13] = gVertAry[this._vertAryIndex+3];
-                        gVertAry[this._vertAryIndex+14] = gVertAry[this._vertAryIndex+9];
+                        gVertAry[vertAryIndex+10] = gVertAry[vertAryIndex];
+                        gVertAry[vertAryIndex+11] = gVertAry[vertAryIndex+6];
+                        gVertAry[vertAryIndex+12] = 0;
+                        gVertAry[vertAryIndex+13] = gVertAry[vertAryIndex+3];
+                        gVertAry[vertAryIndex+14] = gVertAry[vertAryIndex+9];
 
                         // Calculate the second vertex of the second face
-                        gVertAry[this._vertAryIndex+15] = gVertAry[this._vertAryIndex+5];
-                        gVertAry[this._vertAryIndex+16] = gVertAry[this._vertAryIndex+1];
-                        gVertAry[this._vertAryIndex+17] = 0;
-                        gVertAry[this._vertAryIndex+18] = gVertAry[this._vertAryIndex+8];
-                        gVertAry[this._vertAryIndex+19] = gVertAry[this._vertAryIndex+4];
+                        gVertAry[vertAryIndex+15] = gVertAry[vertAryIndex+5];
+                        gVertAry[vertAryIndex+16] = gVertAry[vertAryIndex+1];
+                        gVertAry[vertAryIndex+17] = 0;
+                        gVertAry[vertAryIndex+18] = gVertAry[vertAryIndex+8];
+                        gVertAry[vertAryIndex+19] = gVertAry[vertAryIndex+4];
                         
-                        this._vertAryIndex += 20;
+                        vertAryIndex += 20;
 
-                        if( this._BUILD_FONT_IBO )
+                        if( buildFontIbo )
                         {
-                            // Create the indicies into the VBO
-                            this._arrayIndex = this._counter * 6;
-                            this._vertIndex = this._counter * 4;
+                            // Create the indices into the VBO
+                            let arrayIndex = counter * 6;
+                            let vertIndex = counter * 4;
 
-                            gIndexAry[this._arrayIndex]   = this._vertIndex;
-                            gIndexAry[this._arrayIndex+1] = this._vertIndex+1;
-                            gIndexAry[this._arrayIndex+2] = this._vertIndex+2;
+                            gIndexAry[arrayIndex]   = vertIndex;
+                            gIndexAry[arrayIndex+1] = vertIndex+1;
+                            gIndexAry[arrayIndex+2] = vertIndex+2;
 
-                            gIndexAry[this._arrayIndex+3] = this._vertIndex;
-                            gIndexAry[this._arrayIndex+4] = this._vertIndex+3;
-                            gIndexAry[this._arrayIndex+5] = this._vertIndex+1;
+                            gIndexAry[arrayIndex+3] = vertIndex;
+                            gIndexAry[arrayIndex+4] = vertIndex+3;
+                            gIndexAry[arrayIndex+5] = vertIndex+1;
                         }
 
-                        ++this._counter;
+                        ++counter;
                     }
 
                     // Inc the font position
-                    this._inc = this._charData.xAdvance + this.fontData.fontProp.kerning + this._font.horzPadding;
+                    let inc = charData.xAdvance + fontProp.kerning + font.horzPadding;
 
                     // Add in any additional spacing for the space character
-                    if( this._id === defs.CHAR_CODE_SPACE )
-                        this._inc += this.fontData.fontProp.spaceCharKerning;
+                    if( id === defs.CHAR_CODE_SPACE )
+                        inc += fontProp.spaceCharKerning;
 
-                    this._width += this._inc;
-                    this._xOffset += this._inc;
+                    width += inc;
+                    xOffset += inc;
 
                     // Get the longest width of this font string
-                    if( this.fontData.fontStrSize.w < this._width )
+                    if( fontStrSize.w < width )
                     {
-                        this.fontData.fontStrSize.w = this._width;
+                        fontStrSize.w = width;
 
                         // This is the space between this character and the next.
                         // Save this difference so that it can be subtracted at the end
-                        this._lastCharDif = this._inc - this._charData.rect.x2;
+                        lastCharDif = inc - charData.rect.x2;
                     }
 
-                    // Wrap to another line
-                    if( (this._id === defs.CHAR_CODE_SPACE ) && (this.fontData.fontProp.lineWrapWidth > 0) )
+                    // Wrap to another line if the next word doesn't fit
+                    if( (id === defs.CHAR_CODE_SPACE) && (fontProp.lineWrapWidth > 0) &&
+                        (width + this.getNextWordWidth( font, fontString, i+1 ) >= fontProp.lineWrapWidth) )
                     {
-                        this._nextWord = 0;
+                        xOffset = lineWidthOffsetAry[lineCount++];
+                        width = 0;
 
-                        // Get the length of the next word to see if if should wrap
-                        for( let j = i+1; j < this.fontData.fontString.length; ++j )
-                        {
-                            this._id = this.fontData.fontString.charCodeAt(j);
-
-                            if( this._id != defs.CHAR_CODE_PIPE )
-                            {
-                                // See if we can find the character
-                                this._anotherCharData = this._font.getCharData(this._id);
-
-                                // Break here when space is found
-                                // Don't add the space to the size of the next word
-                                if( this._id === defs.CHAR_CODE_SPACE )
-                                    break;
-
-                                // Don't count the
-                                this._nextWord += this._anotherCharData.xAdvance + this.fontData.fontProp.kerning + this._font.horzPadding;
-                            }
-                        }
-
-                        if( this._width + this._nextWord >= this.fontData.fontProp.lineWrapWidth )
-                        {
-                            this._xOffset = this._lineWidthOffsetAry[this._lineCount++];
-                            this._width = 0;
-
-                            this._lineHeightOffset += -this._lineHeightWrap;
-                        }
+                        lineHeightOffset -= lineHeightWrap;
                     }
                 }
             }
 
             // Subtract the extra space after the last character
-            this.fontData.fontStrSize.w -= this._lastCharDif;
-            this.fontData.fontStrSize.h = this._font.lineHeight;
+            fontStrSize.w -= lastCharDif;
+
+            // The height of all the lines
+            fontStrSize.h = font.lineHeight + ((lineWidthOffsetAry.length - 1) * lineHeightWrap);
 
             // Save the data
             // If one doesn't exist, create the VBO and IBO for this font
@@ -419,11 +348,18 @@ export class VisualComponentFont extends VisualComponentQuad
             // Bind through the manager so its bind cache stays in sync.
             // DYNAMIC_DRAW because the text can change often (ex: a score)
             vertexBufferManager.bindVBO( this.vbo );
-            device.gl.bufferData( device.gl.ARRAY_BUFFER, gVertAry.subarray(0, this._vertAryIndex), device.gl.DYNAMIC_DRAW );
+
+            // WebGL2 takes the length to upload, so no subarray view is allocated.
+            // A length of 0 would upload the whole array.
+            if( device.isWebGL2 && (vertAryIndex > 0) )
+                device.gl.bufferData( device.gl.ARRAY_BUFFER, gVertAry, device.gl.DYNAMIC_DRAW, 0, vertAryIndex );
+            else
+                device.gl.bufferData( device.gl.ARRAY_BUFFER, gVertAry.subarray(0, vertAryIndex), device.gl.DYNAMIC_DRAW );
+
             vertexBufferManager.bindVBO( null );
             this.builtFontString = fontString;
 
-            // All fonts share the same IBO because it's always the same and the only difference is it's length
+            // All fonts share the same IBO because it's always the same and the only difference is its length
             // This updates the current IBO if it exceeds the current max
             this.ibo = vertexBufferManager.createDynamicFontIBO( fontManager.group, 'dynamic_font_ibo', gIndexAry, this.iboCount );
         }
@@ -437,98 +373,98 @@ export class VisualComponentFont extends VisualComponentQuad
     }
 
     //
-    //  DESC: Add up all the character widths
+    //  DESC: Get the width of the word that starts at the index, up to the next space or line break
+    //
+    getNextWordWidth( font, str, startIndex )
+    {
+        let width = 0;
+
+        for( let i = startIndex; i < str.length; ++i )
+        {
+            let id = str.charCodeAt(i);
+
+            // The space or line break isn't part of the word
+            if( (id === defs.CHAR_CODE_SPACE) || (id === defs.CHAR_CODE_NEWLINE) )
+                break;
+
+            width += font.getCharData(id).xAdvance + this.fontData.fontProp.kerning + font.horzPadding;
+        }
+
+        return width;
+    }
+
+    //
+    //  DESC: Get the x offset of each line based on the horizontal alignment.
+    //        Returns a module array that the next call reuses.
     //
     calcLineWidthOffset( font, str )
     {
-        this._firstCharOffset = 0;
-        this._lastCharOffset = 0;
-        this._spaceWidth = 0;
-        this._clwo_width = 0;
-        this._clwo_counter = 0;
-        this._clwo_lineWidthOffsetAry = [];
+        let fontProp = this.fontData.fontProp;
+        let firstCharOffset = 0;
+        let lastCharOffset = 0;
+        let spaceWidth = 0;
+        let width = 0;
+        let counter = 0;
 
-        for( let clwo_i = 0; clwo_i < str.length; ++clwo_i )
+        gLineWidthOffsetAry.length = 0;
+
+        for( let i = 0; i < str.length; ++i )
         {
-            this._clwo_id = str.charCodeAt(clwo_i);
+            let id = str.charCodeAt(i);
 
-            // Line wrap if '|' character was used
-            if( this._clwo_id === defs.CHAR_CODE_PIPE )
+            // Start a new line
+            if( id === defs.CHAR_CODE_NEWLINE )
             {
-                // Add the line width to the vector based on horz alignment
-                this.addLineWithToAry( font, this._clwo_lineWidthOffsetAry, this.fontData.fontProp.hAlign, this._clwo_width, this._firstCharOffset, this._lastCharOffset );
+                // Add the line width to the array based on horz alignment
+                this.addLineWidthToAry( font, gLineWidthOffsetAry, fontProp.hAlign, width, firstCharOffset, lastCharOffset );
 
-                this._clwo_counter = 0;
-                this._clwo_width = 0;
+                counter = 0;
+                width = 0;
             }
             else
             {
                 // Get the next character
-                this._clwo_charData = font.getCharData( this._clwo_id );
+                let charData = font.getCharData( id );
 
-                if(this._clwo_counter === 0)
-                    this._firstCharOffset = this._clwo_charData.offset.w;
+                if( counter === 0 )
+                    firstCharOffset = charData.offset.w;
 
-                this._spaceWidth = this._clwo_charData.xAdvance + this.fontData.fontProp.kerning + font.horzPadding;
+                spaceWidth = charData.xAdvance + fontProp.kerning + font.horzPadding;
 
                 // Add in any additional spacing for the space character
-                if( this._clwo_id === defs.CHAR_CODE_SPACE )
-                    this._spaceWidth += this.fontData.fontProp.spaceCharKerning;
+                if( id === defs.CHAR_CODE_SPACE )
+                    spaceWidth += fontProp.spaceCharKerning;
 
-                this._clwo_width += this._spaceWidth;
+                width += spaceWidth;
 
-                if( this._clwo_id != defs.CHAR_CODE_SPACE )
-                    this._lastCharOffset = this._clwo_charData.offset.w;
+                if( id !== defs.CHAR_CODE_SPACE )
+                    lastCharOffset = charData.offset.w;
 
-                ++this._clwo_counter;
+                ++counter;
             }
 
-            // Wrap to another line
-            if( (this._clwo_id === defs.CHAR_CODE_SPACE) && (this.fontData.fontProp.lineWrapWidth > 0) )
+            // Wrap to another line if the next word doesn't fit
+            if( (id === defs.CHAR_CODE_SPACE) && (fontProp.lineWrapWidth > 0) &&
+                (width + this.getNextWordWidth( font, str, i+1 ) >= fontProp.lineWrapWidth) )
             {
-                this._clwo_nextWord = 0;
+                // Add the line width to the array based on horz alignment
+                this.addLineWidthToAry( font, gLineWidthOffsetAry, fontProp.hAlign, width - spaceWidth, firstCharOffset, lastCharOffset );
 
-                // Get the length of the next word to see if if should wrap
-                for( let clwo_j = clwo_i+1; clwo_j < str.length; ++clwo_j )
-                {
-                    this._clwo_id = str.charCodeAt(clwo_j);
-
-                    if( this._clwo_id != defs.CHAR_CODE_PIPE )
-                    {
-                        // See if we can find the character
-                        this._clwo_charData = font.getCharData(this._clwo_id);
-
-                        // Break here when space is found
-                        // Don't add the space to the size of the next word
-                        if( this._clwo_id === defs.CHAR_CODE_SPACE )
-                            break;
-
-                        // Don't count the
-                        this._clwo_nextWord += this._clwo_charData.xAdvance + this.fontData.fontProp.kerning + font.horzPadding;
-                    }
-                }
-
-                if( this._clwo_width + this._clwo_nextWord >= this.fontData.fontProp.lineWrapWidth )
-                {
-                    // Add the line width to the vector based on horz alignment
-                    this.addLineWithToAry( font, this._clwo_lineWidthOffsetAry, this.fontData.fontProp.hAlign, this._clwo_width-this._spaceWidth, this._firstCharOffset, this._lastCharOffset );
-
-                    this._clwo_counter = 0;
-                    this._clwo_width = 0;
-                }
+                counter = 0;
+                width = 0;
             }
         }
 
-        // Add the line width to the vector based on horz alignment
-        this.addLineWithToAry( font, this._clwo_lineWidthOffsetAry, this.fontData.fontProp.hAlign, this._clwo_width, this._firstCharOffset, this._lastCharOffset );
+        // Add the line width to the array based on horz alignment
+        this.addLineWidthToAry( font, gLineWidthOffsetAry, fontProp.hAlign, width, firstCharOffset, lastCharOffset );
 
-        return this._clwo_lineWidthOffsetAry;
+        return gLineWidthOffsetAry;
     }
 
     //
     //  DESC: Add the line width to the array based on horz alignment
     //
-    addLineWithToAry( font, lineWidthOffsetAry, hAlign, width, firstCharOffset, lastCharOffset )
+    addLineWidthToAry( font, lineWidthOffsetAry, hAlign, width, firstCharOffset, lastCharOffset )
     {
         if( hAlign === defs.EHA_HORZ_LEFT )
             lineWidthOffsetAry.push(-(firstCharOffset + font.horzPadding));
