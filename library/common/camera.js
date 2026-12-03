@@ -95,7 +95,7 @@ export class Camera extends Object
         attr = xmlNode.getAttribute('cull');
         if( attr )
         {
-            if( attr === 'CULL_FULL' )
+            if( attr === 'cull_full' )
                 this.cull = defs.CULL_FULL;
 
             else if( attr === 'cull_x_only' )
