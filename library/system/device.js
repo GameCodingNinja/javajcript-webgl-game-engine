@@ -7,8 +7,6 @@
 "use strict";
 
 import { settings } from '../utilities/settings';
-import { cameraManager } from '../managers/cameramanager';
-import { menuManager } from '../gui/menumanager';
 
 const DEFAULT_CONTEXT_ATTRS = Object.freeze({
     premultipliedAlpha: false,
@@ -30,15 +28,7 @@ class Device
         this.canvas = null;
         this.glContext = null;
         this.isWebGL2 = false;
-        this.lost = false;
         this.pixelRatio = 1; // Backing-store scale applied to the canvas (DPR, capped)
-
-        this.caps = {
-            maxTextureSize: 0,
-            maxAnisotropy: 0,
-            anisotropyExt: null,
-            vaoExt: null
-        };
     }
     
     // 
@@ -72,74 +62,42 @@ class Device
             `width: 100% !important; height: 100% !important; object-fit: contain; }`;
         document.head.appendChild( fullscreenStyle );
 
-        if( settings.centerInWnd )
-        {
-            this.canvas.style.left = `${(window.innerWidth - settings.displayRes.w) / 2}px`;
-            this.canvas.style.top = `${(window.innerHeight - settings.displayRes.h) / 2}px`;
-        }
+        this._centerCanvas();
 
-        let gl2 = this.canvas.getContext('webgl2', contextAttrs);
-        if( gl2 )
-        {
-            this.glContext = gl2;
-            this.isWebGL2 = true;
-        }
-        else
-        {
-            let gl1 = this.canvas.getContext('webgl', contextAttrs) ||
-                      this.canvas.getContext('experimental-webgl', contextAttrs);
-            this.glContext = gl1;
-            this.isWebGL2 = false;
-        }
-        
+        this.glContext = this.canvas.getContext('webgl2', contextAttrs);
+        this.isWebGL2 = (this.glContext !== null);
+
+        if( !this.isWebGL2 )
+            this.glContext = this.canvas.getContext('webgl', contextAttrs);
+
         if( !this.glContext )
             throw new Error('WebGL is not supported by your browser');
 
         this._installContextLossHandlers();
-        this._initCapsAndState();
 
         return this.glContext;
     }
 
     //
-    //  DESC: Install WebGL context lost/restored event handlers
+    //  DESC: Install the WebGL context lost/restored handlers. A lost context takes every texture,
+    //        shader and buffer with it (GPU reset, a mobile browser dropping a background tab), and the
+    //        managers don't keep the data to upload them again, so the page is reloaded when the
+    //        context comes back. Saves and settings are already stored; the run in progress is lost.
     //
     _installContextLossHandlers()
     {
         this.canvas.addEventListener('webglcontextlost', (e) =>
         {
+            // Without this the browser never restores the context
             e.preventDefault();
-            this.lost = true;
             console.warn('WebGL context lost');
         }, { passive: false });
 
         this.canvas.addEventListener('webglcontextrestored', () =>
         {
-            this.lost = false;
-            this._initCapsAndState();
-            console.log('WebGL context restored');
+            console.warn('WebGL context restored, reloading the page');
+            window.location.reload();
         });
-    }
-
-    //
-    //  DESC: Initialize capabilities and baseline GL state
-    //
-    _initCapsAndState()
-    {
-        let gl = this.glContext;
-
-        this.caps.maxTextureSize = gl.getParameter(gl.MAX_TEXTURE_SIZE) | 0;
-
-        let aniso =
-            gl.getExtension('EXT_texture_filter_anisotropic') ||
-            gl.getExtension('MOZ_EXT_texture_filter_anisotropic') ||
-            gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic');
-
-        this.caps.anisotropyExt = aniso;
-        this.caps.maxAnisotropy = aniso ? (gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT) | 0) : 0;
-
-        if( !this.isWebGL2 )
-            this.caps.vaoExt = gl.getExtension('OES_vertex_array_object');
     }
 
     //
@@ -166,28 +124,40 @@ class Device
     }
 
     //
-    //  DESC: Handle the resolution change
+    //  DESC: Center the canvas in the window (settings.centerInWnd). Always the window's size, not
+    //        the display size passed to handleResolutionChange() (the size before fullscreen on exit).
     //
-    handleResolutionChange( width, height, fullscreenChange )
+    _centerCanvas()
     {
-        if( settings.dynamicResize || fullscreenChange )
-        {
-            settings.handleResolutionChange( width, height );
-            menuManager.resetTransform();
-            menuManager.resetDynamicOffset();
-            cameraManager.rebuild();
-            this._applyCanvasSize();
-        }
-
         if( settings.centerInWnd )
         {
-            this.canvas.style.left = `${(width - settings.displayRes.w) / 2}px`;
-            this.canvas.style.top = `${(height - settings.displayRes.h) / 2}px`;
+            this.canvas.style.left = `${(window.innerWidth - settings.displayRes.w) / 2}px`;
+            this.canvas.style.top = `${(window.innerHeight - settings.displayRes.h) / 2}px`;
         }
     }
 
+    //
+    //  DESC: Handle the resolution change: resize the canvas to the new display size (dynamicResize
+    //        or a fullscreen change) and center it in the window. Returns true when the display size changed, so
+    //        the caller (eventManager) updates what depends on it (menus, cameras).
+    //
+    handleResolutionChange( width, height, fullscreenChange )
+    {
+        let resized = (settings.dynamicResize || fullscreenChange);
+
+        if( resized )
+        {
+            settings.handleResolutionChange( width, height );
+            this._applyCanvasSize();
+        }
+
+        this._centerCanvas();
+
+        return resized;
+    }
+
     // 
-    //  DESC: Create the OpenGL context
+    //  DESC: The GL context
     //
     get gl()
     {

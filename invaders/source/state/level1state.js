@@ -243,10 +243,10 @@ export class Level1State extends CommonState
             ['buildingsbackCamera','buildingsfrontCamera','buildingsCamera','forgroundCamera',
              'levelCamera','radarCamera1','radarCamera2','wrapAroundCamera','menuCamera'] );
 
-        this.radarCamera1.projHeight = device.gl.getParameter(device.gl.VIEWPORT)[3] * RADAR_SCALE;
+        this.radarCamera1.projHeight = device.canvas.height * RADAR_SCALE;
         this.radarCamera1.initFromXml();
 
-        this.radarCamera2.projHeight = device.gl.getParameter(device.gl.VIEWPORT)[3] * RADAR_SCALE;
+        this.radarCamera2.projHeight = device.canvas.height * RADAR_SCALE;
         this.radarCamera2.initFromXml();
 
         this.radarCamAry = [this.radarCamera1,this.radarCamera2];
@@ -2532,9 +2532,9 @@ export class Level1State extends CommonState
             this.playerShip.strategy.render();
             this.lowerHudStategy.render();
 
-            // Render the top hud radar map
-            this._viewPort = device.gl.getParameter(device.gl.VIEWPORT);
-            device.gl.viewport(this._viewPort[0], this._viewPort[3] - (this._viewPort[3] * 0.09), this._viewPort[2], this._viewPort[3] * RADAR_SCALE);
+            // Render the top hud radar map (the viewport is the whole drawing buffer)
+            let viewW = device.canvas.width, viewH = device.canvas.height;
+            device.gl.viewport(0, viewH - (viewH * 0.09), viewW, viewH * RADAR_SCALE);
             this.buildingsStrategy.render( this.radarCamera1 );
             this.enemyStrategy.render( this.radarCamera1 );
             this.enemyShotStrategy.render( this.radarCamera1 );
@@ -2543,7 +2543,7 @@ export class Level1State extends CommonState
             this.enemyStrategy.render( this.radarCamera2 );
             this.enemyShotStrategy.render( this.radarCamera2 );
             this.playerShip.strategy.render( this.radarCamera2 );
-            device.gl.viewport(this._viewPort[0], this._viewPort[1], this._viewPort[2], this._viewPort[3]);
+            device.gl.viewport(0, 0, viewW, viewH);
 
             this.upperHudStategy.render();
 

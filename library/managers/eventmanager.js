@@ -13,6 +13,7 @@ import { settings } from '../utilities/settings';
 import { device } from '../system/device';
 import { isMobile } from '../system/device';
 import { menuManager } from '../gui/menumanager';
+import { cameraManager } from '../managers/cameramanager';
 import * as gamepadevent from '../common/gamepadevent';
 import { TouchEvent } from '../common/touchevent';
 import * as touchevent from '../common/touchevent';
@@ -276,7 +277,21 @@ class EventManager
     }
 
     //
-    //  DESC: Handle onKeyDown events
+    //  DESC: Resize the canvas for a new window size and, when the display size changed,
+    //        update the menus and cameras that depend on it
+    //
+    handleResolutionChange( width, height, fullscreenChange )
+    {
+        if( device.handleResolutionChange( width, height, fullscreenChange ) )
+        {
+            menuManager.resetTransform();
+            menuManager.resetDynamicOffset();
+            cameraManager.rebuild();
+        }
+    }
+
+    //
+    //  DESC: Handle a fullscreen change
     //
     onFullScreenChange()
     {
@@ -284,11 +299,11 @@ class EventManager
         if (document.fullscreenElement)
         {
             this.fullscreenChange = true;
-            device.handleResolutionChange( window.innerWidth, window.innerHeight, this.fullscreenChange );
+            this.handleResolutionChange( window.innerWidth, window.innerHeight, this.fullscreenChange );
         }
         else
         {
-            device.handleResolutionChange( settings.lastDisplayRes.w, settings.lastDisplayRes.h, this.fullscreenChange );
+            this.handleResolutionChange( settings.lastDisplayRes.w, settings.lastDisplayRes.h, this.fullscreenChange );
             this.fullscreenChange = false;
         }
     }
@@ -347,7 +362,7 @@ class EventManager
             !settings.displayRes.isEqual( window.innerWidth, window.innerHeight ) )
         {
             console.log( "onResize handled" );
-            device.handleResolutionChange( window.innerWidth, window.innerHeight, false );
+            this.handleResolutionChange( window.innerWidth, window.innerHeight, false );
             settings.lastDisplayRes.copy( settings.displayRes );
         }
     }

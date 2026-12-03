@@ -118,18 +118,13 @@ class Platform
     //
     loadData( key )
     {
-        this._data = null;
-
         if( this.isYouTubePlayables() )
-            this._data = this.youTubeData;
+            return this.youTubeData;
 
-        else if( this.isCrazyGames() )
-            this._data = window.CrazyGames.SDK.data.getItem( key );
+        if( this.isCrazyGames() )
+            return window.CrazyGames.SDK.data.getItem( key );
 
-        else
-            this._data = window.localStorage.getItem( key );
-
-        return this._data;
+        return window.localStorage.getItem( key );
     }
 
     // 
@@ -148,18 +143,19 @@ class Platform
     }
 
     // 
-    //  DESC: Clear the platform's storage (see loadData())
+    //  DESC: Remove the saved data (see loadData()). Only this key: the browser's localStorage is
+    //        shared by every page on the origin (ex: other games on the same portal domain).
     //
-    clearData()
+    clearData( key )
     {
         if( this.isYouTubePlayables() )
             this.saveYouTubeData( '' );
 
         else if( this.isCrazyGames() )
-            window.CrazyGames.SDK.data.clear();
+            window.CrazyGames.SDK.data.removeItem( key );
 
         else
-            window.localStorage.clear();
+            window.localStorage.removeItem( key );
     }
 
     // 
@@ -169,7 +165,7 @@ class Platform
     {
         this.youTubeData = data;
 
-        window.ytgame.game.saveData( data ).then( () => {}, (e) =>
+        window.ytgame.game.saveData( data ).catch( (e) =>
         {
             console.error( e );
             window.ytgame.health.logError();
@@ -218,6 +214,7 @@ class Platform
     //        GameMonetize has no rewarded ad type: its ad (skippable or not) counts as watched when it ends.
     //        It reports adError( 'unfilled' ) when no ad plays (SDK missing, no ad, too soon after the last one,
     //        not started within GAMEMONETIZE_AD_TIMEOUT) and adError( 'error' ) on SDK_ERROR.
+    //        A new request while one is pending ends the pending one with adError( 'error' ).
     //
     async requestRewardedAd( callbacks )
     {
@@ -233,8 +230,8 @@ class Platform
                 return;
             }
 
+            this.endGameMonetizeAd( 'error' );
             this.gmCallbacks = callbacks;
-            clearTimeout( this.gmTimeoutId );
             this.gmTimeoutId = setTimeout( () => this.endGameMonetizeAd( 'unfilled' ), GAMEMONETIZE_AD_TIMEOUT );
 
             window.sdk.showBanner();

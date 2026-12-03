@@ -97,7 +97,7 @@ class LocalStorage
         try
         {
             this.buffer = {};
-            platform.clearData();
+            platform.clearData( `${settings.gameName}_${settings.gameId}` );
         }
         catch (e)
         {
