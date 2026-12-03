@@ -22,7 +22,7 @@ export class UIControlNavNode
     }
     
     // 
-    //  DESC: Set/Get Right Node
+    //  DESC: Set the node to navigate to in the given direction
     //
     setNode( navId, node )
     {
@@ -36,15 +36,18 @@ export class UIControlNavNode
             this.rightNode = node;
     }
 
-    getNode( navNode )
+    // 
+    //  DESC: Get the node to navigate to in the given direction
+    //
+    getNode( navId )
     {
-        if( navNode === defs.ENAV_NODE_UP )
+        if( navId === defs.ENAV_NODE_UP )
             return this.upNode;
-        else if( navNode === defs.ENAV_NODE_DOWN )
+        else if( navId === defs.ENAV_NODE_DOWN )
             return this.downNode;
-        else if( navNode === defs.ENAV_NODE_LEFT )
+        else if( navId === defs.ENAV_NODE_LEFT )
             return this.leftNode;
-        else if( navNode === defs.ENAV_NODE_RIGHT )
+        else if( navId === defs.ENAV_NODE_RIGHT )
             return this.rightNode;
 
         return null;

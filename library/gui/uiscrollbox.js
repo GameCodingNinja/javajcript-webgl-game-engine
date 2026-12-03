@@ -12,7 +12,6 @@ import { objectDataManager } from '../objectdatamanager/objectdatamanager';
 import { eventManager } from '../managers/eventmanager';
 import { highResTimer } from '../utilities/highresolutiontimer';
 import { device } from '../system/device';
-import * as parseHelper from '../utilities/xmlparsehelper';
 import * as UIControlFactory from './uicontrolfactory';
 import * as uiControlDefs from '../gui/uicontroldefs';
 import * as menuDefs from '../gui/menudefs';
@@ -52,7 +51,7 @@ export class UIScrollBox extends UISubControl
         this.maxMoveAmount = 0;
 
         // stencil mask sprite
-        this.stencilMaskSprite;
+        this.stencilMaskSprite = null;
 
         // Active scroll control index in this control
         this.activeScrollCtrl = defs.NO_ACTIVE_CONTROL;
@@ -71,7 +70,7 @@ export class UIScrollBox extends UISubControl
         this.scrollVector = 0;
 
         // Flag to indicate the control is paging
-        this.paging = 0;
+        this.paging = false;
 
         // Scroll counter
         this.scrollCounter = 0;
@@ -106,14 +105,14 @@ export class UIScrollBox extends UISubControl
         this.subControlAry[0].setSlider();
 
         // Get the scrolling info
-        let scrollNode = node.getElementsByTagName( 'scroll' );
-        if( scrollNode.length )
+        let scrollNode = node.querySelector( ':scope > scroll' );
+        if( scrollNode )
         {
-            let attr = scrollNode[0].getAttribute( 'scrollSpeed' );
+            let attr = scrollNode.getAttribute( 'scrollSpeed' );
             if( attr )
                 this.scrollSpeed = Number( attr );
 
-            attr = scrollNode[0].getAttribute( 'pageSpeed' );
+            attr = scrollNode.getAttribute( 'pageSpeed' );
             if( attr )
                 this.pageSpeed = Number( attr );
         }
@@ -130,39 +129,51 @@ export class UIScrollBox extends UISubControl
     {
         super.loadControlFromNode( node );
 
-        // Get the menu controls node
-        let menuControlsNode = node.getElementsByTagName( "scrollBoxControlList" );
-        if( menuControlsNode.length )
+        // Get the scroll box control list node
+        let scrollListNode = node.querySelector( ':scope > scrollBoxControlList' );
+        if( scrollListNode === null )
+            throw new Error( `Scroll box needs a <scrollBoxControlList> node! (${this.name})` );
+
+        // Get the initial offset of the first control in the scroll box
+        let positionNode = scrollListNode.querySelector( ':scope > position' );
+        if( positionNode )
         {
-            // Get the initial offset of the first control in the scroll box
-            this.initialOffset = parseHelper.loadPosition( menuControlsNode[0] );
-
-            // Get the scroll boc info node
-            let controlInfoNode = menuControlsNode[0].getElementsByTagName( "controlInfo" );
-            if( controlInfoNode.length === 0 )
-                throw new Error( `Scroll box needs a <controlInfo> node! (${this.name})` );
-
-            this.controlHeight = Number( controlInfoNode[0].getAttribute( "height" ) );
-            this.visibleCount = Number( controlInfoNode[0].getAttribute( "visibleInScrollBox" ) );
-
-            // Get the number of controls in this scroll box
-            let scrollControlNode = menuControlsNode[0].getElementsByTagName( "control" );
-
-            // Add the scroll control from node
-            for( let i = 0; i < scrollControlNode.length; ++i )
-                this.addScrollControlFromNode( scrollControlNode[i] );
+            this.initialOffset.x = Number( positionNode.getAttribute( 'x' ) );
+            this.initialOffset.y = Number( positionNode.getAttribute( 'y' ) );
+            this.initialOffset.z = Number( positionNode.getAttribute( 'z' ) );
         }
 
+        // Get the scroll box info node
+        let controlInfoNode = scrollListNode.querySelector( ':scope > controlInfo' );
+        if( controlInfoNode === null )
+            throw new Error( `Scroll box needs a <controlInfo> node! (${this.name})` );
+
+        this.controlHeight = Number( controlInfoNode.getAttribute( "height" ) );
+        this.visibleCount = Number( controlInfoNode.getAttribute( "visibleInScrollBox" ) );
+
+        if( !(this.controlHeight > 0) )
+            throw new Error( `Scroll box <controlInfo> height must be above 0! (${this.name})` );
+
+        if( !(this.visibleCount > 0) || !Number.isInteger( this.visibleCount ) )
+            throw new Error( `Scroll box <controlInfo> visibleInScrollBox must be a whole number above 0! (${this.name})` );
+
+        // Get the controls in this scroll box
+        let scrollControlNode = scrollListNode.querySelectorAll( ':scope > control' );
+
+        // Add the scroll control from node
+        for( let i = 0; i < scrollControlNode.length; ++i )
+            this.addScrollControlFromNode( scrollControlNode[i] );
+
         // Get the stencil mask node
-        let stencilMaskNode = node.getElementsByTagName( "stencilMask" );
-        if( stencilMaskNode.length )
+        let stencilMaskNode = node.querySelector( ':scope > stencilMask' );
+        if( stencilMaskNode )
         {
-            let objectName = stencilMaskNode[0].getAttribute( "objectName" );
+            let objectName = stencilMaskNode.getAttribute( "objectName" );
 
             this.stencilMaskSprite = new Sprite( objectDataManager.getData( this.group, objectName ) );
 
             // Load the transform data
-            this.stencilMaskSprite.load( stencilMaskNode[0] );
+            this.stencilMaskSprite.load( stencilMaskNode );
         }
         else
         {
@@ -219,7 +230,7 @@ export class UIScrollBox extends UISubControl
     {
         super.cleanUp();
 
-        // Init all controls
+        // Clean up all controls
         for( let i = 0; i < this.scrollControlAry.length; ++i )
             this.scrollControlAry[i].cleanUp();
     }
@@ -275,8 +286,7 @@ export class UIScrollBox extends UISubControl
     {
         this.handleKeyboardGamepadScroll( 1 );
         this.scrollMsg = true;
-
-    }   // OnDownScroll
+    }
 
     // 
     //  DESC: Handle OnTabLeft message
@@ -304,7 +314,7 @@ export class UIScrollBox extends UISubControl
         // Invalidate the active control. onSubControlMouseMove sets the one under the mouse.
         this.activeScrollCtrl = defs.NO_ACTIVE_CONTROL;
 
-        this._result = super.onMouseMove( event );
+        let result = super.onMouseMove( event );
 
         if( this.subControlAry[0].isMouseDown() )
         {
@@ -317,11 +327,11 @@ export class UIScrollBox extends UISubControl
             // Set the bounds
             this.setStartEndPos();
 
-            // Reposition the scroll controlls
+            // Reposition the scroll controls
             this.repositionScrollControls();
         }
 
-        return this._result;
+        return result;
     }
 
     // 
@@ -329,23 +339,23 @@ export class UIScrollBox extends UISubControl
     //
     onWheel( event )
     {
-        this._scrollCurPos = this.scrollCurPos + (event.deltaY * 0.5);
+        let scrollCurPos = this.scrollCurPos + (event.deltaY * 0.5);
 
         // Handle bounds checking
-        if( this._scrollCurPos < 0 )
-            this._scrollCurPos = 0;
+        if( scrollCurPos < 0 )
+            scrollCurPos = 0;
 
-        else if( this._scrollCurPos > this.maxMoveAmount )
-            this._scrollCurPos = this.maxMoveAmount;
+        else if( scrollCurPos > this.maxMoveAmount )
+            scrollCurPos = this.maxMoveAmount;
 
-        if( this._scrollCurPos === this.scrollCurPos )
+        if( scrollCurPos === this.scrollCurPos )
             return;
 
         // Don't leave an active control that scrolls out of view
         this.deactivateScrollControls();
         
         // Set the current scroll position
-        this.scrollCurPos = this._scrollCurPos;
+        this.scrollCurPos = scrollCurPos;
 
         // Move the slider
         this.subControlAry[0].setSlider(this.scrollCurPos);
@@ -353,7 +363,7 @@ export class UIScrollBox extends UISubControl
         // Set the bounds
         this.setStartEndPos();
 
-        // Reposition the scroll controlls
+        // Reposition the scroll controls
         this.repositionScrollControls();
     }
 
@@ -396,7 +406,6 @@ export class UIScrollBox extends UISubControl
         // Call the parent
         super.render( camera );
 
-
         // Disable rendering to the color buffer
         // NOTE: Using gl.FALSE or gl.TRUE causes a problem with this function call
         device.gl.colorMask( false, false, false, false );
@@ -410,9 +419,7 @@ export class UIScrollBox extends UISubControl
         device.gl.stencilFunc( device.gl.ALWAYS, 0x1, 0x1 );
         device.gl.stencilOp( device.gl.REPLACE, device.gl.REPLACE, device.gl.REPLACE );
 
-
         this.stencilMaskSprite.render( camera );
-
 
         // Re-enable color
         // NOTE: Using gl.FALSE or gl.TRUE causes a problem with this function call
@@ -427,10 +434,8 @@ export class UIScrollBox extends UISubControl
         // Enable rendering to the depth mask
         device.gl.depthMask( true );
 
-
         for( let i = this.visStartPos; i < this.visEndPos; ++i )
             this.scrollControlAry[i].render( camera );
-
 
         // Finished using stencil
         device.gl.disable( device.gl.STENCIL_TEST );
@@ -438,7 +443,7 @@ export class UIScrollBox extends UISubControl
 
     // 
     //  DESC: Set the first inactive control to be active
-    //  NOTE: Don't want this functuality for the scroll box buttons and slider
+    //  NOTE: Don't want this functionality for the scroll box buttons and slider
     //
     activateFirstInactiveControl()
     {
@@ -454,7 +459,7 @@ export class UIScrollBox extends UISubControl
             }
         }
 
-        return this.activeScrollCtrl != defs.NO_ACTIVE_CONTROL;
+        return this.activeScrollCtrl !== defs.NO_ACTIVE_CONTROL;
     }
 
     // 
@@ -462,21 +467,21 @@ export class UIScrollBox extends UISubControl
     //
     handleSelectAction( event )
     {
-        this._result = super.handleSelectAction( event );
+        let result = super.handleSelectAction( event );
 
         // Only a click within the scroll box can select a scroll control. Parts of the
         // first and last visible controls are hidden by the stencil mask.
-        if( !this._result && (event.arg[defs.ESMA_DEVICE_TYPE] === defs.MOUSE) &&
+        if( !result && (event.arg[defs.ESMA_DEVICE_TYPE] === defs.MOUSE) &&
             !this.isPointInControl( event.arg[defs.ESMA_MOUSE_X], event.arg[defs.ESMA_MOUSE_Y] ) )
         {
             return false;
         }
 
         // Let the visible scroll controls handle any selection
-        for( let i = this.visStartPos; i < this.visEndPos && !this._result; ++i )
+        for( let i = this.visStartPos; i < this.visEndPos && !result; ++i )
         {
-            this._result = this.scrollControlAry[i].handleSelectAction( event );
-            if( this._result )
+            result = this.scrollControlAry[i].handleSelectAction( event );
+            if( result )
             {
                 // Set the active scroll control to the one the mouse clicked
                 if( event.arg[defs.ESMA_DEVICE_TYPE] === defs.MOUSE )
@@ -486,7 +491,7 @@ export class UIScrollBox extends UISubControl
             }
         }
 
-        if( this._result && (event.arg[defs.ESMA_DEVICE_TYPE] === defs.MOUSE) &&
+        if( result && (event.arg[defs.ESMA_DEVICE_TYPE] === defs.MOUSE) &&
             (event.arg[defs.ESMA_PRESS_TYPE] === defs.EAP_DOWN) )
         {
             // Get the current scroll position
@@ -495,11 +500,11 @@ export class UIScrollBox extends UISubControl
             // Set the bounds
             this.setStartEndPos();
 
-            // Reposition the scroll controlls
+            // Reposition the scroll controls
             this.repositionScrollControls();
         }
 
-        return this._result;
+        return result;
     }
 
     // 
@@ -507,38 +512,38 @@ export class UIScrollBox extends UISubControl
     //
     handlePageScroll( scrollVector )
     {
-        if( this.scrollVector == 0 )
+        if( this.scrollVector === 0 )
         {
             // If there's no controls to select or reposition, do the scroll
             if( !this.selectAndRepositionCtrl( scrollVector ) )
             {
-                this._SCROLL_DOWN = (scrollVector > 0);
-                this._SCROLL_UP = (scrollVector < 0);
+                let scrollDown = (scrollVector > 0);
+                let scrollUp = (scrollVector < 0);
 
                 // Make sure we have some place to page to
-                if( (this._SCROLL_UP && (this.firstScrollCtrlIndex > 0)) ||
-                    (this._SCROLL_DOWN && (this.firstScrollCtrlIndex + this.visibleCount < this.scrollControlAry.length)) )
+                if( (scrollUp && (this.firstScrollCtrlIndex > 0)) ||
+                    (scrollDown && (this.firstScrollCtrlIndex + this.visibleCount < this.scrollControlAry.length)) )
                 {
-                    this._visibleCount = this.visibleCount;
+                    let pageCount = this.visibleCount;
 
                     // Cap the scroll amount to what is capable
-                    if( this._SCROLL_UP && (this._visibleCount > this.firstScrollCtrlIndex) )
+                    if( scrollUp && (pageCount > this.firstScrollCtrlIndex) )
                     {
-                        this._visibleCount = this.firstScrollCtrlIndex;
+                        pageCount = this.firstScrollCtrlIndex;
                     }
-                    else if( this._SCROLL_DOWN &&
-                           ((this._visibleCount + this.firstScrollCtrlIndex + this.visibleCount - 1) >= this.scrollControlAry.length) )
+                    else if( scrollDown &&
+                           ((pageCount + this.firstScrollCtrlIndex + this.visibleCount - 1) >= this.scrollControlAry.length) )
                     {
-                        this._visibleCount = this.scrollControlAry.length - this.firstScrollCtrlIndex - this.visibleCount;
+                        pageCount = this.scrollControlAry.length - this.firstScrollCtrlIndex - this.visibleCount;
                     }
 
                     // Init the scroll
-                    this.initScrolling( scrollVector, this.controlHeight * this._visibleCount, true, true );
+                    this.initScrolling( scrollVector, this.controlHeight * pageCount, true, true );
 
                     // Deactivate the last control if the scrolling has been activated
                     if( this.scrollVector )
                     {
-                        if( this.activeScrollCtrl != defs.NO_ACTIVE_CONTROL )
+                        if( this.activeScrollCtrl !== defs.NO_ACTIVE_CONTROL )
                             this.scrollControlAry[this.activeScrollCtrl].deactivateControl();
                     }
                 }
@@ -546,7 +551,7 @@ export class UIScrollBox extends UISubControl
                 {
                     this.activeScrollCtrl = this.firstScrollCtrlIndex;
 
-                    if( this._SCROLL_DOWN )
+                    if( scrollDown )
                         this.activeScrollCtrl += this.visibleCount - 1;
 
                     // If the first control can't be selected, then find one that can
@@ -566,11 +571,11 @@ export class UIScrollBox extends UISubControl
         if( !this.selectAndRepositionCtrl( scrollVector ) )
         {
             // Try to select the next control
-            this._scrollResult = this.selectNextControl( scrollVector );
+            let scrollResult = this.selectNextControl( scrollVector );
 
             // Scroll the contents of the scroll box if we need to activate a control
             // that's outside of the viewable area of the scroll box.
-            if( !(this._scrollResult & IN_VIEWABLE_AREA) )
+            if( !(scrollResult & IN_VIEWABLE_AREA) )
             {
                 this.initScrolling( scrollVector, this.controlHeight );
             }
@@ -586,11 +591,11 @@ export class UIScrollBox extends UISubControl
         this.setActiveCtrlToViewableArea( scrollVector );
 
         // Scroll to the next control in the viewable area
-        this._scrollResult = this.scrollToTheNextCtrlInViewableArea( scrollVector );
+        let scrollResult = this.scrollToTheNextCtrlInViewableArea( scrollVector );
 
         // If we are still in the viewable area but have no active control,
         // try to activate the current control
-        if( (this._scrollResult & IN_VIEWABLE_AREA) && !(this._scrollResult & NEW_ACTIVE_CTRL) )
+        if( (scrollResult & IN_VIEWABLE_AREA) && !(scrollResult & NEW_ACTIVE_CTRL) )
         {
             eventManager.dispatchEvent(
                 menuDefs.EME_MENU_CONTROL_STATE_CHANGE,
@@ -598,7 +603,7 @@ export class UIScrollBox extends UISubControl
                 this.scrollControlAry[this.activeScrollCtrl] );
         }
 
-        return this._scrollResult;
+        return scrollResult;
     }
 
     // 
@@ -615,17 +620,17 @@ export class UIScrollBox extends UISubControl
                 this.selectNextControl( 1 );
 
             // Get the alignment to see if it needs to be adjusted
-            this._diff = this.getControlAlignment();
-            if( this._diff > 0.1 )
+            let diff = this.getControlAlignment();
+            if( diff > 0.1 )
             {
-                this._pos = this.scrollCurPos / this.controlHeight;
+                let pos = this.scrollCurPos / this.controlHeight;
 
-                this._nextCtrl = (this.activeScrollCtrl - this.firstScrollCtrlIndex) * this.controlHeight;
+                let nextCtrl = (this.activeScrollCtrl - this.firstScrollCtrlIndex) * this.controlHeight;
 
-                if( this._nextCtrl || (this.firstScrollCtrlIndex > this._pos) )
-                    this.initScrolling( 1, this.controlHeight - this._diff, false );
+                if( nextCtrl || (this.firstScrollCtrlIndex > pos) )
+                    this.initScrolling( 1, this.controlHeight - diff, false );
                 else
-                    this.initScrolling( -1, this._diff, false );
+                    this.initScrolling( -1, diff, false );
             }
 
             return true;
@@ -667,7 +672,7 @@ export class UIScrollBox extends UISubControl
         // If the active control is not within the active area, make it so that it will be the first one selected
         if( (this.activeScrollCtrl < this.firstScrollCtrlIndex) || (this.activeScrollCtrl >= (this.firstScrollCtrlIndex + this.visibleCount)) )
         {
-            if( this.activeScrollCtrl != defs.NO_ACTIVE_CONTROL )
+            if( this.activeScrollCtrl !== defs.NO_ACTIVE_CONTROL )
                 this.scrollControlAry[this.activeScrollCtrl].deactivateControl();
 
             this.activeScrollCtrl = this.firstScrollCtrlIndex;
@@ -683,11 +688,11 @@ export class UIScrollBox extends UISubControl
     //
     scrollToTheNextCtrlInViewableArea( scrollVector )
     {
-        this._newActiveCtrl = 0;
-        this._inView = this.inView( this.activeScrollCtrl, scrollVector );
+        let newActiveCtrl = 0;
+        let inView = this.inView( this.activeScrollCtrl, scrollVector );
 
         // Only scroll within the viewable area
-        if( this._inView )
+        if( inView )
         {
             // Set a temp variable to the active scroll control
             let tmpScrollCtrl = this.activeScrollCtrl;
@@ -699,18 +704,18 @@ export class UIScrollBox extends UISubControl
 
                 if( this.activateScrollCtrl( tmpScrollCtrl ) )
                 {
-                    this._newActiveCtrl = NEW_ACTIVE_CTRL;
+                    newActiveCtrl = NEW_ACTIVE_CTRL;
 
                     this.activeScrollCtrl = tmpScrollCtrl;
                     break;
                 }
 
-                this._inView = this.inView( tmpScrollCtrl, scrollVector );
+                inView = this.inView( tmpScrollCtrl, scrollVector );
             }
-            while( this._inView );
+            while( inView );
         }
 
-        return this._inView | this._newActiveCtrl;
+        return inView | newActiveCtrl;
     }
 
     // 
@@ -718,7 +723,7 @@ export class UIScrollBox extends UISubControl
     //
     activateScrollCtrl( scrollControlIndex )
     {
-        if( (scrollControlIndex != defs.NO_ACTIVE_CONTROL) &&
+        if( (scrollControlIndex !== defs.NO_ACTIVE_CONTROL) &&
             (scrollControlIndex < this.scrollControlAry.length) &&
             !this.scrollControlAry[scrollControlIndex].isDisabled() )
         {
@@ -740,11 +745,8 @@ export class UIScrollBox extends UISubControl
     {
         if( this.scrollVector === 0 )
         {
-            this._SCROLL_DOWN = (scrollVector > 0);
-            this._SCROLL_UP = (scrollVector < 0);
-
-            if( ((this._SCROLL_UP && (this.scrollCurPos > 0)) ||
-                (this._SCROLL_DOWN && (this.scrollCurPos < this.maxMoveAmount))) )
+            if( ((scrollVector < 0) && (this.scrollCurPos > 0)) ||
+                ((scrollVector > 0) && (this.scrollCurPos < this.maxMoveAmount)) )
             {
                 this.scrollVector = scrollVector;
                 this.scrollCounter = 0;
@@ -764,19 +766,16 @@ export class UIScrollBox extends UISubControl
     {
         if( this.scrollVector )
         {
-            this._dist = highResTimer.elapsedTime * this.scrollSpeed;
-
-            if( this.paging )
-                this._dist = highResTimer.elapsedTime * this.pageSpeed;
+            let dist = highResTimer.elapsedTime * (this.paging ? this.pageSpeed : this.scrollSpeed);
 
             if( this.scrollVector > 0 )
-                this.scrollCurPos += this._dist;
+                this.scrollCurPos += dist;
             else
-                this.scrollCurPos -= this._dist;
+                this.scrollCurPos -= dist;
 
             this.subControlAry[0].setSlider(this.scrollCurPos);
 
-            this.scrollCounter += this._dist;
+            this.scrollCounter += dist;
 
             // Set the bounds
             this.setStartEndPos();
@@ -785,7 +784,7 @@ export class UIScrollBox extends UISubControl
             {
                 if( this.endScroll || !this.scrollMsg || this.paging )
                 {
-                    this.alignScrollPostion();
+                    this.alignScrollPosition();
 
                     if( this.endScrollSelection )
                     {
@@ -806,7 +805,7 @@ export class UIScrollBox extends UISubControl
             // Sanity check
             else if( (this.scrollCurPos < 0) || (this.scrollCurPos > this.maxMoveAmount) )
             {
-                this.alignScrollPostion();
+                this.alignScrollPosition();
                 this.scrollVector = 0;
             }
 
@@ -820,8 +819,8 @@ export class UIScrollBox extends UISubControl
     //
     getControlAlignment()
     {
-        this._pos = this.scrollCurPos / this.controlHeight;
-        return this.controlHeight * (this._pos - Math.trunc(this._pos));
+        let pos = this.scrollCurPos / this.controlHeight;
+        return this.controlHeight * (pos - Math.trunc(pos));
     }
 
     // 
@@ -838,26 +837,26 @@ export class UIScrollBox extends UISubControl
     //
     findSubControlByName( name )
     {
-        this._ctrl = super.findSubControlByName( name );
+        let ctrl = super.findSubControlByName( name );
 
-        for( let i = this.visStartPos; i < this.visEndPos && (this._ctrl === null); ++i )
-            this._ctrl = this.scrollControlAry[i].findControlByName( name );
+        for( let i = this.visStartPos; i < this.visEndPos && (ctrl === null); ++i )
+            ctrl = this.scrollControlAry[i].findControlByName( name );
 
-        return this._ctrl;
+        return ctrl;
     }
 
     // 
-    //  DESC: Find the sub control via is pointer
+    //  DESC: Find the sub control via its reference
     //
     findSubControlByRef( control )
     {
-        this._ctrl = super.findSubControlByRef( control );
+        let ctrl = super.findSubControlByRef( control );
 
-        for( let i = this.visStartPos; i < this.visEndPos && (this._ctrl === null); ++i )
+        for( let i = this.visStartPos; i < this.visEndPos && (ctrl === null); ++i )
             if( this.scrollControlAry[i] === control )
-                this._ctrl = this.scrollControlAry[i];
+                ctrl = this.scrollControlAry[i];
 
-        return this._ctrl;
+        return ctrl;
     }
 
     // 
@@ -865,7 +864,6 @@ export class UIScrollBox extends UISubControl
     //
     onSubControlMouseMove( event )
     {
-        // A local so the result of the caller, UISubControl.onMouseMove(), isn't overwritten
         let result = super.onSubControlMouseMove( event );
 
         // We only care about the scroll controls if the point is within the scroll box
@@ -919,12 +917,12 @@ export class UIScrollBox extends UISubControl
     //
     setStartEndPos()
     {
-        this._pos = this.scrollCurPos / this.controlHeight;
+        let pos = this.scrollCurPos / this.controlHeight;
 
         // Push the ceiling so that the starting index is viewable
-        this.firstScrollCtrlIndex = Math.trunc(this._pos + 0.7);
+        this.firstScrollCtrlIndex = Math.trunc(pos + 0.7);
 
-        this.visStartPos = Math.trunc(this._pos);
+        this.visStartPos = Math.trunc(pos);
         this.visEndPos = this.visStartPos + this.visibleCount + 1;
 
         // Sanity checks
@@ -942,27 +940,31 @@ export class UIScrollBox extends UISubControl
     {
         for( let i = this.visStartPos; i < this.visEndPos; ++i )
         {
-            this._pos = this.scrollControlAry[i].pos;
-            this._y = this.defaultOffsetAry[i] + this.scrollCurPos;
-            this.scrollControlAry[i].setPosXYZ( this._pos.x, this._y, this._pos.z );
+            let pos = this.scrollControlAry[i].pos;
+            this.scrollControlAry[i].setPosXYZ( pos.x, this.defaultOffsetAry[i] + this.scrollCurPos, pos.z );
         }
     }
 
     // 
-    //  DESC: Align the scroll box to it's proper stopping point
+    //  DESC: Align the scroll box to its proper stopping point
     //        to account for floating point movement
     //
-    alignScrollPostion()
+    alignScrollPosition()
     {
-        // Do bounds checking just for sanity reasons
+        // Do bounds checking just for sanity reasons. The low cap is last
+        // because the high cap is negative with fewer controls than are visible.
+        if( (this.firstScrollCtrlIndex + this.visibleCount) > this.scrollControlAry.length )
+            this.firstScrollCtrlIndex = this.scrollControlAry.length - this.visibleCount;
+
         if( this.firstScrollCtrlIndex < 0 )
             this.firstScrollCtrlIndex = 0;
 
-        else if( (this.firstScrollCtrlIndex + this.visibleCount) > this.scrollControlAry.length )
-            this.firstScrollCtrlIndex = this.scrollControlAry.length - this.visibleCount;
-
-        // Recalucate the scroll position which will wipe the fractional component
+        // Recalculate the scroll position which will wipe the fractional component
         this.scrollCurPos = this.firstScrollCtrlIndex * this.controlHeight;
+
+        // Update the bounds and the slider to the aligned position
+        this.setStartEndPos();
+        this.subControlAry[0].setSlider( this.scrollCurPos );
     }
 
     // 
@@ -989,20 +991,20 @@ export class UIScrollBox extends UISubControl
     //
     getActiveControl()
     {
-        this._result = super.getActiveControl();
+        let result = super.getActiveControl();
 
-        if( this._result === null )
+        if( result === null )
         {
             for( let i = this.visStartPos; i < this.visEndPos; ++i )
             {
                 if( this.scrollControlAry[i].state > uiControlDefs.ECS_INACTIVE )
                 {
-                    this._result = this.scrollControlAry[i].getActiveControl();
+                    result = this.scrollControlAry[i].getActiveControl();
                     break;
                 }
             }
         }
 
-        return this._result;
+        return result;
     }
 }

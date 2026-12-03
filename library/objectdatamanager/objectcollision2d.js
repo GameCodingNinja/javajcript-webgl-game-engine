@@ -190,7 +190,7 @@ export class ObjectCollisionData2D
         this.rectAry = [];
         let rectNodeAry = xmlNode.getElementsByTagName( 'rect' );
         for( let i = 0; i < rectNodeAry.length; ++i )
-            this.rectAry.push( parseHelper.loadRectFromChild( rectNodeAry[i] ) );
+            this.rectAry.push( parseHelper.loadRectFromNode( rectNodeAry[i] ) );
     }
 
     // 

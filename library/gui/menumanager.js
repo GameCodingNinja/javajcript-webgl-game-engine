@@ -28,7 +28,7 @@ class MenuManager extends ManagerBase
         // NOTE: Only simple allocation that don't 
         //       require Settings to be loaded
         
-        // Map map of menu trees
+        // Map of the menu trees
         this.menuTreeMapMap = new Map;
 
         // Map of the menus
@@ -43,7 +43,7 @@ class MenuManager extends ManagerBase
         // menu manager state
         this.active = false;
 
-        // Memu manager initialized
+        // Menu manager initialized
         this.initialized = false;
 
         // Actions
@@ -121,7 +121,7 @@ class MenuManager extends ManagerBase
                 }
                 else
                 {
-                    throw new Error( `Menu group has alread been loaded (${group})!` );
+                    throw new Error( `Menu group has already been loaded (${group})!` );
                 }
             }
             else
@@ -152,7 +152,7 @@ class MenuManager extends ManagerBase
     {
         let promiseAry = [];
 
-        // Get the name
+        // Get the default camera
         let defaultCamera = xmlNode.getAttribute( 'defaultCamera' );
         if( defaultCamera )
             this.camera = cameraManager.get( defaultCamera );
@@ -188,25 +188,29 @@ class MenuManager extends ManagerBase
             // Load the dynamic offset from node
             menu.loadDynamicOffsetFromNode( menuNode[i] );
 
-            // Check if this file has already been loaded
+            // Load the menu XML file if it hasn't already been loaded
             if( assetHolder.allowLoad( group, filePath ) )
-            {
-                // Load the menu XML file
-                promiseAry.push( 
-                    genFunc.downloadFile( 'xml', filePath )
-                        .then(( node ) => 
-                        {
-                            // Store the preloaded XML file
-                            assetHolder.set( group, filePath, node );
-
-                            // Recurse back until all XML files are loaded
-                            return this.loadControlFromNode( group, node );
-                        })
-                        .catch(( error ) => { console.error(error.stack); throw error; }));
-            }
+                promiseAry.push( this.loadControlFile( group, filePath ) );
         }
 
         return Promise.all( promiseAry );
+    }
+
+    //
+    //  DESC: Download a menu or control XML file, store it and load the control files it uses
+    //
+    loadControlFile( group, filePath )
+    {
+        return genFunc.downloadFile( 'xml', filePath )
+            .then(( node ) =>
+            {
+                // Store the preloaded XML file
+                assetHolder.set( group, filePath, node );
+
+                // Recurse back until all XML files are loaded
+                return this.loadControlFromNode( group, node );
+            })
+            .catch(( error ) => { console.error(error.stack); throw error; });
     }
     
     //
@@ -240,9 +244,12 @@ class MenuManager extends ManagerBase
             // Is this menu an interface menu?
             let interfaceMenu = (treeNode[i].getAttribute( 'interfaceMenu' ) === 'true');
 
-            // Check for duplicate names
-            if( treeGroupMap.get( name ) !== undefined )
-                throw new Error( `Duplicate tree name! (${name}).` );
+            // Tree names are unique across all the groups, so a tree can be found by its name alone
+            for( let [treeGroup, groupMap] of this.menuTreeMapMap )
+            {
+                if( groupMap.has( name ) )
+                    throw new Error( `Duplicate tree name! (${name}, groups: ${treeGroup}, ${group}).` );
+            }
 
             // Add the tree data to the map
             treeGroupMap.set( name, new MenuTree( name, menuGroupMap, rootMenu, defaultMenu, interfaceMenu ) );
@@ -279,24 +286,9 @@ class MenuManager extends ManagerBase
                     if( filePathNode.length )
                     {
                         let filePath = filePathNode[0].getAttribute('file');
-                        if( filePath )
-                        {
-                            // Check if this file has already been scheduled for loading
-                            if( assetHolder.allowLoad( group, filePath ) )
-                            {
-                                promiseAry.push(
-                                    genFunc.downloadFile( 'xml', filePath )
-                                    .then(( node ) => 
-                                    {
-                                        // Store the preloaded XML file
-                                        assetHolder.set( group, filePath, node );
-            
-                                        // Recurse back until all XML files are loaded
-                                        return this.loadControlFromNode( group, node );
-                                    })
-                                    .catch(( error ) => { console.error(error.stack); throw error; }));
-                            }
-                        }
+                        // Load the control XML file if it hasn't already been scheduled for loading
+                        if( filePath && assetHolder.allowLoad( group, filePath ) )
+                            promiseAry.push( this.loadControlFile( group, filePath ) );
                     }
                 }
             }
@@ -312,23 +304,18 @@ class MenuManager extends ManagerBase
     {
         for( let grp = 0; grp < groupAry.length; ++grp )
         {
-            this._group = groupAry[grp];
+            let group = groupAry[grp];
             
             // Get the menu group map
-            this._groupMap = this.menuMapMap.get( this._group );
-            if( this._groupMap === undefined )
-                throw new Error( `Group map can't be found! (${this._group}).` );
+            let groupMap = this.menuMapMap.get( group );
+            if( groupMap === undefined )
+                throw new Error( `Group map can't be found! (${group}).` );
 
-            for( this._menu of this._groupMap.values() )
-            {
-                // Get the menu XML node
-                this._xmlNode = assetHolder.get( this._group, this._menu.filePath );
+            // Have each menu load its share from its XML node
+            for( let menu of groupMap.values() )
+                menu.loadFromNode( assetHolder.get( group, menu.filePath ) );
 
-                // Have the menu load it's share
-                this._menu.loadFromNode( this._xmlNode );
-            }
-
-            this.initGroup( this._group );
+            this.initGroup( group );
         }
 
         this.initialized = true;
@@ -341,46 +328,37 @@ class MenuManager extends ManagerBase
     //
     freeGroup( group )
     {
-        this._groupAry = group;
+        let groupAry = group;
         if( !(group instanceof Array) )
-            this._groupAry = [group];
+            groupAry = [group];
 
-        for( let grp = 0; grp < this._groupAry.length; ++grp )
+        for( let grp = 0; grp < groupAry.length; ++grp )
         {
-            this._group = this._groupAry[grp];
+            let group = groupAry[grp];
             
             // Make sure the group we are looking for exists
-            if( this.listTableMap.get( this._group ) === undefined )
-                throw new Error( `Object data list group name can't be found (${this._group})!` );
+            if( this.listTableMap.get( group ) === undefined )
+                throw new Error( `Menu Manager list group name can't be found (${group})!` );
 
             // Get the group map
-            this._groupMap = this.menuTreeMapMap.get( this._group );
-            if( this._groupMap !== undefined )
+            let treeGroupMap = this.menuTreeMapMap.get( group );
+            if( treeGroupMap !== undefined )
             {
-                // Remove it from the tree vectors if it is there
-                for( this._menuTree of this._groupMap.values() )
-                {
-                    if( this._menuTree.interfaceMenu )
-                    {
-                        this._index = this.activeInterTreeAry.indexOf( this._menuTree );
+                // Remove its trees from the active tree arrays
+                for( let tree of treeGroupMap.values() )
+                    this.removeActiveTree( tree );
 
-                        if( this._index > -1 )
-                            this.activeInterTreeAry.splice( this._index, 1 );
-                    }
-                    else
-                    {
-                        this._index = this.activeMenuTreeAry.indexOf( this._menuTree );
-
-                        if( this._index > -1 )
-                            this.activeMenuTreeAry.splice( this._index, 1 );
-                    }
-                }
+                // Free the menus' resources
+                this.cleanUpGroup( group );
 
                 // Free the menu group
-                this.menuTreeMapMap.delete( this._group );
-                this.menuMapMap.delete( this._group );
+                this.menuTreeMapMap.delete( group );
+                this.menuMapMap.delete( group );
             }
         }
+
+        // See if we are still active
+        this.setActiveState();
     }
     
     // 
@@ -389,15 +367,15 @@ class MenuManager extends ManagerBase
     //
     initGroup( group )
     {
-        this._groupMap = this.menuMapMap.get( group );
-        if( this._groupMap !== undefined )
+        let groupMap = this.menuMapMap.get( group );
+        if( groupMap !== undefined )
         {
-            for( this._menu of this._groupMap.values() )
+            for( let menu of groupMap.values() )
             {
-                this._menu.init();
+                menu.init();
 
                 // Find a button to a menu this group doesn't load now, not when it's pressed
-                this._menu.checkToMenuActions( this._groupMap );
+                menu.checkToMenuActions( groupMap );
             }
         }
         else
@@ -408,15 +386,15 @@ class MenuManager extends ManagerBase
 
     // 
     //  DESC: Clean up a menu group
-    //  NOTE: This allows certain actions to be done after the group load
+    //  NOTE: Called by freeGroup() before the group is removed
     //
     cleanUpGroup( group )
     {
-        this._groupMap = this.menuMapMap.get( group );
-        if( this._groupMap !== undefined )
+        let groupMap = this.menuMapMap.get( group );
+        if( groupMap !== undefined )
         {
-            for( this._menu of this._groupMap.values() )
-                this._menu.cleanUp();
+            for( let menu of groupMap.values() )
+                menu.cleanUp();
         }
         else
         {
@@ -462,31 +440,7 @@ class MenuManager extends ManagerBase
     activateTree( treeAry )
     {
         for( let i = 0; i < treeAry.length; ++i )
-        {
-            this._treeStr = treeAry[i];
-            this._found = false;
-            
-            for( this._groupKey of this.menuTreeMapMap.keys() )
-            {
-                this._groupMap = this.menuTreeMapMap.get(this._groupKey)
-                for( this._key of this._groupMap.keys() )
-                {
-                    if( this._key === this._treeStr )
-                    {
-                        this.activateTreeGroup( this._groupKey, this._key );
-                        this._found = true;
-                        break;
-                    }
-                }
-                
-                if( this._found )
-                    break;
-            }
-
-            // If you got this far, it's a problem
-            if( !this._found )
-                throw new Error( `Menu tree doesn't exist (${this._treeStr})!` );
-        }
+            this.activateMenuTree( this.getTree( treeAry[i] ) );
     }
     
     // 
@@ -494,40 +448,22 @@ class MenuManager extends ManagerBase
     //
     activateTreeGroup( group, treeStr )
     {
-        let groupMap = this.menuTreeMapMap.get( group );
-        if( groupMap !== undefined )
-        {
-            // Find the tree in the map
-            let tree = groupMap.get( treeStr );
-            if( tree !== undefined )
-            {
-                if( tree.interfaceMenu )
-                {
-                    if( this.activeInterTreeAry.indexOf( tree ) !== -1 )
-                        throw new Error( `Menu tree already active (${group} - ${treeStr})!` );
+        this.activateMenuTree( this.getTreeGroup( group, treeStr ) );
+    }
 
-                    this.activeInterTreeAry.push( tree );
-                }
-                else
-                {
-                    if( this.activeMenuTreeAry.indexOf( tree ) !== -1 )
-                        throw new Error( `Menu tree already active (${group} - ${treeStr})!` );
+    // 
+    //  DESC: Add the tree to its active tree array and init it for use
+    //
+    activateMenuTree( tree )
+    {
+        let activeTreeAry = this.getActiveTreeAry( tree );
+        if( activeTreeAry.indexOf( tree ) !== -1 )
+            throw new Error( `Menu tree already active (${tree.name})!` );
 
-                    this.activeMenuTreeAry.push( tree );
-                }
+        activeTreeAry.push( tree );
 
-                // Init the tree for use
-                tree.init();
-            }
-            else
-            {
-                throw new Error( `Menu tree doesn't exist (${group} - ${treeStr})!` );
-            }
-        }
-        else
-        {
-            throw new Error( `Menu tree group doesn't exist (${group} - ${treeStr})!` );
-        }
+        // Init the tree for use
+        tree.init();
 
         // See if we are active
         this.setActiveState();
@@ -539,22 +475,10 @@ class MenuManager extends ManagerBase
     //
     deactivateTree( treeStr )
     {
-        for( this._groupKey of this.menuTreeMapMap.keys() )
-        {
-            this._groupMap = this.menuTreeMapMap.get(this._groupKey);
+        this.removeActiveTree( this.getTree( treeStr ) );
 
-            for( this._key of this._groupMap.keys() )
-            {
-                if( this._key === treeStr )
-                {
-                    this.deactivateTreeGroup( this._groupKey, this._key );
-                    return;
-                }
-            }
-        }
-
-        // If you got this far, it's a problem
-        throw new Error( `Menu tree doesn't exist (${treeStr})!` );
+        // See if we are still active
+        this.setActiveState();
     }
 
     // 
@@ -562,39 +486,29 @@ class MenuManager extends ManagerBase
     //
     deactivateTreeGroup( group, treeStr )
     {
-        let groupMap = this.menuTreeMapMap.get( group );
-        if( groupMap !== undefined )
-        {
-            // Find the tree in the map
-            let tree = groupMap.get( treeStr );
-            if( tree !== undefined )
-            {
-                // Remove the tree from the vector
-                if( tree.interfaceMenu )
-                {
-                    let index = this.activeInterTreeAry.indexOf( tree );
-                    if( index > -1 )
-                        this.activeInterTreeAry.splice( index, 1 );
-                }
-                else
-                {
-                    let index = this.activeMenuTreeAry.indexOf( tree );
-                    if( index > -1 )
-                        this.activeMenuTreeAry.splice( index, 1 );
-                }
-            }
-            else
-            {
-                throw new Error( `Menu tree doesn't exist (${group} - ${treeStr})!` );
-            }
-        }
-        else
-        {
-            throw new Error( `Menu tree group doesn't exist (${group} - ${treeStr})!` );
-        }
+        this.removeActiveTree( this.getTreeGroup( group, treeStr ) );
 
         // See if we are still active
         this.setActiveState();
+    }
+
+    // 
+    //  DESC: Remove the tree from its active tree array if it's there
+    //
+    removeActiveTree( tree )
+    {
+        let activeTreeAry = this.getActiveTreeAry( tree );
+        let index = activeTreeAry.indexOf( tree );
+        if( index > -1 )
+            activeTreeAry.splice( index, 1 );
+    }
+
+    // 
+    //  DESC: Get the active tree array the tree goes in (interface or menu)
+    //
+    getActiveTreeAry( tree )
+    {
+        return tree.interfaceMenu ? this.activeInterTreeAry : this.activeMenuTreeAry;
     }
     
     // 
@@ -643,18 +557,20 @@ class MenuManager extends ManagerBase
             else
             {
                 // Only the default tree can execute an escape or toggle when none are active.
-                this._escape = actionManager.wasActionPress( event, this.escapeAction, defs.EAP_DOWN );
+                let escape = actionManager.wasActionPress( event, this.escapeAction, defs.EAP_DOWN );
 
-                if( this._escape || actionManager.wasActionPress( event, this.toggleAction, defs.EAP_DOWN ) )
+                if( escape || actionManager.wasActionPress( event, this.toggleAction, defs.EAP_DOWN ) )
                 {
-                    this._tree = this.getActiveTree();
+                    let tree = this.getActiveTree();
 
                     eventManager.dispatchEvent(
-                        this._escape ? menuDefs.EME_MENU_ESCAPE_ACTION : menuDefs.EME_MENU_TOGGLE_ACTION,
-                        (this._tree === null) ? this.defaultTree : this._tree.name );
+                        escape ? menuDefs.EME_MENU_ESCAPE_ACTION : menuDefs.EME_MENU_TOGGLE_ACTION,
+                        (tree === null) ? this.defaultTree : tree.name );
                 }
                 else if( this.active )
                 {
+                    let pressType;
+
                     // common and can result in many messages which is why it's specifically defined here
                     if( event.type === 'mousemove' || event.type === 'wheel' )
                     {
@@ -662,46 +578,46 @@ class MenuManager extends ManagerBase
                         this.handleEventForTrees( event );
                     }
                     // Select action based on input device
-                    else if( (this._pressType = actionManager.wasAction( event, this.selectAction )) > defs.EAP_IDLE )
+                    else if( (pressType = actionManager.wasAction( event, this.selectAction )) > defs.EAP_IDLE )
                     {
                         if( event instanceof KeyboardEvent )
                         {
-                            eventManager.dispatchEvent( menuDefs.EME_MENU_SELECT_ACTION, this._pressType, defs.KEYBOARD );
+                            eventManager.dispatchEvent( menuDefs.EME_MENU_SELECT_ACTION, pressType, defs.KEYBOARD );
                         }
                         else if( event instanceof MouseEvent )
                         {
                             eventManager.dispatchEvent(
                                 menuDefs.EME_MENU_SELECT_ACTION,
-                                this._pressType,
+                                pressType,
                                 defs.MOUSE,
                                 event.gameAdjustedMouseX,
                                 event.gameAdjustedMouseY );
                         }
                         else if( event instanceof GamepadEvent )
                         {
-                            eventManager.dispatchEvent( menuDefs.EME_MENU_SELECT_ACTION, this._pressType, defs.GAMEPAD );
+                            eventManager.dispatchEvent( menuDefs.EME_MENU_SELECT_ACTION, pressType, defs.GAMEPAD );
                         }
                     }
                     else if( actionManager.wasActionPress( event, this.backAction, defs.EAP_DOWN ) )
                         eventManager.dispatchEvent( menuDefs.EME_MENU_BACK_ACTION );
 
-                    else if( (this._pressType = actionManager.wasAction( event, this.upAction )) > defs.EAP_IDLE )
-                        eventManager.dispatchEvent( menuDefs.EME_MENU_UP_ACTION, this._pressType );
+                    else if( (pressType = actionManager.wasAction( event, this.upAction )) > defs.EAP_IDLE )
+                        eventManager.dispatchEvent( menuDefs.EME_MENU_UP_ACTION, pressType );
 
-                    else if( (this._pressType = actionManager.wasAction( event, this.downAction )) > defs.EAP_IDLE )
-                        eventManager.dispatchEvent( menuDefs.EME_MENU_DOWN_ACTION, this._pressType );
+                    else if( (pressType = actionManager.wasAction( event, this.downAction )) > defs.EAP_IDLE )
+                        eventManager.dispatchEvent( menuDefs.EME_MENU_DOWN_ACTION, pressType );
 
-                    else if( (this._pressType = actionManager.wasAction( event, this.leftAction )) > defs.EAP_IDLE )
-                        eventManager.dispatchEvent( menuDefs.EME_MENU_LEFT_ACTION, this._pressType );
+                    else if( (pressType = actionManager.wasAction( event, this.leftAction )) > defs.EAP_IDLE )
+                        eventManager.dispatchEvent( menuDefs.EME_MENU_LEFT_ACTION, pressType );
 
-                    else if( (this._pressType = actionManager.wasAction( event, this.rightAction )) > defs.EAP_IDLE )
-                        eventManager.dispatchEvent( menuDefs.EME_MENU_RIGHT_ACTION, this._pressType );
+                    else if( (pressType = actionManager.wasAction( event, this.rightAction )) > defs.EAP_IDLE )
+                        eventManager.dispatchEvent( menuDefs.EME_MENU_RIGHT_ACTION, pressType );
 
-                    else if( (this._pressType = actionManager.wasAction( event, this.tabLeft )) > defs.EAP_IDLE )
-                        eventManager.dispatchEvent( menuDefs.EME_MENU_TAB_LEFT, this._pressType );
+                    else if( (pressType = actionManager.wasAction( event, this.tabLeft )) > defs.EAP_IDLE )
+                        eventManager.dispatchEvent( menuDefs.EME_MENU_TAB_LEFT, pressType );
 
-                    else if( (this._pressType = actionManager.wasAction( event, this.tabRight )) > defs.EAP_IDLE )
-                        eventManager.dispatchEvent( menuDefs.EME_MENU_TAB_RIGHT, this._pressType );
+                    else if( (pressType = actionManager.wasAction( event, this.tabRight )) > defs.EAP_IDLE )
+                        eventManager.dispatchEvent( menuDefs.EME_MENU_TAB_RIGHT, pressType );
 
                     // If none of the predefined actions have been hit, just send the message for processing
                     else
@@ -718,19 +634,20 @@ class MenuManager extends ManagerBase
     //
     handleEventForTrees( event )
     {
-        this._menuActive = false;
+        let menuActive = false;
 
         for( let i = 0; i < this.activeMenuTreeAry.length; ++i )
         {
             // See if there's an active tree
-            this._menuActive |= this.activeMenuTreeAry[i].isActive();
+            if( this.activeMenuTreeAry[i].isActive() )
+                menuActive = true;
 
             // Even if a menu tree is not active, it needs to receive events to become active
             this.activeMenuTreeAry[i].handleEvent( event );
         }
 
         // Only allow event handling for interface menus when regular menus are not active
-        if( !this._menuActive )
+        if( !menuActive )
         {
             for( let i = 0; i < this.activeInterTreeAry.length; ++i )
             {
@@ -760,14 +677,14 @@ class MenuManager extends ManagerBase
     //
     handleMenuScrolling( event, activeTreeAry )
     {
-        this._menuActive = false;
+        let menuActive = false;
 
         for( let i = 0; i < activeTreeAry.length; ++i )
         {
             // See if there's an active menu
             if( activeTreeAry[i].isActive() )
             {
-                this._menuActive = true;
+                menuActive = true;
 
                 let scrollParam = activeTreeAry[i].getScrollParam( event.type );
 
@@ -790,7 +707,7 @@ class MenuManager extends ManagerBase
             }
         }
 
-        return this._menuActive;
+        return menuActive;
     }
     
     // 
@@ -811,34 +728,7 @@ class MenuManager extends ManagerBase
     //
     update()
     {
-        if( this.active )
-        {
-            if( !this.updateMenu( this.activeMenuTreeAry ) )
-            {
-                // Only allow Updating for interface menus when regular menus are not active
-                this.updateMenu( this.activeInterTreeAry );
-            }
-        }
-    }
-
-    // 
-    //  DESC: Update the menu
-    //
-    updateMenu( activeTreeAry )
-    {
-        this._menuActive = false;
-
-        for( let i = 0; i < activeTreeAry.length; ++i )
-        {
-            // See if there's an active menu
-            if( activeTreeAry[i].isActive() )
-            {
-                this._menuActive = true;
-                activeTreeAry[i].update();
-            }
-        }
-
-        return this._menuActive;
+        this.callActiveTrees( 'update' );
     }
     
     // 
@@ -846,35 +736,37 @@ class MenuManager extends ManagerBase
     //
     transform()
     {
-        if( this.active )
-        {
-            if( !this.transformMenu( this.activeMenuTreeAry ) )
-            {
-                // Only allow Updating for interface menus when regular menus are not active
-                this.transformMenu( this.activeInterTreeAry );
-            }
-        }
-
+        this.callActiveTrees( 'transform' );
     }
 
     // 
-    //  DESC: Transform the menu
+    //  DESC: Call a function (update or transform) on the active menu trees, or on the
+    //        active interface trees when no regular menu is active
     //
-    transformMenu( activeTreeAry )
+    callActiveTrees( funcName )
     {
-        this._menuActive = false;
+        if( this.active && !this.callTrees( this.activeMenuTreeAry, funcName ) )
+            this.callTrees( this.activeInterTreeAry, funcName );
+    }
+
+    // 
+    //  DESC: Call a function on the active trees of the array. Returns true if any is active.
+    //
+    callTrees( activeTreeAry, funcName )
+    {
+        let menuActive = false;
 
         for( let i = 0; i < activeTreeAry.length; ++i )
         {
             // See if there's an active menu
             if( activeTreeAry[i].isActive() )
             {
-                this._menuActive = true;
-                activeTreeAry[i].transform();
+                menuActive = true;
+                activeTreeAry[i][funcName]();
             }
         }
 
-        return this._menuActive;
+        return menuActive;
     }
     
     // 
@@ -917,53 +809,33 @@ class MenuManager extends ManagerBase
     }
 
     // 
-    //  Is a menu item active
+    //  DESC: Is a menu item active
     //
     isMenuItemActive()
     {
-        this._result = false;
-
         if( this.active )
-        {
             for( let i = 0; i < this.activeMenuTreeAry.length; ++i )
-            {
                 if( this.activeMenuTreeAry[i].isActive() )
-                {
-                    this._result = this.activeMenuTreeAry[i].isMenuItemActive();
+                    return this.activeMenuTreeAry[i].isMenuItemActive();
 
-                    break;
-                }
-            }
-        }
-
-        return this._result;
+        return false;
     }
 
     // 
-    //  Is a interface item active
+    //  DESC: Is an interface item active
     //
     isInterfaceItemActive()
     {
-        this._result = false;
-
         if( this.active )
-        {
             for( let i = 0; i < this.activeInterTreeAry.length; ++i )
-            {
                 if( this.activeInterTreeAry[i].isActive() )
-                {
-                    this._result = this.activeInterTreeAry[i].isMenuItemActive();
+                    return this.activeInterTreeAry[i].isMenuItemActive();
 
-                    break;
-                }
-            }
-        }
-
-        return this._result;
+        return false;
     }
 
     // 
-    //  Set the active state
+    //  DESC: Set the active state
     //
     setActiveState()
     {
@@ -996,115 +868,94 @@ class MenuManager extends ManagerBase
     }
     
     // 
-    //  Get the menu in question
+    //  DESC: Get the menu in question
     //
     getMenu( name )
     {
         for( let groupMap of this.menuMapMap.values() )
         {
-            this._menu = groupMap.get( name );
-            if( this._menu !== undefined )
-                return this._menu;
+            let menu = groupMap.get( name );
+            if( menu !== undefined )
+                return menu;
         }
 
         throw new Error( `Menu being asked for is missing (${name})!` );
     }
     
     // 
-    //  Get the reference to the control in question
+    //  DESC: Get the reference to the control in question
     //
     getMenuControl( name, controlName )
     {
-        this._menu = this.getMenu( name );
-        this._control = this._menu.getControl( controlName );
-        
-        if( this._control === null )
-            throw new Error( `Menu control being asked for is missing (${name})!` );
-
-        return this._control;
+        // getControl() throws when the control is missing
+        return this.getMenu( name ).getControl( controlName );
     }
 
     // 
-    //  Get the pointer to the active control - can return null
+    //  DESC: Get the active control - can return null
     //
     getActiveControl( name )
     {
-        this._menu = this.getMenu(name);
-        return this._menu.getActiveControl();
+        return this.getMenu( name ).getActiveControl();
     }
 
     // 
-    //  Get the first active menu
+    //  DESC: Get the first active menu
     //  NOTE: Only call this function if you are certain it will not fail
     //
     getActiveMenu()
     {
-        this._menu = null;
-
-        for( let i = 0; i < this.activeMenuTreeAry.length; ++i )
-        {
-            if( this.activeMenuTreeAry[i].isActive() )
-            {
-                this._menu = this.activeMenuTreeAry[i].getActiveMenu();
-                break;
-            }
-        }
-
-        if( this._menu === null )
+        let tree = this.getActiveTree();
+        let menu = (tree === null) ? null : tree.getActiveMenu();
+        if( menu === null )
             throw new Error( 'There is no active menu!' );
 
-        return this._menu;
+        return menu;
     }
     
     // 
-    //  Get a reference to the tree
+    //  DESC: Get a reference to the tree
     //
     getTree( treeStr )
     {
-        for( this._groupMap of this.menuTreeMapMap.values() )
-            if( this._groupMap.has(treeStr) )
-                return this._groupMap.get(treeStr);
+        for( let groupMap of this.menuTreeMapMap.values() )
+        {
+            let tree = groupMap.get( treeStr );
+            if( tree !== undefined )
+                return tree;
+        }
 
         // If you got this far, it's a problem
         throw new Error( `Menu tree doesn't exist (${treeStr})!` );
     }
     
     // 
-    //  Get a reference to the tree based on group
+    //  DESC: Get a reference to the tree based on group
     //
     getTreeGroup( group, treeStr )
     {
-        this._groupMap = this.menuTreeMapMap.get( group );
-        if( this._groupMap !== undefined )
-        {
-            // Find the tree in the map
-            this._tree = this._groupMap.get( treeStr );
-            if( this._tree !== undefined )
-                return this._tree;
-            
+        let groupMap = this.menuTreeMapMap.get( group );
+        if( groupMap === undefined )
+            throw new Error( `Menu tree group doesn't exist (${group} - ${treeStr})!` );
+
+        // Find the tree in the map
+        let tree = groupMap.get( treeStr );
+        if( tree === undefined )
             throw new Error( `Menu tree doesn't exist (${group} - ${treeStr})!` );
-        }
-        
-        throw new Error( `Menu tree group doesn't exist (${group} - ${treeStr})!` );
+
+        return tree;
     }
 
     // 
-    //  Get a reference to the active tree
+    //  DESC: Get a reference to the active tree - can return null
     //
     getActiveTree()
     {
-        this._tree = null;
-
         for( let i = 0; i < this.activeMenuTreeAry.length; ++i )
-        {
             if( this.activeMenuTreeAry[i].isActive() )
-            {
-                this._tree = this.activeMenuTreeAry[i];
-                break;
-            }
-        }
+                return this.activeMenuTreeAry[i];
 
-        return this._tree;
+        return null;
     }
     
     // 
@@ -1112,51 +963,36 @@ class MenuManager extends ManagerBase
     //
     isTreeInActivelist( treeStr )
     {
-        for( this._groupMap of this.menuTreeMapMap.values() )
+        // An unknown tree name isn't an error here, it's just not active.
+        // Tree names are unique across the groups, so the first match is the tree.
+        for( let groupMap of this.menuTreeMapMap.values() )
         {
-            for( this._key of this._groupMap.keys() )
-            {
-                this._tree = this._groupMap.get(this._key);
-
-                if( this._key === treeStr )
-                {
-                    if( this._tree.interfaceMenu )
-                    {
-                        this._index = this.activeInterTreeAry.indexOf( this._tree );
-                        if( this._index > -1 )
-                            return true;
-                    }
-                    else
-                    {
-                        this._index = this.activeMenuTreeAry.indexOf( this._tree );
-                        if( this._index > -1 )
-                            return true;
-                    }
-                }
-            }
+            let tree = groupMap.get( treeStr );
+            if( tree !== undefined )
+                return this.getActiveTreeAry( tree ).indexOf( tree ) > -1;
         }
         
         return false;
     }
 
     // 
-    //  Reset the transform
+    //  DESC: Reset the transform
     //
     resetTransform()
     {
-        for( this._groupMap of this.menuMapMap.values() )
-            for( this._menu of this._groupMap.values() )
-                this._menu.forceTransform();
+        for( let groupMap of this.menuMapMap.values() )
+            for( let menu of groupMap.values() )
+                menu.forceTransform();
     }
 
     // 
-    //  Reset the dynamic positions of menus
+    //  DESC: Reset the dynamic positions of menus
     //
     resetDynamicOffset()
     {
-        for( this._groupMap of this.menuMapMap.values() )
-            for( this._menu of this._groupMap.values() )
-                this._menu.resetDynamicPos();
+        for( let groupMap of this.menuMapMap.values() )
+            for( let menu of groupMap.values() )
+                menu.resetDynamicPos();
     }
     
     // 

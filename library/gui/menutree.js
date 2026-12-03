@@ -1,13 +1,12 @@
 // 
 //  FILE NAME: menutree.js
-//  DESC:      Class that hold a tree of menus
+//  DESC:      Class that holds a tree of menus
 //
 
 "use strict";
 import { eventManager } from '../managers/eventmanager';
 import { GenericEvent } from '../common/genericevent';
 import * as menuDefs from '../gui/menudefs';
-import * as genFunc from '../utilities/genfunc';
 
 export class MenuTree
 {
@@ -63,9 +62,9 @@ export class MenuTree
     //
     setDefaultMenu( menuStr )
     {
-        this._menu = this.menuMap.get( menuStr );
-        if( this._menu !== undefined )
-            this.defaultMenu = this._menu;
+        let menu = this.menuMap.get( menuStr );
+        if( menu !== undefined )
+            this.defaultMenu = menu;
         else
             throw new Error( `Menu being set is missing (${menuStr})!` );
     }
@@ -75,9 +74,9 @@ export class MenuTree
     //
     setRootMenu( menuStr )
     {
-        this._menu = this.menuMap.get( menuStr );
-        if( this._menu !== undefined )
-            this.rootMenu = this._menu;
+        let menu = this.menuMap.get( menuStr );
+        if( menu !== undefined )
+            this.rootMenu = menu;
         else
             throw new Error( `Menu being set is missing (${menuStr})!` );
     }
@@ -87,10 +86,7 @@ export class MenuTree
     //
     isDefaultMenu( menuStr )
     {
-        if( this.defaultMenu && this.defaultMenu.name === menuStr )
-            return true
-        
-        return false;
+        return (this.defaultMenu !== undefined) && (this.defaultMenu.name === menuStr);
     }
     
     // 
@@ -98,10 +94,7 @@ export class MenuTree
     //
     isRootMenu( menuStr )
     {
-        if( this.rootMenu && this.rootMenu.name === menuStr )
-            return true
-        
-        return false;
+        return (this.rootMenu !== undefined) && (this.rootMenu.name === menuStr);
     }
 
     // 
@@ -110,7 +103,7 @@ export class MenuTree
     update()
     {
         if( this.menuPathAry.length )
-            this.menuPathAry[this.menuPathAry.length-1].update();
+            this.menuPathAry.at(-1).update();
     }
     
     // 
@@ -119,7 +112,7 @@ export class MenuTree
     transform()
     {
         if( this.menuPathAry.length )
-            this.menuPathAry[this.menuPathAry.length-1].transform();
+            this.menuPathAry.at(-1).transform();
     }
     
     // 
@@ -128,7 +121,7 @@ export class MenuTree
     render( camera )
     {
         if( this.menuPathAry.length )
-            this.menuPathAry[this.menuPathAry.length-1].render( camera );
+            this.menuPathAry.at(-1).render( camera );
     }
     
     // 
@@ -137,15 +130,14 @@ export class MenuTree
     isActive()
     {
         return (this.menuPathAry.length > 0);
-
     }
     
     // 
-    //  DESC: Does this tee have a root menu
+    //  DESC: Does this tree have a root menu
     //
     hasRootMenu()
     {
-        return (this.rootMenu != undefined);
+        return (this.rootMenu !== undefined);
     }
     
     // 
@@ -159,7 +151,7 @@ export class MenuTree
             if( this.menuPathAry.length )
             {
                 // Allow the menu to reject this event
-                if( !this.menuPathAry[this.menuPathAry.length-1].handleEvent( event ) )
+                if( !this.menuPathAry.at(-1).handleEvent( event ) )
                     return;
             }
 
@@ -190,7 +182,7 @@ export class MenuTree
                 }
                 // Only the transitions of this tree's menu. Another tree can transition at the same time
                 // (ex: a modal menu's tree closing while the next one opens).
-                else if( this.menuPathAry.length && (event.arg[1] === this.menuPathAry[this.menuPathAry.length-1]) )
+                else if( this.menuPathAry.length && (event.arg[1] === this.menuPathAry.at(-1)) )
                 {
                     if( event.type === menuDefs.EME_MENU_TRANS_IN )
                     {
@@ -213,7 +205,7 @@ export class MenuTree
                 return;
                 
             if( this.menuPathAry.length )
-                this.menuPathAry[this.menuPathAry.length-1].handleEvent( event );
+                this.menuPathAry.at(-1).handleEvent( event );
         }
     }
     
@@ -233,31 +225,25 @@ export class MenuTree
             this.menuPathAry.push( this.defaultMenu );
 
             // Get the name of the menu we are transitioning to
-            // This is also used as a flag to indicate moving up the menu tree
+            // This is also used as a flag to indicate moving deeper into (or opening) the menu tree
             this.toMenu = this.defaultMenu.name;
 
             // Set the state as "active" so that input messages are ignored
             this.state = menuDefs.EMTS_ACTIVE;
 
-            // Get the menu in question that is transitioning out
-            this._menu = this.menuMap.get(this.toMenu);
-
             // Start the transition in
-            eventManager.dispatchEvent( menuDefs.EME_MENU_TRANS_IN, menuDefs.ETC_BEGIN, this._menu );
+            eventManager.dispatchEvent( menuDefs.EME_MENU_TRANS_IN, menuDefs.ETC_BEGIN, this.defaultMenu );
         }
         else
         {
             // If this isn't the root menu, start the transition out
-            if( this.menuPathAry[this.menuPathAry.length-1] != this.rootMenu )
+            if( this.menuPathAry.at(-1) !== this.rootMenu )
             {
                 // Set the state as "active" so that input messages are ignored
                 this.state = menuDefs.EMTS_ACTIVE;
 
-                // Get the menu in question that is transitioning out
-                this._menu = this.menuPathAry[this.menuPathAry.length-1];
-
-                // Start the transition out
-                eventManager.dispatchEvent( menuDefs.EME_MENU_TRANS_OUT, menuDefs.ETC_BEGIN, this._menu );
+                // Start the transition out of the menu on top of the path
+                eventManager.dispatchEvent( menuDefs.EME_MENU_TRANS_OUT, menuDefs.ETC_BEGIN, this.menuPathAry.at(-1) );
             }
         }
     }
@@ -267,8 +253,7 @@ export class MenuTree
     //
     onEscape( event )
     {
-        this._nameStr = event.arg[0];
-        if( this.menuPathAry.length || ((this._nameStr !== null) && (this._nameStr === this.name)))
+        if( this.menuPathAry.length || (event.arg[0] === this.name) )
         {
             this.transitionMenu();
         }
@@ -279,8 +264,7 @@ export class MenuTree
     //
     onToggle( event )
     {
-        this._nameStr = event.arg[0];
-        if( this.menuPathAry.length || ((this._nameStr !== null) && (this._nameStr === this.name)))
+        if( this.menuPathAry.length || (event.arg[0] === this.name) )
         {
             // Toggle "on" only works when there is no root menu
             if( this.rootMenu === undefined )
@@ -291,9 +275,9 @@ export class MenuTree
                 // The current menu will then be used for the transitions out
                 if( this.menuPathAry.length > 1 )
                 {
-                    this._curMenu = this.menuPathAry[this.menuPathAry.length-1];
+                    let curMenu = this.menuPathAry.at(-1);
                     this.menuPathAry.length = 0;
-                    this.menuPathAry.push( this._curMenu );
+                    this.menuPathAry.push( curMenu );
                 }
             }
             else
@@ -305,10 +289,10 @@ export class MenuTree
                 // The current menu will then be used for the transitions out
                 if( this.menuPathAry.length > 2 )
                 {
-                    this._curMenu = this.menuPathAry[this.menuPathAry.length-1];
+                    let curMenu = this.menuPathAry.at(-1);
                     this.menuPathAry.length = 0;
                     this.menuPathAry.push( this.rootMenu );
-                    this.menuPathAry.push( this._curMenu );
+                    this.menuPathAry.push( curMenu );
                 }
             }
         }
@@ -319,8 +303,8 @@ export class MenuTree
     //
     onBack( /*event*/ )
     {
-        // Going back one require there to be a active menu that is not root
-        if( this.menuPathAry.length && (this.menuPathAry[this.menuPathAry.length-1] != this.rootMenu) )
+        // Going back one requires there to be an active menu that is not root
+        if( this.menuPathAry.length && (this.menuPathAry.at(-1) !== this.rootMenu) )
         {
             this.transitionMenu();
         }
@@ -331,8 +315,7 @@ export class MenuTree
     //
     onToTree( event )
     {
-        this._nameStr = event.arg[0];
-        if( (this._nameStr !== null) && (this._nameStr === this.name) )
+        if( event.arg[0] === this.name )
         {
             // Only works when there is no root menu
             if( this.rootMenu === undefined )
@@ -345,27 +328,24 @@ export class MenuTree
     //
     onToMenu( event )
     {
-        // Going to a menu require there to be a active menu
+        // Going to a menu requires there to be an active menu
         // and the calling control is on a menu on this tree
         if( this.menuPathAry.length && 
-            (this.menuPathAry[this.menuPathAry.length-1].getActiveControl() == event.arg[1]) )
+            (this.menuPathAry.at(-1).getActiveControl() === event.arg[1]) )
         {
+            // Do a sanity check to make sure the menu exists
+            if( this.menuMap.get( event.arg[0] ) === undefined )
+                throw new Error( `Menu does not exist! (${event.arg[0]}).` );
+
             // Set the state as "active" so that input messages are ignored
             this.state = menuDefs.EMTS_ACTIVE;
 
             // Get the name of the menu we are transitioning to
-            // This is also used as a flag to indicate moving deaper into the menu tree
+            // This is also used as a flag to indicate moving deeper into the menu tree
             this.toMenu = event.arg[0];
 
-            // Do a sanity check to make sure the menu exists
-            if( this.menuMap.get(this.toMenu) === undefined )
-                throw new Error( `Menu does not exist! (${this.toMenu}).` );
-
-            // Get the menu that is transitioning out
-            this._menu = this.menuPathAry[this.menuPathAry.length-1];
-
-            // Start the transition out
-            eventManager.dispatchEvent( menuDefs.EME_MENU_TRANS_OUT, menuDefs.ETC_BEGIN, this._menu );
+            // Start the transition out of the menu on top of the path
+            eventManager.dispatchEvent( menuDefs.EME_MENU_TRANS_OUT, menuDefs.ETC_BEGIN, this.menuPathAry.at(-1) );
         }
     }
     
@@ -378,23 +358,18 @@ export class MenuTree
         {
             if( this.toMenu.length )
             {
-                this._menu = this.menuMap.get(this.toMenu);
-                this.menuPathAry.push( this._menu );
-                eventManager.dispatchEvent( menuDefs.EME_MENU_TRANS_IN, menuDefs.ETC_BEGIN, this._menu );
+                let menu = this.menuMap.get( this.toMenu );
+                this.menuPathAry.push( menu );
+                eventManager.dispatchEvent( menuDefs.EME_MENU_TRANS_IN, menuDefs.ETC_BEGIN, menu );
             }
-            else if( this.menuPathAry.length && (this.menuPathAry[this.menuPathAry.length-1] !== this.rootMenu) )
+            else if( this.menuPathAry.length && (this.menuPathAry.at(-1) !== this.rootMenu) )
             {
                 // Pop it off the array because this menu is done
-                this._menu = genFunc.removeAt(this.menuPathAry, this.menuPathAry.length-1);
-                
-                // Do a full reset on all the controls
-                this._menu.reset();
+                // and do a full reset on all its controls
+                this.menuPathAry.pop().reset();
 
                 if( this.menuPathAry.length )
-                {
-                    this._menu = this.menuPathAry[this.menuPathAry.length-1];
-                    eventManager.dispatchEvent( menuDefs.EME_MENU_TRANS_IN, menuDefs.ETC_BEGIN, this._menu );
-                }
+                    eventManager.dispatchEvent( menuDefs.EME_MENU_TRANS_IN, menuDefs.ETC_BEGIN, this.menuPathAry.at(-1) );
             }
 
             // Normally, after one menu transitions out, the next menu transitions in
@@ -411,8 +386,8 @@ export class MenuTree
     {
         if( event.arg[0] === menuDefs.ETC_END )
         {
-            // m_toMenu is also used as a flag to indicate moving up the menu tree
-            // When moving up the menu tree, activate the first control on the menu
+            // toMenu is also used as a flag to indicate moving deeper into (or opening) the menu tree
+            // When moving deeper into the menu tree, activate the first control on the menu
             // When backing out of the menu tree, activate the last control used
             eventManager.dispatchEvent( menuDefs.EME_MENU_SET_ACTIVE_CONTROL, 
                 (this.toMenu.length === 0) ? menuDefs.EAC_LAST_ACTIVE_CONTROL : menuDefs.EAC_FIRST_ACTIVE_CONTROL );
@@ -433,7 +408,7 @@ export class MenuTree
         if( this.menuPathAry.length === 0 )
             throw new Error( 'There is no active menu!' );
 
-        return this.menuPathAry[this.menuPathAry.length-1];
+        return this.menuPathAry.at(-1);
     }
     
     // 
@@ -444,7 +419,7 @@ export class MenuTree
         if( this.menuPathAry.length === 0 )
             throw new Error( 'There is no active menu!' );
 
-        return this.menuPathAry[this.menuPathAry.length-1].getScrollParam( msg );
+        return this.menuPathAry.at(-1).getScrollParam( msg );
     }
     
     // 
@@ -460,5 +435,4 @@ export class MenuTree
 
         return false;
     }
-    
 }

@@ -22,18 +22,18 @@ export class UISubControl extends UIControl
         
         this.type = uiControlDefs.ECT_SUB_CONTROL;
         
-        // Arry of sub-controls
+        // Array of sub-controls
         this.subControlAry = [];
 
         // Array list of navigation nodes
         this.controlNodeAry = [];
 
         // Current active node
-        // NOTE: This variable does not own it's pointers.
+        // NOTE: This variable does not own its pointers.
         this.activeNode = null;
 
         // A sub control is a container for other controls so normally
-        // it doesn't respont to select messages. There can be a case
+        // it doesn't respond to select messages. There can be a case
         // where this control needs to respond.
         this.respondsToSelectMsg = false;
     }
@@ -43,11 +43,11 @@ export class UISubControl extends UIControl
     //
     loadControlFromNode( node )
     {
-        // Have the parent load it's stuff
+        // Have the parent load its stuff
         super.loadControlFromNode( node );
 
-        // Get the sub-control settings
-        let subControlSettingsNode = node.getElementsByTagName( 'subControlSettings' );
+        // Get the sub-control settings. Only this control's own nodes, not those of its sub controls.
+        let subControlSettingsNode = node.querySelectorAll( ':scope > subControlSettings' );
         if( subControlSettingsNode.length )
         {
             // Does this sub control respond to select? The default is false.
@@ -56,14 +56,18 @@ export class UISubControl extends UIControl
                 this.respondsToSelectMsg = true;
         }
 
-        // Get the menu controls node
-        let controlListNode = node.getElementsByTagName( 'subControlList' );
+        // Get the sub controls node
+        let controlListNode = node.querySelectorAll( ':scope > subControlList' );
         if( controlListNode.length )
         {
             // map to help setup the node pointers
             let navNodeMap = new Map;
+
+            // Each sub control's navigation node, null when it has no name
+            let navNodeAry = [];
             
-            let controlNode = controlListNode[0].getElementsByTagName( 'control' );
+            // Only the list's own controls, not the controls of an inline sub control
+            let controlNode = controlListNode[0].querySelectorAll( ':scope > control' );
 
             for( let i = 0; i < controlNode.length; ++i )
             {
@@ -73,23 +77,23 @@ export class UISubControl extends UIControl
                 this.subControlAry.push( control );
 
                 // Does this control have a name then create a node and add it to the map
+                let navNode = null;
                 if( control.name )
                 {
-                    // Add a node to the vector with it's control
-                    let navNode = new UIControlNavNode( control );
+                    // Add a node to the array with its control
+                    navNode = new UIControlNavNode( control );
                     this.controlNodeAry.push( navNode );
 
                     // Map of menu control nodes
                     navNodeMap.set( control.name, navNode );
                 }
+
+                navNodeAry.push( navNode );
             }
 
             // Find the reference nodes
-            if( navNodeMap.size > 0 )
-            {
-                for( let i = 0; i < controlNode.length; ++i )
-                    this.findNodes( controlNode[i], i, navNodeMap );
-            }
+            for( let i = 0; i < controlNode.length; ++i )
+                this.findNodes( controlNode[i], navNodeAry[i], navNodeMap );
         }
     }
 
@@ -112,37 +116,42 @@ export class UISubControl extends UIControl
     {
         super.cleanUp();
 
-        // Init all controls
+        // Clean up all controls
         for( let i = 0; i < this.subControlAry.length; ++i )
             this.subControlAry[i].cleanUp();
     }
 
     // 
-    //  DESC: Find the reference nodes
+    //  DESC: Link the sub control's navigation node to the nodes its <navigate> names
     //
-    findNodes( node, nodeIndex, navNodeMap )
+    findNodes( node, ctrlNavNode, navNodeMap )
     {
-        let navNode = node.getElementsByTagName( 'navigate' );
+        // Only the sub control's own <navigate>, not one of a control inside it
+        let navNode = node.querySelectorAll( ':scope > navigate' );
         if( navNode.length )
         {
-            this.setNodes( navNode, nodeIndex, 'up',    defs.ENAV_NODE_UP,    navNodeMap );
-            this.setNodes( navNode, nodeIndex, 'down',  defs.ENAV_NODE_DOWN,  navNodeMap );
-            this.setNodes( navNode, nodeIndex, 'left',  defs.ENAV_NODE_LEFT,  navNodeMap );
-            this.setNodes( navNode, nodeIndex, 'right', defs.ENAV_NODE_RIGHT, navNodeMap );
+            // Only named controls have a navigation node
+            if( ctrlNavNode === null )
+                throw new Error( `Sub control needs a name to navigate! (control "${this.name}")` );
+
+            this.setNodes( navNode, ctrlNavNode, 'up',    defs.ENAV_NODE_UP,    navNodeMap );
+            this.setNodes( navNode, ctrlNavNode, 'down',  defs.ENAV_NODE_DOWN,  navNodeMap );
+            this.setNodes( navNode, ctrlNavNode, 'left',  defs.ENAV_NODE_LEFT,  navNodeMap );
+            this.setNodes( navNode, ctrlNavNode, 'right', defs.ENAV_NODE_RIGHT, navNodeMap );
         }
     }
 
     // 
-    //  DESC: Find the reference nodes
+    //  DESC: Link one direction of the navigation node
     //
-    setNodes( node, nodeIndex, attrStr, navId, navNodeMap )
+    setNodes( node, ctrlNavNode, attrStr, navId, navNodeMap )
     {
         let attr = node[0].getAttribute( attrStr );
         if( attr )
         {
             let ctrlNode = navNodeMap.get( attr );
             if( ctrlNode !== undefined )
-                this.controlNodeAry[nodeIndex].setNode( navId, ctrlNode );
+                ctrlNavNode.setNode( navId, ctrlNode );
             else
                 throw new Error( `Control node doesn't exist! (${attr}) in control "${this.name}"` );
         }
@@ -210,7 +219,7 @@ export class UISubControl extends UIControl
                 {
                     this.onDownAction( event );
                 }
-                if( event.type === menuDefs.EME_MENU_LEFT_ACTION )
+                else if( event.type === menuDefs.EME_MENU_LEFT_ACTION )
                 {
                     this.onLeftAction( event );
                 }
@@ -299,7 +308,7 @@ export class UISubControl extends UIControl
     }
 
     // 
-    //  DESC: Handle OnUpScroll message
+    //  DESC: Handle OnDownScroll message
     //
     onDownScroll( /*event*/ )
     {
@@ -307,7 +316,7 @@ export class UISubControl extends UIControl
     }
 
     // 
-    //  DESC: Handle OnRightScroll message
+    //  DESC: Handle OnLeftScroll message
     //
     onLeftScroll( /*event*/ )
     {
@@ -346,26 +355,26 @@ export class UISubControl extends UIControl
     {
         if( this.activeNode !== null )
         {
-            this._navNode = this.activeNode;
+            let navNode = this.activeNode;
 
             // Visit at most as many nodes as this control has. When every control in a
             // navigation loop is disabled, the loop would otherwise never end.
             for( let i = 0; i < this.controlNodeAry.length; ++i )
             {
-                this._navNode = this._navNode.getNode( navNodeAction );
+                navNode = navNode.getNode( navNodeAction );
                 
-                if( this._navNode === null )
+                if( navNode === null )
                 {
                     break;
                 }
-                else if( !this._navNode.uiControl.isDisabled() )
+                else if( !navNode.uiControl.isDisabled() )
                 {
-                    this.activeNode = this._navNode;
+                    this.activeNode = navNode;
 
                     eventManager.dispatchEvent(
                         menuDefs.EME_MENU_CONTROL_STATE_CHANGE,
                         uiControlDefs.ECS_ACTIVE,
-                        this._navNode.uiControl );
+                        navNode.uiControl );
 
                     break;
                 }
@@ -384,17 +393,17 @@ export class UISubControl extends UIControl
         }
         else
         {
-            this._state = event.arg[defs.EMSC_STATE];
+            let state = event.arg[defs.EMSC_STATE];
 
-            this._control = this.findSubControlByRef( event.arg[defs.EMSC_CONTROL] );
+            let control = this.findSubControlByRef( event.arg[defs.EMSC_CONTROL] );
 
             // Restart the active state of the sub control if something
             // changed in the child controls or their children controls
-            if( (this._state === uiControlDefs.ECS_ACTIVE) && (this._control !== null) )
+            if( (state === uiControlDefs.ECS_ACTIVE) && (control !== null) )
             {
-                if( this._control.state != this._state )
+                if( control.state !== state )
                 {
-                    this.setState(this._state, true);
+                    this.setState( state, true );
 
                     this.resetSpriteScript();
 
@@ -402,7 +411,7 @@ export class UISubControl extends UIControl
                 }
             }
             // The sub control doesn't respond to selected message
-            else if( this._state < uiControlDefs.ECS_SELECT )
+            else if( state < uiControlDefs.ECS_SELECT )
                 super.onStateChange( event );
         }
     }
@@ -423,15 +432,15 @@ export class UISubControl extends UIControl
     //
     onMouseMove( event )
     {
-        this._result = super.onMouseMove( event );
+        let result = super.onMouseMove( event );
 
-        this._found = this.onSubControlMouseMove( event );
+        let found = this.onSubControlMouseMove( event );
 
         // If the sub control is not found, deactivate them
-        if( this._result && !this._found )
+        if( result && !found )
             this.deactivateSubControl();
 
-        return this._result || this._found;
+        return result || found;
     }
 
     // 
@@ -439,12 +448,11 @@ export class UISubControl extends UIControl
     //
     onSubControlMouseMove( event )
     {
-        this._result1 = false;
+        for( let i = 0; i < this.subControlAry.length; ++i )
+            if( this.subControlAry[i].onMouseMove( event ) )
+                return true;
 
-        for( let i = 0; i < this.subControlAry.length && !this._result1; ++i )
-            this._result1 = this.subControlAry[i].onMouseMove( event );
-
-        return this._result1;
+        return false;
     }
 
     // 
@@ -471,22 +479,22 @@ export class UISubControl extends UIControl
     //
     findControlByName( name )
     {
-        this._ctrl1 = super.findControlByName( name );
+        let ctrl = super.findControlByName( name );
 
-        if( this._ctrl1 === null )
-            this._ctrl1 = this.findSubControlByName( name );
+        if( ctrl === null )
+            ctrl = this.findSubControlByName( name );
 
-        return this._ctrl1;
+        return ctrl;
     }
 
     findControlByRef( control )
     {
-        this._ctrl2 = super.findControlByRef( control );
+        let ctrl = super.findControlByRef( control );
 
-        if( this._ctrl2 === null )
-            this._ctrl2 = this.findSubControlByRef( control );
+        if( ctrl === null )
+            ctrl = this.findSubControlByRef( control );
 
-        return this._ctrl2;
+        return ctrl;
     }
 
     // 
@@ -494,22 +502,26 @@ export class UISubControl extends UIControl
     //
     findSubControlByName( name )
     {
-        this._ctrl3 = null;
+        for( let i = 0; i < this.subControlAry.length; ++i )
+        {
+            let ctrl = this.subControlAry[i].findControlByName( name );
+            if( ctrl !== null )
+                return ctrl;
+        }
 
-        for( let i = 0; i < this.subControlAry.length && !this._ctrl3; ++i )
-            this._ctrl3 = this.subControlAry[i].findControlByName( name );
-
-        return this._ctrl3;
+        return null;
     }
 
     findSubControlByRef( control )
     {
-        this._ctrl4 = null;
+        for( let i = 0; i < this.subControlAry.length; ++i )
+        {
+            let ctrl = this.subControlAry[i].findControlByRef( control );
+            if( ctrl !== null )
+                return ctrl;
+        }
 
-        for( let i = 0; i < this.subControlAry.length && !this._ctrl4; ++i )
-            this._ctrl4 = this.subControlAry[i].findControlByRef( control );
-
-        return this._ctrl4;
+        return null;
     }
 
     // 
@@ -520,15 +532,15 @@ export class UISubControl extends UIControl
     {
         if( super.activateFirstInactiveControl() )
         {
-            this._found = false;
+            let found = false;
 
             for( let i = 0; i < this.controlNodeAry.length; ++i )
             {
-                if( !this._found && this.controlNodeAry[i].uiControl.activateFirstInactiveControl() )
+                if( !found && this.controlNodeAry[i].uiControl.activateFirstInactiveControl() )
                 {
                     this.activeNode = this.controlNodeAry[i];
 
-                    this._found = true;
+                    found = true;
                 }
                 else
                 {
@@ -613,20 +625,11 @@ export class UISubControl extends UIControl
     //
     getActiveControl()
     {
-        this._result = null;
-
-        if( this.respondsToSelectMsg )
-            this._result = this;
-
+        // An active sub control comes first
         for( let i = 0; i < this.subControlAry.length; ++i )
-        {
             if( this.subControlAry[i].state > uiControlDefs.ECS_INACTIVE )
-            {
-                this._result = this.subControlAry[i].getActiveControl();
-                break;
-            }
-        }
+                return this.subControlAry[i].getActiveControl();
         
-        return this._result;
+        return this.respondsToSelectMsg ? this : null;
     }
 }

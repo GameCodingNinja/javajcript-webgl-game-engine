@@ -15,7 +15,7 @@ import * as uiControlDefs from '../gui/uicontroldefs';
 import * as menuDefs from '../gui/menudefs';
 import * as defs from '../common/defs';
 
-var globalMatrix = new Matrix
+var gTempMatrix = new Matrix;
 
 export class UISlider extends UISubControl
 {
@@ -70,12 +70,12 @@ export class UISlider extends UISubControl
     {
         super.loadFromNode( node );
 
-        // Get the slider specific settings
-        let settingsNode = node.getElementsByTagName( 'settings' );
+        // Get the slider specific settings. Only the slider's own node, not one from its button.
+        let settingsNode = node.querySelectorAll( ':scope > settings' );
         if( settingsNode.length )
         {
             let attr = settingsNode[0].getAttribute( 'orientation' );
-            if( attr && (attr === 'VERT') )
+            if( attr === 'VERT' )
                 this.orientation = defs.EO_VERTICAL;
 
             attr = settingsNode[0].getAttribute( 'minValue' );
@@ -94,8 +94,7 @@ export class UISlider extends UISubControl
             if( attr )
                 this.curValue = Number(attr);
 
-            attr = settingsNode[0].getAttribute( 'displayValueAsInt' );
-            if( attr && (attr === 'true') )
+            if( settingsNode[0].getAttribute( 'displayValueAsInt' ) === 'true' )
                 this.displayValueAsInt = true;
 
             attr = settingsNode[0].getAttribute( 'displayValueDecimalPlaces' );
@@ -109,7 +108,7 @@ export class UISlider extends UISubControl
     //
     loadControlFromNode( node )
     {
-        // Have the parent load it's stuff
+        // Have the parent load its stuff
         super.loadControlFromNode( node );
 
         // The first sub control is the slider button
@@ -119,14 +118,18 @@ export class UISlider extends UISubControl
         // Get the position of the slider button as the default position
         this.defaultPos.copy( this.subControlAry[0].pos );
 
-        // Get the slider specific settings
-        let settingsNode = node.getElementsByTagName( 'settings' );
+        // Get the slider specific settings. Only the slider's own node, not one from its button.
+        let settingsNode = node.querySelectorAll( ':scope > settings' );
         if( settingsNode.length )
         {
             let attr = settingsNode[0].getAttribute( 'maxTravelDistPixels' );
             if( attr )
                 this.travelDistPixels = Number(attr);
         }
+
+        // Positioning the button and dragging it both divide by the travel distance
+        if( !(this.travelDistPixels > 0) )
+            throw new Error( `Slider needs a maxTravelDistPixels greater than 0 in its <settings>! (${this.name})` );
     }
 
     // 
@@ -140,66 +143,38 @@ export class UISlider extends UISubControl
     }
 
     // 
-    //  DESC: Handle OnUpAction message
+    //  DESC: Handle the up, down, left and right action messages
     //
     onUpAction( event )
     {
-        if( this.orientation == defs.EO_VERTICAL )
-        {
-            // Handle the slider change
-            if( event.arg[0] === defs.EAP_DOWN )
-                this.handleSliderChange( -this.incValue, true );
-                
-            else if( event.arg[0] === defs.EAP_UP )
-                // Prepare script function associated with handling this game event
-                this.prepareControlScript( uiControlDefs.ECS_EXECUTE );
-        }
+        this.onSliderAction( event, defs.EO_VERTICAL, -this.incValue );
     }
 
-    // 
-    //  DESC: Handle OnDownAction message
-    //
     onDownAction( event )
     {
-        if( this.orientation == defs.EO_VERTICAL )
-        {
-            // Handle the slider change
-            if( event.arg[0] === defs.EAP_DOWN )
-                this.handleSliderChange( this.incValue, true );
-
-            else if( event.arg[0] === defs.EAP_UP )
-                // Prepare script function associated with handling this game event
-                this.prepareControlScript( uiControlDefs.ECS_EXECUTE );
-        }
+        this.onSliderAction( event, defs.EO_VERTICAL, this.incValue );
     }
 
-    // 
-    //  DESC: Handle OnLeftAction message
-    //
     onLeftAction( event )
     {
-        if( this.orientation == defs.EO_HORIZONTAL )
-        {
-            // Handle the slider change
-            if( event.arg[0] === defs.EAP_DOWN )
-                this.handleSliderChange( -this.incValue, true );
+        this.onSliderAction( event, defs.EO_HORIZONTAL, -this.incValue );
+    }
 
-            else if( event.arg[0] === defs.EAP_UP )
-                // Prepare script function associated with handling this game event
-                this.prepareControlScript( uiControlDefs.ECS_EXECUTE );
-        }
+    onRightAction( event )
+    {
+        this.onSliderAction( event, defs.EO_HORIZONTAL, this.incValue );
     }
 
     // 
-    //  DESC: Handle OnRightAction message
+    //  DESC: Handle an action in this slider's orientation: move it on the press, execute on the release
     //
-    onRightAction( event )
+    onSliderAction( event, orientation, value )
     {
-        if( this.orientation == defs.EO_HORIZONTAL )
+        if( this.orientation === orientation )
         {
             // Handle the slider change
             if( event.arg[0] === defs.EAP_DOWN )
-                this.handleSliderChange( this.incValue, true );
+                this.handleSliderChange( value, true );
 
             else if( event.arg[0] === defs.EAP_UP )
                 // Prepare script function associated with handling this game event
@@ -212,7 +187,7 @@ export class UISlider extends UISubControl
     //
     onUpScroll( /*event*/ )
     {
-        if( this.orientation == defs.EO_VERTICAL )
+        if( this.orientation === defs.EO_VERTICAL )
             this.handleSliderChange( -this.incValue );
     }
 
@@ -221,16 +196,16 @@ export class UISlider extends UISubControl
     //
     onDownScroll( /*event*/ )
     {
-        if( this.orientation == defs.EO_VERTICAL )
+        if( this.orientation === defs.EO_VERTICAL )
             this.handleSliderChange( this.incValue );
     }
 
     // 
-    //  DESC: Handle OnRightScroll message
+    //  DESC: Handle OnLeftScroll message
     //
     onLeftScroll( /*event*/ )
     {
-        if( this.orientation == defs.EO_HORIZONTAL )
+        if( this.orientation === defs.EO_HORIZONTAL )
             this.handleSliderChange( -this.incValue );
     }
 
@@ -239,7 +214,7 @@ export class UISlider extends UISubControl
     //
     onRightScroll( /*event*/ )
     {
-        if( this.orientation == defs.EO_HORIZONTAL )
+        if( this.orientation === defs.EO_HORIZONTAL )
             this.handleSliderChange( this.incValue );
     }
 
@@ -248,28 +223,39 @@ export class UISlider extends UISubControl
     //
     onMouseMove( event )
     {
-        this._result = super.onMouseMove( event );
+        let result = super.onMouseMove( event );
 
         if( this.isActive() && (this.pressType === defs.EAP_DOWN) )
         {
-            globalMatrix.initilizeMatrix();
-            globalMatrix.mergeMatrix( this.matrix.matrix );
-            globalMatrix.mergeMatrix( menuManager.camera.matrix.matrix );
-            globalMatrix.scaleFromValue( settings.orthoAspectRatio.h );
-
             // Move by the change in the mouse position, like the click does. The movement values
             // of the event aren't used: their units differ between browsers and the touch bridge.
-            // (1.0 / this.matrix.matrix[]) handles the scaling of the control
             if( this.orientation === defs.EO_HORIZONTAL )
-                this.incSliderMovePos( (event.gameAdjustedMouseX - this.dragMouseX) * (1.0 / globalMatrix.matrix[0]) );
+                this.incSliderMovePos( (event.gameAdjustedMouseX - this.dragMouseX) * this.getPixelScale() );
             else
-                this.incSliderMovePos( (event.gameAdjustedMouseY - this.dragMouseY) * (1.0 / globalMatrix.matrix[5]) );
+                this.incSliderMovePos( (event.gameAdjustedMouseY - this.dragMouseY) * this.getPixelScale() );
 
             this.dragMouseX = event.gameAdjustedMouseX;
             this.dragMouseY = event.gameAdjustedMouseY;
         }
 
-        return this._result;
+        return result;
+    }
+
+    // 
+    //  DESC: Get the factor that converts a mouse distance on the screen into slider pixels
+    //        along the slider's orientation. It handles the scaling of the control.
+    //
+    getPixelScale()
+    {
+        gTempMatrix.initilizeMatrix();
+        gTempMatrix.mergeMatrix( this.matrix.matrix );
+        gTempMatrix.mergeMatrix( menuManager.camera.matrix.matrix );
+        gTempMatrix.scaleFromValue( settings.orthoAspectRatio.h );
+
+        if( this.orientation === defs.EO_HORIZONTAL )
+            return 1.0 / gTempMatrix.matrix[0];
+
+        return 1.0 / gTempMatrix.matrix[5];
     }
 
     // 
@@ -277,11 +263,11 @@ export class UISlider extends UISubControl
     //
     handleSelectAction( event )
     {
-        this._result = this.isActive() &&
+        let result = this.isActive() &&
                      (event.arg[defs.ESMA_DEVICE_TYPE] === defs.MOUSE) &&
                      this.isPointInControl( event.arg[defs.ESMA_MOUSE_X], event.arg[defs.ESMA_MOUSE_Y] );
              
-        if( this._result && (event.arg[defs.ESMA_PRESS_TYPE] === this.mouseSelectType) )
+        if( result && (event.arg[defs.ESMA_PRESS_TYPE] === this.mouseSelectType) )
         {
             // Get the press type to know if we need to move the slider 
             // along with the mouse move
@@ -295,16 +281,11 @@ export class UISlider extends UISubControl
                 this.dragMouseX = event.arg[defs.ESMA_MOUSE_X];
                 this.dragMouseY = event.arg[defs.ESMA_MOUSE_Y];
 
-                globalMatrix.initilizeMatrix();
-                globalMatrix.mergeMatrix( this.matrix.matrix );
-                globalMatrix.mergeMatrix( menuManager.camera.matrix.matrix );
-                globalMatrix.scaleFromValue( settings.orthoAspectRatio.h );
-
-                // (1.0 / this.matrix.matrix[]) handles the scaling of the control
+                // Move the button to the click
                 if( this.orientation === defs.EO_HORIZONTAL )
-                    this.incSliderMovePos( (event.arg[defs.ESMA_MOUSE_X] - this.subControlAry[0].collisionCenter.x) * (1.0 / globalMatrix.matrix[0]) );
+                    this.incSliderMovePos( (event.arg[defs.ESMA_MOUSE_X] - this.subControlAry[0].collisionCenter.x) * this.getPixelScale() );
                 else
-                    this.incSliderMovePos( (event.arg[defs.ESMA_MOUSE_Y] - this.subControlAry[0].collisionCenter.y) * (1.0 / globalMatrix.matrix[5]) );
+                    this.incSliderMovePos( (event.arg[defs.ESMA_MOUSE_Y] - this.subControlAry[0].collisionCenter.y) * this.getPixelScale() );
             }
         }
         // The mouse was released after a press on the slider
@@ -316,7 +297,7 @@ export class UISlider extends UISubControl
             this.pressType = defs.EAP_IDLE;
         }
 
-        return this._result;
+        return result;
     }
 
     // 
@@ -372,7 +353,7 @@ export class UISlider extends UISubControl
     }
 
     // 
-    //  DESC: Set the slider inc value
+    //  DESC: Set the slider value
     //
     setSlider( value = 0 )
     {
@@ -383,7 +364,7 @@ export class UISlider extends UISubControl
     }
 
     // 
-    //  DESC: Set the slider inc value
+    //  DESC: Inc the slider value
     //
     incSlider( value = 0 )
     {
@@ -409,7 +390,7 @@ export class UISlider extends UISubControl
     //
     updateSlider()
     {
-        // Cap current value to it's range
+        // Cap current value to its range
         this.capSliderValue();
 
         // Set the position of the slider
@@ -419,16 +400,16 @@ export class UISlider extends UISubControl
         if( this.stringAry.length )
         {
             // Format for display - only update if value changed to reduce GC
+            let displayValue;
             if( this.displayValueAsInt )
-                this._displayValue = Math.trunc(this.curValue);
+                displayValue = Math.trunc(this.curValue);
             else
-                this._displayValue = this.curValue.toFixed(this.displayValueDecimalPlaces);
+                displayValue = this.curValue.toFixed(this.displayValueDecimalPlaces);
 
-            if( this._lastDisplayValue !== this._displayValue )
+            if( this._lastDisplayValue !== displayValue )
             {
-                this._lastDisplayValue = this._displayValue;
-                this._valueStr = this.stringAry[this.stringAry.length-1].replace(/%d/i, this._displayValue);
-                this.createFontString( this._valueStr );
+                this._lastDisplayValue = displayValue;
+                this.createFontString( this.stringAry[this.stringAry.length-1].replace(/%d/i, displayValue) );
             }
         }
     }
@@ -451,16 +432,17 @@ export class UISlider extends UISubControl
     //
     setSliderPos()
     {
-        if( Math.abs(this.maxValue) > 0.001 )
+        // No range (ex: a scroll box whose content fits) leaves the button where it is
+        if( (this.maxValue - this.minValue) > 0.001 )
         {
-            this._startPos = -(this.travelDistPixels / 2);
-            this._pixelsPerValue = this.travelDistPixels / (this.maxValue - this.minValue);
-            this._pos = this._startPos + (this._pixelsPerValue * (this.curValue - this.minValue));
+            let startPos = -(this.travelDistPixels / 2);
+            let pixelsPerValue = this.travelDistPixels / (this.maxValue - this.minValue);
+            let pos = startPos + (pixelsPerValue * (this.curValue - this.minValue));
 
             if( this.orientation === defs.EO_HORIZONTAL )
-                this.subControlAry[0].setPosXYZ( this.defaultPos.x + this._pos, this.defaultPos.y );
+                this.subControlAry[0].setPosXYZ( this.defaultPos.x + pos, this.defaultPos.y );
             else
-                this.subControlAry[0].setPosXYZ( this.defaultPos.x, this.defaultPos.y + -this._pos );
+                this.subControlAry[0].setPosXYZ( this.defaultPos.x, this.defaultPos.y + -pos );
         }
     }
 

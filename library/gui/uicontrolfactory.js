@@ -14,50 +14,36 @@ import { UIScrollBox } from './uiscrollbox';
 import { UIMeter } from './uimeter';
 import { UIProgressBar } from './uiprogressbar';
 
+// Control class of each controlType
+const gControlClassMap = new Map([
+    ['label',        UILabel],
+    ['button',       UIButton],
+    ['sub_control',  UISubControl],
+    ['button_list',  UIButtonList],
+    ['check_box',    UICheckBox],
+    ['slider',       UISlider],
+    ['scroll_box',   UIScrollBox],
+    ['meter',        UIMeter],
+    ['progress_bar', UIProgressBar]
+]);
+
 // 
 //  DESC: Create the control info from XML node
 //
 export function create( node, group )
 {
-    let control;
-
     // Get the control type. This is required
     let ctrlType = node.getAttribute( 'controlType' );
 
-    // New up the control with its respected control type
-    if( ctrlType === 'label' )
-        control = new UILabel( group );
-
-    else if( ctrlType === 'button' )
-        control = new UIButton( group );
-
-    else if( ctrlType === 'sub_control' )
-        control = new UISubControl( group );
-
-    else if( ctrlType === 'button_list' )
-        control = new UIButtonList( group );
-
-    else if( ctrlType === 'check_box' )
-        control = new UICheckBox( group );
-
-    else if( ctrlType === 'slider' )
-        control = new UISlider( group );
-
-    else if( ctrlType === 'scroll_box' )
-        control = new UIScrollBox( group );
-
-    else if( ctrlType === 'meter' )
-        control = new UIMeter( group );
-
-    else if( ctrlType === 'progress_bar' )
-        control = new UIProgressBar( group );
-
-    else
+    // New up the control with its respective control type
+    let ControlClass = gControlClassMap.get( ctrlType );
+    if( ControlClass === undefined )
         throw new Error( `UI Control not defined! (type: ${ctrlType}, name: ${node.getAttribute( 'name' )})` );
 
-    // Have the control load it's share
+    let control = new ControlClass( group );
+
+    // Have the control load its share
     control.loadFromNode( node );
 
     return control;
-
 }

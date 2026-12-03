@@ -28,6 +28,9 @@ var gDummyPoint = new Point;
 var gTempUIMatrix = new Matrix;
 var gTempUIQuad = new Quad;
 
+// Script id for each control state (uiControlDefs.ECS_*), indexed by the state
+var gScriptIdAry = ['null', 'transIn', 'transOut', 'disable', 'inactive', 'active', 'select', 'change', 'execute', 'event'];
+
 export class UIControl extends ControlBase
 {
     constructor( group )
@@ -83,21 +86,20 @@ export class UIControl extends ControlBase
             this.setDefaultState( attr );
 
         // Set if mouse selection is the down message
-        attr = xmlNode.getAttribute( 'mouseSelectDown' );
-        if( attr && (attr === 'true') )
+        if( xmlNode.getAttribute( 'mouseSelectDown' ) === 'true' )
             this.mouseSelectType = defs.EAP_DOWN;
 
-        // Setup the action
-        let actionNode = xmlNode.getElementsByTagName( 'action' );
+        // Setup the action. Only the control's own, not one from its sub controls.
+        let actionNode = xmlNode.querySelectorAll( ':scope > action' );
         if( actionNode.length )
         {
             // Set the action type
-            attr = actionNode[0].getAttribute( 'actionType' )
+            attr = actionNode[0].getAttribute( 'actionType' );
             if( attr )
                 this.setActionType( attr );
 
             // Set the execution action
-            attr = actionNode[0].getAttribute( 'executionAction' )
+            attr = actionNode[0].getAttribute( 'executionAction' );
             if( attr )
                 this.executionAction = attr;
         }
@@ -108,15 +110,17 @@ export class UIControl extends ControlBase
             this.scriptComponent.initScriptIds( scriptList[0] );
 
         // Load the scroll data from node. Only the control's own, not one from its sub controls.
-        let scrollParamNode = xmlNode.querySelectorAll( ':scope > scroll' );
-        if( scrollParamNode.length )
+        let scrollParamNode = xmlNode.querySelector( ':scope > scroll' );
+        if( scrollParamNode )
         {
             this.scrollParam = new ScrollParam;
             this.scrollParam.loadFromNode( scrollParamNode, this.name );
         }
 
-        // Get the size modifier info
-        this.sizeModifier = parseHelper.loadRect( xmlNode );
+        // Get the size modifier info. Only the control's own, not one from its sub controls.
+        let rectNode = xmlNode.querySelectorAll( ':scope > rect' );
+        if( rectNode.length )
+            this.sizeModifier = parseHelper.loadRectFromNode( rectNode[0] );
 
         // Init to the default state
         this.revertToDefaultState();
@@ -127,24 +131,23 @@ export class UIControl extends ControlBase
     //
     loadControlFromNode( xmlNode )
     {
-        // Get the list of object data associated with this button
-        let spriteNode = xmlNode.getElementsByTagName( 'sprite' );
-        if( spriteNode.length )
-        {
-            // This is to get around the fact that objects are passed by "copy of reference".
-            // This simulates passing an int by reference.
-            let fontSpriteCount = [0];
+        // Get the list of object data associated with this control. Only the control's own sprites,
+        // not those of its sub controls. A .ctrl file uses <spriteList>, an inline control <spriteLst>.
+        let spriteNode = xmlNode.querySelectorAll( ':scope > spriteList > sprite, :scope > spriteLst > sprite' );
 
-            // Load the sprite from node
-            for( let i = 0; i < spriteNode.length; ++i )
-                this.loadSpriteFromNode( spriteNode[i], fontSpriteCount );
-        }
+        // Index of the next control string to give to a font sprite
+        let stringIndex = 0;
+
+        // Load the sprite from node
+        for( let i = 0; i < spriteNode.length; ++i )
+            stringIndex = this.loadSpriteFromNode( spriteNode[i], stringIndex );
     }
 
     // 
     //  DESC: Load a sprite from an XML node
+    //        Returns the index of the next control string to give to a font sprite
     //
-    loadSpriteFromNode( xmlNode, fontSpriteCount )
+    loadSpriteFromNode( xmlNode, stringIndex )
     {
         // Get the type of object
         let objectName = xmlNode.getAttribute( 'objectName' );
@@ -160,10 +163,10 @@ export class UIControl extends ControlBase
         if( sprite.visualComponent.isFontSprite() )
         {
             // Set the font string to be created later
-            if( this.stringAry.length && (fontSpriteCount[0] < this.stringAry.length) && (sprite.visualComponent.fontData.fontString === '' ) )
+            if( (stringIndex < this.stringAry.length) && (sprite.visualComponent.fontData.fontString === '') )
             {
-                sprite.visualComponent.setFontString( this.stringAry[ fontSpriteCount[0] ] );
-                ++fontSpriteCount[0];
+                sprite.visualComponent.setFontString( this.stringAry[ stringIndex ] );
+                ++stringIndex;
             }
 
             // set the color if it is different
@@ -181,6 +184,8 @@ export class UIControl extends ControlBase
             if( height > this.size.h )
                 this.size.h = height;
         }
+
+        return stringIndex;
     }
 
     // 
@@ -197,18 +202,11 @@ export class UIControl extends ControlBase
     //
     isVisible()
     {
-        this._isVisible = false;
-
         for( let i = 0; i < this.spriteAry.length; ++i )
-        {
             if( this.spriteAry[i].isVisible() )
-            {
-                this._isVisible = true;
-                break;
-            }
-        }
+                return true;
         
-        return this._isVisible;
+        return false;
     }
 
     // 
@@ -227,10 +225,7 @@ export class UIControl extends ControlBase
     //
     transform( object = null )
     {
-        if( object )
-            super.transform( object );
-        else
-            super.transform();
+        super.transform( object );
 
         for( let i = 0; i < this.spriteAry.length; ++i )
             this.spriteAry[i].transform( this );
@@ -252,38 +247,35 @@ export class UIControl extends ControlBase
             gTempUIMatrix.invertY();
 
             // Get half the screen size to convert to screen coordinates
-            this._screenHalf = settings.displayRes_half;
+            let screenHalf = settings.displayRes_half;
 
-            // Create the rect of the control based on half it's size
-            this._halfwidth = this.size.w * 0.5;
-            this._halfHeight = this.size.h * 0.5;
+            // Create the rect of the control based on half its size
+            let halfWidth = this.size.w * 0.5;
+            let halfHeight = this.size.h * 0.5;
 
-            gTempUIQuad.point[0].x = -this._halfwidth + -this.sizeModifier.x1;
-            gTempUIQuad.point[0].y = -this._halfHeight + -this.sizeModifier.y1;
-            gTempUIQuad.point[1].x = this._halfwidth + this.sizeModifier.x2;
-            gTempUIQuad.point[1].y = -this._halfHeight + -this.sizeModifier.y1;
-            gTempUIQuad.point[2].x = this._halfwidth + this.sizeModifier.x2;
-            gTempUIQuad.point[2].y = this._halfHeight + this.sizeModifier.y2;
-            gTempUIQuad.point[3].x = -this._halfwidth + -this.sizeModifier.x1;
-            gTempUIQuad.point[3].y = this._halfHeight + this.sizeModifier.y2;
+            gTempUIQuad.point[0].x = -halfWidth + -this.sizeModifier.x1;
+            gTempUIQuad.point[0].y = -halfHeight + -this.sizeModifier.y1;
+            gTempUIQuad.point[1].x = halfWidth + this.sizeModifier.x2;
+            gTempUIQuad.point[1].y = -halfHeight + -this.sizeModifier.y1;
+            gTempUIQuad.point[2].x = halfWidth + this.sizeModifier.x2;
+            gTempUIQuad.point[2].y = halfHeight + this.sizeModifier.y2;
+            gTempUIQuad.point[3].x = -halfWidth + -this.sizeModifier.x1;
+            gTempUIQuad.point[3].y = halfHeight + this.sizeModifier.y2;
 
             gTempUIMatrix.transformQuad( this.collisionQuad, gTempUIQuad );
 
             // Convert the translated rect to screen coordinates
-            this.collisionQuad.point[0].x += this._screenHalf.w;
-            this.collisionQuad.point[0].y += this._screenHalf.h;
-            this.collisionQuad.point[1].x += this._screenHalf.w;
-            this.collisionQuad.point[1].y += this._screenHalf.h;
-            this.collisionQuad.point[2].x += this._screenHalf.w;
-            this.collisionQuad.point[2].y += this._screenHalf.h;
-            this.collisionQuad.point[3].x += this._screenHalf.w;
-            this.collisionQuad.point[3].y += this._screenHalf.h;
+            for( let i = 0; i < 4; ++i )
+            {
+                this.collisionQuad.point[i].x += screenHalf.w;
+                this.collisionQuad.point[i].y += screenHalf.h;
+            }
 
             gTempUIMatrix.transformPoint( this.collisionCenter, gDummyPoint );
 
             // Convert to screen coordinates
-            this.collisionCenter.x += this._screenHalf.w;
-            this.collisionCenter.y += this._screenHalf.h;
+            this.collisionCenter.x += screenHalf.w;
+            this.collisionCenter.y += screenHalf.h;
         }
     }
 
@@ -459,12 +451,8 @@ export class UIControl extends ControlBase
     //
     onMouseMove( event )
     {
-        this._result = false;
-
         if( !this.isDisabled() && this.isPointInControl( event.gameAdjustedMouseX, event.gameAdjustedMouseY ) )
         {
-            this._result = true;
-
             // Only send the message if it's not already active
             if( !this.isActive() )
             {
@@ -473,9 +461,11 @@ export class UIControl extends ControlBase
                     uiControlDefs.ECS_ACTIVE,
                     this );
             }
+
+            return true;
         }
 
-        return this._result;
+        return false;
     }
 
     // 
@@ -565,7 +555,7 @@ export class UIControl extends ControlBase
     }
 
     // 
-    //  DESC: Set the sprite's display based on it's current state
+    //  DESC: Set the sprites' display based on the control's current state
     //
     setDisplayState()
     {
@@ -574,7 +564,7 @@ export class UIControl extends ControlBase
     }
 
     // 
-    //  DESC: Set the sprite's display based on it's current state
+    //  DESC: Init the sprites (create the font strings) and prepare the prepareOnInit scripts
     //
     init()
     {
@@ -595,8 +585,7 @@ export class UIControl extends ControlBase
     //
     cleanUp()
     {
-        // Free the font VBO
-        // This allows for early VBO delete so that the menu manager can be freed from a thread
+        // Free the font VBOs
         for( let i = 0; i < this.spriteAry.length; ++i )
             this.spriteAry[i].cleanUp();
     }
@@ -606,28 +595,11 @@ export class UIControl extends ControlBase
     //
     prepareSpriteScriptFactoryFunction( controlState )
     {
-        let scriptId = "null";
-
-        switch( controlState )
-        {
-            case uiControlDefs.ECS_DISABLE:
-                scriptId = "disable";
-            break;
-
-            case uiControlDefs.ECS_INACTIVE:
-                scriptId = "inactive";
-            break;
-
-            case uiControlDefs.ECS_ACTIVE:
-                scriptId = "active";
-            break;
-
-            case uiControlDefs.ECS_SELECT:
-                scriptId = "select";
-            break;
-        }
-
-        this.prepareSpriteScript( scriptId );
+        // Sprites only have scripts for the display states
+        if( (controlState >= uiControlDefs.ECS_DISABLE) && (controlState <= uiControlDefs.ECS_SELECT) )
+            this.prepareSpriteScript( gScriptIdAry[controlState] );
+        else
+            this.prepareSpriteScript( 'null' );
     }
 
     // 
@@ -644,48 +616,9 @@ export class UIControl extends ControlBase
     //
     prepareControlScript( controlState, event )
     {
-        let scriptId = "null";
+        let scriptId = gScriptIdAry[controlState] || 'null';
 
-        switch( controlState )
-        {
-            case uiControlDefs.ECS_TRANS_IN:
-                scriptId = "transIn";
-            break;
-
-            case uiControlDefs.ECS_TRANS_OUT:
-                scriptId = "transOut";
-            break;
-
-            case uiControlDefs.ECS_DISABLE:
-                scriptId = "disable";
-            break;
-
-            case uiControlDefs.ECS_INACTIVE:
-                scriptId = "inactive";
-            break;
-
-            case uiControlDefs.ECS_ACTIVE:
-                scriptId = "active";
-            break;
-
-            case uiControlDefs.ECS_SELECT:
-                scriptId = "select";
-            break;
-
-            case uiControlDefs.ECS_CHANGE:
-                scriptId = "change";
-            break;
-
-            case uiControlDefs.ECS_EXECUTE:
-                scriptId = "execute";
-            break;
-
-            case uiControlDefs.ECS_EVENT:
-                scriptId = "event";
-            break;
-        }
-
-        if( controlState == uiControlDefs.ECS_EVENT )
+        if( controlState === uiControlDefs.ECS_EVENT )
             this.scriptComponent.prepare( scriptId, this, event );
         else
             this.scriptComponent.prepare( scriptId, this );
@@ -789,29 +722,27 @@ export class UIControl extends ControlBase
     {
         let fontString = fontStringOrIndex;
         if( typeof fontStringOrIndex !== 'string' )
-            fontString = this.stringAry[fontStringOrIndex]
+            fontString = this.stringAry[fontStringOrIndex];
 
-        let fontSpriteCounter = 0;
-
-        for( let i = 0; i < this.spriteAry.length; ++i )
-        {
-            if( this.spriteAry[i].visualComponent.isFontSprite() )
-            {
-                if( fontSpriteCounter === spriteIndex )
-                {
-                    this.spriteAry[i].visualComponent.createFontString( fontString );
-                    break;
-                }
-
-                ++fontSpriteCounter;
-            }
-        }
+        let sprite = this.getFontSprite( spriteIndex );
+        if( sprite )
+            sprite.visualComponent.createFontString( fontString );
     }
 
     // 
     //  DESC: Set the font string
     //
     setFontString( fontString, spriteIndex = 0 )
+    {
+        let sprite = this.getFontSprite( spriteIndex );
+        if( sprite )
+            sprite.visualComponent.setFontString( fontString );
+    }
+
+    // 
+    //  DESC: Get the font sprite at this index, counting only the font sprites. Null if there isn't one.
+    //
+    getFontSprite( spriteIndex )
     {
         let fontSpriteCounter = 0;
 
@@ -820,14 +751,13 @@ export class UIControl extends ControlBase
             if( this.spriteAry[i].visualComponent.isFontSprite() )
             {
                 if( fontSpriteCounter === spriteIndex )
-                {
-                    this.spriteAry[i].visualComponent.setFontString( fontString );
-                    break;
-                }
+                    return this.spriteAry[i];
 
                 ++fontSpriteCounter;
             }
         }
+
+        return null;
     }
 
     // 
@@ -887,7 +817,7 @@ export class UIControl extends ControlBase
 
     // 
     //  DESC: Get the pointer to the control if found
-    //  NOTE: These function is mainly for sub controls
+    //  NOTE: These functions are mainly for sub controls
     //
     findControlByName( name )
     {

@@ -118,7 +118,7 @@ export class SpriteSheet
         {
             for( let i = 0; i < rectNode.length; ++i )
             {
-                let rect = parseHelper.loadRectFromChild( rectNode[i] );
+                let rect = parseHelper.loadRectFromNode( rectNode[i] );
 
                 let size = new Size( rect.x2, rect.y2 );
 

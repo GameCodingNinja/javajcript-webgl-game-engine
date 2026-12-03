@@ -69,7 +69,7 @@ export class SoundCheckBox_execute
     //
     execute()
     {
-        settings.user.soundEnabled = this.control.toggleState == true ? 1 : 0;
+        settings.user.soundEnabled = this.control.toggleState ? 1 : 0;
         localStorage.set( 'userSettings', settings.user );
 
         let settingsMenu = menuManager.getMenu('settings_menu');
@@ -152,7 +152,7 @@ export class SoundEffectCheckBox_execute
     //
     execute()
     {
-        settings.user.soundEffectEnabled = this.control.toggleState == true ? 1 : 0;
+        settings.user.soundEffectEnabled = this.control.toggleState ? 1 : 0;
         localStorage.set( 'userSettings', settings.user );
 
         return true;
@@ -216,7 +216,7 @@ export class SoundMusicCheckBox_execute
     //
     execute()
     {
-        settings.user.soundMusicEnabled = this.control.toggleState == true ? 1 : 0;
+        settings.user.soundMusicEnabled = this.control.toggleState ? 1 : 0;
         localStorage.set( 'userSettings', settings.user );
 
         if( this.control.toggleState )
@@ -285,7 +285,7 @@ export class SoundDialogCheckBox_execute
     //
     execute()
     {
-        settings.user.soundDialogEnabled = this.control.toggleState == true ? 1 : 0;
+        settings.user.soundDialogEnabled = this.control.toggleState ? 1 : 0;
         localStorage.set( 'userSettings', settings.user );
 
         return true;
@@ -416,7 +416,7 @@ export class LeftHandedCheckBox_execute
     //
     execute()
     {
-        settings.user.leftHandedTouch = this.control.toggleState == true ? 1 : 0;
+        settings.user.leftHandedTouch = this.control.toggleState ? 1 : 0;
         localStorage.set( 'userSettings', settings.user );
 
         // Apply immediately so the swap takes effect without a restart

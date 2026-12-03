@@ -2,7 +2,8 @@
 // 
 //  FILE NAME: xmlparsehelper.js
 //  DESC:      General xml parse helper functions
-//             NOTE: Nonexistant attributes return null
+//             NOTE: Nonexistent attributes return null. The helpers that look for a child node
+//                   only read the node's own (direct) children, not those of nodes inside it.
 //
 
 "use strict";
@@ -52,156 +53,10 @@ export function loadVertex2d( xmlNode )
 }
 
 // 
-//  DESC: Load the position
+//  DESC: Load the x, y, z values of the node into a point
 //
-export function loadPosition( xmlNode )
+export function loadPoint( xmlNode, point = new Point )
 {
-    let positionNode = xmlNode.getElementsByTagName( 'position' );
-
-    if( positionNode.length )
-    {
-        let point = new Point;
-        
-        let attr = positionNode[0].getAttribute( 'x' );
-        if( attr )
-            point.x = Number( attr );
-        
-        attr = positionNode[0].getAttribute( 'y' );
-        if( attr )
-            point.y = Number( attr );
-        
-        attr = positionNode[0].getAttribute( 'z' );
-        if( attr )
-            point.z = Number( attr );
-        
-        return point;
-    }
-
-    return null;
-}
-
-// 
-//  DESC: Load the position
-//
-export function loadRotation( xmlNode )
-{
-    let rotationNode = xmlNode.getElementsByTagName( 'rotation' );
-
-    if( rotationNode.length )
-    {
-        let rotation = new Point;
-        
-        let attr = rotationNode[0].getAttribute( 'x' );
-        if( attr )
-            rotation.x = Number( attr );
-        
-        attr = rotationNode[0].getAttribute( 'y' );
-        if( attr )
-            rotation.y = Number( attr );
-        
-        attr = rotationNode[0].getAttribute( 'z' );
-        if( attr )
-            rotation.z = Number( attr );
-        
-        return rotation;
-    }
-
-    return null;
-}
-
-// 
-//  DESC: Load the scale
-//
-export function loadScale( xmlNode )
-{
-    let scaleNode = xmlNode.getElementsByTagName( 'scale' );
-
-    if( scaleNode.length )
-    {
-        let scale = new Point;
-        
-        let attr = scaleNode[0].getAttribute( 'x' );
-        if( attr )
-            scale.x = Number( attr );
-        
-        attr = scaleNode[0].getAttribute( 'y' );
-        if( attr )
-            scale.y = Number( attr );
-        
-        attr = scaleNode[0].getAttribute( 'z' );
-        if( attr )
-            scale.z = Number( attr );
-        
-        return scale;
-    }
-
-    return null;
-}
-
-// 
-//  DESC: Load the center position
-//
-export function loadCenterPos( xmlNode )
-{
-    let centerPosNode = xmlNode.getElementsByTagName( 'centerPos' );
-
-    if( centerPosNode.length )
-    {
-        let centerPos = new Point;
-        
-        let attr = centerPosNode[0].getAttribute( 'x' );
-        if( attr )
-            centerPos.x = Number( attr );
-        
-        attr = centerPosNode[0].getAttribute( 'y' );
-        if( attr )
-            centerPos.y = Number( attr );
-    
-        attr = centerPosNode[0].getAttribute( 'z' );
-        if( attr )
-            centerPos.z = Number( attr );
-        
-        return centerPos;
-    }
-
-    return null;
-}
-
-// 
-//  DESC: Load the generic x, y, z values
-//
-export function loadLine( xmlNode )
-{
-    let line = new Line;
-
-    let pointNode = xmlNode.getElementsByTagName( 'point' );
-    line.head = loadPoint( pointNode[0] );
-    line.tail = loadPoint( pointNode[1] );
-
-    return line;
-}
-
-// 
-//  DESC: Load the generic x, y, z values
-//
-export function loadPolygon( xmlNode )
-{
-    let polygon = new Polygon;
-
-    let pointNode = xmlNode.getElementsByTagName( 'point' );
-    for( let i = 0; i < pointNode.length; ++i )
-        polygon.pointAry.push( loadPoint( pointNode[i] ) );
-
-    return polygon;
-}
-
-// 
-//  DESC: Load the generic x, y, z values
-//
-export function loadPoint( xmlNode )
-{
-    let point = new Point;
-
     let attr = xmlNode.getAttribute('x');
     if( attr )
         point.x = Number( attr );
@@ -218,6 +73,80 @@ export function loadPoint( xmlNode )
 }
 
 // 
+//  DESC: Load the x, y, z values of the named child node. Null if there's no such child.
+//
+function loadChildPoint( xmlNode, tag )
+{
+    let childNode = xmlNode.querySelector( `:scope > ${tag}` );
+    
+    return childNode ? loadPoint( childNode ) : null;
+}
+
+// 
+//  DESC: Load the position
+//
+export function loadPosition( xmlNode )
+{
+    return loadChildPoint( xmlNode, 'position' );
+}
+
+// 
+//  DESC: Load the rotation
+//
+export function loadRotation( xmlNode )
+{
+    return loadChildPoint( xmlNode, 'rotation' );
+}
+
+// 
+//  DESC: Load the scale
+//
+export function loadScale( xmlNode )
+{
+    return loadChildPoint( xmlNode, 'scale' );
+}
+
+// 
+//  DESC: Load the center position
+//
+export function loadCenterPos( xmlNode )
+{
+    return loadChildPoint( xmlNode, 'centerPos' );
+}
+
+// 
+//  DESC: Load the line from its two <point> nodes
+//
+export function loadLine( xmlNode )
+{
+    let pointNode = xmlNode.querySelectorAll( ':scope > point' );
+    if( pointNode.length < 2 )
+        throw new Error( `A <line> needs two <point> nodes! (found ${pointNode.length})` );
+
+    let line = new Line;
+    line.head = loadPoint( pointNode[0] );
+    line.tail = loadPoint( pointNode[1] );
+
+    return line;
+}
+
+// 
+//  DESC: Load the polygon from its <point> nodes
+//
+export function loadPolygon( xmlNode )
+{
+    let pointNode = xmlNode.querySelectorAll( ':scope > point' );
+    if( pointNode.length < 3 )
+        throw new Error( `A <polygon> needs at least three <point> nodes! (found ${pointNode.length})` );
+
+    let polygon = new Polygon;
+    for( let i = 0; i < pointNode.length; ++i )
+        polygon.pointAry.push( loadPoint( pointNode[i] ) );
+
+    return polygon;
+}
+
+// 
 //  DESC: Load the color
 //
 export function loadColor( xmlNode, currentColor = null )
@@ -227,22 +156,22 @@ export function loadColor( xmlNode, currentColor = null )
     if( currentColor )
         color.copy( currentColor );
 
-    let colorNode = xmlNode.getElementsByTagName( 'color' );
-    if( colorNode.length )
+    let colorNode = xmlNode.querySelector( ':scope > color' );
+    if( colorNode )
     {
-        let attr = colorNode[0].getAttribute('r');
+        let attr = colorNode.getAttribute('r');
         if( attr )
             color.r = Number(attr);
 
-        attr = colorNode[0].getAttribute('g');
+        attr = colorNode.getAttribute('g');
         if( attr )
             color.g = Number(attr);
 
-        attr = colorNode[0].getAttribute('b');
+        attr = colorNode.getAttribute('b');
         if( attr )
             color.b = Number(attr);
 
-        attr = colorNode[0].getAttribute('a');
+        attr = colorNode.getAttribute('a');
         if( attr )
             color.a = Number(attr);
 
@@ -263,14 +192,14 @@ export function loadSize( xmlNode, currentSize = null )
     if( currentSize )
         size.copy( currentSize );
 
-    let sizeNode = xmlNode.getElementsByTagName( 'size' );
-    if( sizeNode.length )
+    let sizeNode = xmlNode.querySelector( ':scope > size' );
+    if( sizeNode )
     {
-        let attr = sizeNode[0].getAttribute('width');
+        let attr = sizeNode.getAttribute('width');
         if( attr )
             size.w = Number(attr);
 
-        attr = sizeNode[0].getAttribute('height');
+        attr = sizeNode.getAttribute('height');
         if( attr )
             size.h = Number(attr);
     }
@@ -279,37 +208,27 @@ export function loadSize( xmlNode, currentSize = null )
 }
 
 // 
-//  DESC: Load the rect
+//  DESC: Load the rect from a <rect> node
 //
-export function loadRect( xmlNode )
-{
-    let rectNode = xmlNode.getElementsByTagName( 'rect' );
-    
-    if( rectNode.length )
-        return loadRectFromChild( rectNode[0] );
-
-    return new Rect;
-}
-
-export function loadRectFromChild( xmlNode )
+export function loadRectFromNode( xmlNode )
 {
     let rect = new Rect;
     
     let attr = xmlNode.getAttribute('x1');
-        if( attr )
-            rect.x1 = Number(attr);
+    if( attr )
+        rect.x1 = Number(attr);
         
     attr = xmlNode.getAttribute('y1');
-        if( attr )
-            rect.y1 = Number(attr);
+    if( attr )
+        rect.y1 = Number(attr);
         
     attr = xmlNode.getAttribute('x2');
-        if( attr )
-            rect.x2 = Number(attr);
+    if( attr )
+        rect.x2 = Number(attr);
 
     attr = xmlNode.getAttribute('y2');
-        if( attr )
-            rect.y2 = Number(attr);
+    if( attr )
+        rect.y2 = Number(attr);
 
     return rect;
 }
@@ -332,6 +251,9 @@ export function loadHorzAlignment( xmlNode, aHorzAlign )
 
         else if( horzAlignAttr === 'right' )
             horzAlign = defs.EHA_HORZ_RIGHT;
+
+        else
+            console.warn( `Unknown horzAlign: "${horzAlignAttr}"` );
     }
 
     return horzAlign;
@@ -355,6 +277,9 @@ export function loadVertAlignment( xmlNode, aVertAlign )
 
         else if( vertAlignAttr === 'bottom' )
             vertAlign = defs.EVA_VERT_BOTTOM;
+
+        else
+            console.warn( `Unknown vertAlign: "${vertAlignAttr}"` );
     }
 
     return vertAlign;
@@ -365,60 +290,45 @@ export function loadVertAlignment( xmlNode, aVertAlign )
 //
 export function loadDynamicOffset( xmlNode )
 {
-    let dynamicOffsetNode = xmlNode.getElementsByTagName( 'dynamicOffset' );
+    let dynamicOffsetNode = xmlNode.querySelector( ':scope > dynamicOffset' );
 
-    if( dynamicOffsetNode.length )
+    if( dynamicOffsetNode )
     {
         let dynamicOffset = new DynamicOffset;
+        let attr;
         
-        let attr = dynamicOffsetNode[0].getAttribute('left');
-        if( attr )
+        // Horizontal offset: left, right or horzCenter, the first one found
+        if( (attr = dynamicOffsetNode.getAttribute('left')) )
         {
             dynamicOffset.add( defs.EDO_LEFT );
             dynamicOffset.setX( Number( attr ) );
         }
-        else
+        else if( (attr = dynamicOffsetNode.getAttribute('right')) )
         {
-            attr = dynamicOffsetNode[0].getAttribute('right');
-            if( attr )
-            {
-                dynamicOffset.add( defs.EDO_RIGHT );
-                dynamicOffset.setX( Number( attr ) );
-            }
-            else
-            {
-                attr = dynamicOffsetNode[0].getAttribute('horzCenter');
-                if( attr )
-                {
-                    dynamicOffset.add( defs.EDO_HORZ_CENTER );
-                    dynamicOffset.setX( Number( attr ) );
-                }
-            }
+            dynamicOffset.add( defs.EDO_RIGHT );
+            dynamicOffset.setX( Number( attr ) );
+        }
+        else if( (attr = dynamicOffsetNode.getAttribute('horzCenter')) )
+        {
+            dynamicOffset.add( defs.EDO_HORZ_CENTER );
+            dynamicOffset.setX( Number( attr ) );
         }
         
-        attr = dynamicOffsetNode[0].getAttribute('top');
-        if( attr )
+        // Vertical offset: top, bottom or vertCenter, the first one found
+        if( (attr = dynamicOffsetNode.getAttribute('top')) )
         {
             dynamicOffset.add( defs.EDO_TOP );
             dynamicOffset.setY( Number( attr ) );
         }
-        else
+        else if( (attr = dynamicOffsetNode.getAttribute('bottom')) )
         {
-            attr = dynamicOffsetNode[0].getAttribute('bottom');
-            if( attr )
-            {
-                dynamicOffset.add( defs.EDO_BOTTOM );
-                dynamicOffset.setY( Number( attr ) );
-            }
-            else
-            {
-                attr = dynamicOffsetNode[0].getAttribute('vertCenter');
-                if( attr )
-                {
-                    dynamicOffset.add( defs.EDO_VERT_CENTER );
-                    dynamicOffset.setY( Number( attr ) );
-                }
-            }
+            dynamicOffset.add( defs.EDO_BOTTOM );
+            dynamicOffset.setY( Number( attr ) );
+        }
+        else if( (attr = dynamicOffsetNode.getAttribute('vertCenter')) )
+        {
+            dynamicOffset.add( defs.EDO_VERT_CENTER );
+            dynamicOffset.setY( Number( attr ) );
         }
         
         return dynamicOffset;

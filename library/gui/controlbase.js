@@ -6,7 +6,7 @@
 
 "use strict";
 
-import { Object} from '../common/object';
+import { Object } from '../common/object';
 import { settings } from '../utilities/settings';
 import { assetHolder } from '../utilities/assetholder';
 import * as parseHelper from '../utilities/xmlparsehelper';
@@ -42,7 +42,7 @@ export class ControlBase extends Object
     //
     loadFromNode( xmlNode )
     {
-        // Set the controls name
+        // Set the control's name
         let attr = xmlNode.getAttribute( 'name' );
         if( attr )
             this.name = attr;
@@ -59,18 +59,25 @@ export class ControlBase extends Object
         this.loadDynamicOffsetFromNode( xmlNode );
 
         // See if we have a list of strings
-        let stringLstNode = xmlNode.getElementsByTagName( 'fontStringList' );
+        // Only the control's own nodes (direct children), not those of controls inside it
+        let stringLstNode = xmlNode.querySelectorAll( ':scope > fontStringList' );
         if( stringLstNode.length )
         {
             let stringNode = stringLstNode[0].getElementsByTagName( 'string' );
             
             for( let i = 0; i < stringNode.length; ++i )
-                this.stringAry.push( stringNode[i].getAttribute( 'text' ) );
+            {
+                let text = stringNode[i].getAttribute( 'text' );
+                if( text === null )
+                    throw new Error( `Control font string needs a text attribute! (${this.name})` );
+
+                this.stringAry.push( text );
+            }
         }
 
         // Load the control specific xml file
         // Get the file path node to the control specific xml code
-        let filePathNode = xmlNode.getElementsByTagName( 'filePath' );
+        let filePathNode = xmlNode.querySelectorAll( ':scope > filePath' );
         if( filePathNode.length )
         {
             // Get the control's file path
@@ -81,7 +88,7 @@ export class ControlBase extends Object
             this.loadControlFromNode( assetHolder.get( this.group, controlFilePath ) );
         }
         // Load from the node if we have a sprite list
-        else if( xmlNode.getElementsByTagName( 'spriteLst' ).length )
+        else if( xmlNode.querySelectorAll( ':scope > spriteLst' ).length )
         {
             this.loadControlFromNode( xmlNode );
         }
@@ -112,8 +119,8 @@ export class ControlBase extends Object
     //
     setDynamicPos()
     {
-        // Position the menu based on the dynamic offset
-        // Don't have it exceed the boundries of the art
+        // Position the control based on the dynamic offset
+        // Don't have it exceed the boundaries of the art
         if( this.dynamicOffset )
         {
             this.setPos( this.dynamicOffset.getPos( settings.deviceRes_half ) );
@@ -121,7 +128,7 @@ export class ControlBase extends Object
     }
 
     // 
-    //  DESC: Handle the wheel events. Most controls don't deal with wheen events so it's a catchall here
+    //  DESC: Handle the wheel events. Most controls don't deal with wheel events so it's a catchall here
     //
     onWheel( /*event*/ )
     {

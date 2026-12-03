@@ -1,7 +1,7 @@
 
 // 
 //  FILE NAME: uibuttonlist.js
-//  DESC:      Class for user interface buttons
+//  DESC:      Class for a user interface button list (a value picked with dec/inc arrow buttons)
 //
 
 "use strict";
@@ -41,34 +41,22 @@ export class UIButtonList extends UISubControl
         // Call the parent
         super.loadFromNode( node );
 
-        // See what the control will respond to
-        let actionResponseNode = node.getElementsByTagName( 'actionResponse' );
+        // See what the control will respond to. Only the control's own node, not one from its sub controls.
+        let actionResponseNode = node.querySelectorAll( ':scope > actionResponse' );
         if( actionResponseNode.length === 0 )
             throw new Error( `Button list needs an <actionResponse> node! (${this.name})` );
 
-        let attr = actionResponseNode[0].getAttribute('up');
-        if( attr && (attr === 'true') )
-        {
+        if( actionResponseNode[0].getAttribute( 'up' ) === 'true' )
             this.actionMask.add( uiControlDefs.EAR_UP );
-        }
 
-        attr = actionResponseNode[0].getAttribute('down');
-        if( attr && (attr === 'true') )
-        {
+        if( actionResponseNode[0].getAttribute( 'down' ) === 'true' )
             this.actionMask.add( uiControlDefs.EAR_DOWN );
-        }
 
-        attr = actionResponseNode[0].getAttribute('left');
-        if( attr && (attr === 'true') )
-        {
+        if( actionResponseNode[0].getAttribute( 'left' ) === 'true' )
             this.actionMask.add( uiControlDefs.EAR_LEFT );
-        }
 
-        attr = actionResponseNode[0].getAttribute('right');
-        if( attr && (attr === 'true') )
-        {
+        if( actionResponseNode[0].getAttribute( 'right' ) === 'true' )
             this.actionMask.add( uiControlDefs.EAR_RIGHT );
-        }
     }
 
     // 
@@ -78,6 +66,10 @@ export class UIButtonList extends UISubControl
     {
         // Call the parent
         super.loadControlFromNode( node );
+
+        // The dec and inc arrow buttons are found by their index (BTN_DEC, BTN_INC)
+        if( this.subControlAry.length < 2 )
+            throw new Error( `Button list needs the dec and inc buttons as its first two sub controls! (${this.name})` );
 
         // See if there is an image list
         for( let i = 0; i < this.spriteAry.length; ++i )
@@ -89,20 +81,18 @@ export class UIButtonList extends UISubControl
             }
         }
         
-        // Find the last font sprite in the list
-        let fontSpriteCounter = 0;
+        // Find the last font sprite in the list (its index among the font sprites)
+        let fontSpriteCount = 0;
         for( let i = 0; i < this.spriteAry.length; ++i )
-        {
             if( this.spriteAry[i].visualComponent.isFontSprite() )
-            {
-                this.lastFontSpriteIndex = fontSpriteCounter;
-                ++fontSpriteCounter;
-            }
-        }
+                ++fontSpriteCount;
+
+        if( fontSpriteCount )
+            this.lastFontSpriteIndex = fontSpriteCount - 1;
     }
 
     // 
-    //  DESC: Inc/Dec control
+    //  DESC: Select the inc or dec arrow button. Its state change then moves the list (see onStateChange).
     //
     inc()
     {
@@ -121,7 +111,7 @@ export class UIButtonList extends UISubControl
     }
 
     // 
-    //  DESC: Handle Onmessage
+    //  DESC: Handle the up, down, left and right action messages
     //
     onDownAction( event )
     {
@@ -139,7 +129,6 @@ export class UIButtonList extends UISubControl
     {
         if( (event.arg[0] === defs.EAP_DOWN) && this.actionMask.isSet( uiControlDefs.EAR_LEFT ) )
             this.dec();
-
     }
 
     onRightAction( event )
@@ -149,7 +138,7 @@ export class UIButtonList extends UISubControl
     }
 
     // 
-    //  DESC: Handle OnLeftScroll message
+    //  DESC: Handle the up, down, left and right scroll messages
     //
     onDownScroll( /*event*/ )
     {
@@ -182,11 +171,11 @@ export class UIButtonList extends UISubControl
     {
         super.onStateChange( event );
 
-        let state = event.arg[0];
+        let state = event.arg[defs.EMSC_STATE];
 
         if( state === uiControlDefs.ECS_SELECT )
         {
-            if( this.subControlAry[uiControlDefs.BTN_DEC] == event.arg[1] )
+            if( this.subControlAry[uiControlDefs.BTN_DEC] === event.arg[defs.EMSC_CONTROL] )
             {
                 // Dec the list
                 this.decList();
@@ -194,7 +183,7 @@ export class UIButtonList extends UISubControl
                 // Update the display
                 this.updateDisplay( this.activeIndex );
             }
-            else if( this.subControlAry[uiControlDefs.BTN_INC] == event.arg[1] )
+            else if( this.subControlAry[uiControlDefs.BTN_INC] === event.arg[defs.EMSC_CONTROL] )
             {
                 // Inc the list
                 this.incList();
@@ -217,12 +206,7 @@ export class UIButtonList extends UISubControl
     decList()
     {
         if( this.stringAry.length )
-        {
-            if( this.activeIndex > 0 )
-                this.activeIndex = (this.activeIndex - 1) % this.stringAry.length;
-            else
-                this.activeIndex = this.stringAry.length - 1;
-        }
+            this.activeIndex = (this.activeIndex - 1 + this.stringAry.length) % this.stringAry.length;
     }
 
     // 

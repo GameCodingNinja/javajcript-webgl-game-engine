@@ -92,43 +92,43 @@ export class Menu extends Object
         this.initScriptIds( node );
         
         // Load the scroll data from node. Only the menu's own, not one from its controls.
-        this.scrollParam.loadFromNode( node.querySelectorAll( ':scope > scroll' ), this.name );
+        this.scrollParam.loadFromNode( node.querySelector( ':scope > scroll' ), this.name );
 
-        // Get the static sprite
-        let nodeLst = node.getElementsByTagName( 'spriteList' );
-        if( nodeLst.length )
+        // Get the static sprites. Only the menu's own nodes (direct children), not those of its controls.
+        let listNode = node.querySelector( ':scope > spriteList' );
+        if( listNode )
         {
-            let spriteNode = nodeLst[0].children;
+            let spriteNode = listNode.children;
             
             for( let i = 0; i < spriteNode.length; ++i )
                 this.loadStaticSpriteFromNode( spriteNode[i] );
         }
 
         // Get the static menu controls node
-        nodeLst = node.getElementsByTagName( 'staticMenuControls' );
-        if( nodeLst.length )
+        listNode = node.querySelector( ':scope > staticMenuControls' );
+        if( listNode )
         {
-            let controlNode = nodeLst[0].children;
+            let controlNode = listNode.children;
             
             for( let i = 0; i < controlNode.length; ++i )
                 this.loadStaticControlFromNode( controlNode[i] );
         }
 
         // Get the mouse only menu controls node
-        nodeLst = node.getElementsByTagName( 'mouseOnlyControls' );
-        if( nodeLst.length )
+        listNode = node.querySelector( ':scope > mouseOnlyControls' );
+        if( listNode )
         {
-            let controlNode = nodeLst[0].children;
+            let controlNode = listNode.children;
             
             for( let i = 0; i < controlNode.length; ++i )
                 this.loadMouseOnlyControlFromNode( controlNode[i] );
         }
 
         // Get the menu controls
-        nodeLst = node.getElementsByTagName( 'menuControls' );
-        if( nodeLst.length )
+        listNode = node.querySelector( ':scope > menuControls' );
+        if( listNode )
         {
-            let controlNode = nodeLst[0].children;
+            let controlNode = listNode.children;
             
             // map to help setup the node pointers
             let navNodeMap = new Map;
@@ -145,7 +145,7 @@ export class Menu extends Object
     
     // 
     //  DESC: Init the script Ids and add them to the map
-    //        This function loads the attribute info reguardless of what it is
+    //        This function loads the attribute info regardless of what it is
     //
     initScriptIds( node )
     {
@@ -176,7 +176,7 @@ export class Menu extends Object
     //
     loadStaticControlFromNode( node )
     {
-        // New up the control with its respected control type
+        // New up the control with its respective control type
         let control = UIControlFactory.create( node, this.group );
         this.staticControlAry.push( control );
 
@@ -190,7 +190,7 @@ export class Menu extends Object
     //
     loadMouseOnlyControlFromNode( node )
     {
-        // New up the control with its respected control type
+        // New up the control with its respective control type
         let control = UIControlFactory.create( node, this.group );
         this.mouseOnlyControlAry.push( control );
 
@@ -204,7 +204,7 @@ export class Menu extends Object
     //
     loadControlFromNode( node, navNodeMap )
     {
-        // New up the control with its respected control type
+        // New up the control with its respective control type
         let control = UIControlFactory.create( node, this.group );
         this.controlAry.push( control );
 
@@ -215,7 +215,7 @@ export class Menu extends Object
         // Map of menu controls
         this.addToControlMap( control );
 
-        // Add a node to the array with it's control
+        // Add a node to the array with its control
         let navNode = new UIControlNavNode( control );
         this.controlNodeAry.push( navNode );
 
@@ -274,15 +274,15 @@ export class Menu extends Object
         {
             this.setPos( this.dynamicOffset.getPos( settings.deviceRes_half ) );
         }
-    } 
+    }
 
     // 
-    //  DESC: Find the reference nodes
+    //  DESC: Find the reference nodes. Only the control's own <navigate>, not one of a control inside it.
     //
     findNodes( node, nodeIndex, navNodeMap )
     {
-        let navNode = node.getElementsByTagName( 'navigate' );
-        if( navNode.length )
+        let navNode = node.querySelector( ':scope > navigate' );
+        if( navNode )
         {
             this.setNodes( navNode, nodeIndex, 'up',    defs.ENAV_NODE_UP,    navNodeMap );
             this.setNodes( navNode, nodeIndex, 'down',  defs.ENAV_NODE_DOWN,  navNodeMap );
@@ -292,18 +292,18 @@ export class Menu extends Object
     }
 
     // 
-    //  DESC: Find the reference nodes
+    //  DESC: Set the navigation node of one direction
     //
     setNodes( node, nodeIndex, attrStr, navId, navNodeMap )
     {
-        let attr = node[0].getAttribute( attrStr );
+        let attr = node.getAttribute( attrStr );
         if( attr )
         {
             let ctrlNode = navNodeMap.get( attr );
             if( ctrlNode !== undefined )
                 this.controlNodeAry[nodeIndex].setNode( navId, ctrlNode );
             else
-                throw new Error( `Control node doesn't exist! (${attr}, ${attrStr})` );
+                throw new Error( `Control navigates to a control that doesn't exist! (menu: ${this.name}, control: ${this.controlNodeAry[nodeIndex].uiControl.name}, ${attrStr}: ${attr})` );
         }
     }
     
@@ -334,7 +334,7 @@ export class Menu extends Object
     }
 
     // 
-    //  DESC: Init the menu controls
+    //  DESC: Clean up the menu controls
     //
     cleanUp()
     {
@@ -452,7 +452,7 @@ export class Menu extends Object
     handleEvent( event )
     {
         // See if we need to reject any events based on the type of menu this is.
-        if( this.type == menuDefs.EMT_MODAL && this.state == menuDefs.EMS_IDLE )
+        if( (this.type === menuDefs.EMT_MODAL) && (this.state === menuDefs.EMS_IDLE) )
         {
             if( event.type === menuDefs.EME_MENU_ESCAPE_ACTION || 
                 event.type === menuDefs.EME_MENU_TOGGLE_ACTION || 
@@ -528,7 +528,7 @@ export class Menu extends Object
                         {
                             this.onDownAction( event );
                         }
-                        if( event.type === menuDefs.EME_MENU_LEFT_ACTION )
+                        else if( event.type === menuDefs.EME_MENU_LEFT_ACTION )
                         {
                             this.onLeftAction( event );
                         }
@@ -556,7 +556,7 @@ export class Menu extends Object
     }
 
     // 
-    //  DESC: Handle OnUpAction message
+    //  DESC: Handle the up action
     //
     onUpAction( /*event*/ )
     {
@@ -564,7 +564,7 @@ export class Menu extends Object
     }
 
     // 
-    //  DESC: Handle OnMenuDown message
+    //  DESC: Handle the down action
     //
     onDownAction( /*event*/ )
     {
@@ -572,7 +572,7 @@ export class Menu extends Object
     }
 
     // 
-    //  DESC: Handle OnMenuLeft message
+    //  DESC: Handle the left action
     //
     onLeftAction( /*event*/ )
     {
@@ -580,7 +580,7 @@ export class Menu extends Object
     }
 
     // 
-    //  DESC: Handle OnRightAction message
+    //  DESC: Handle the right action
     //
     onRightAction( /*event*/ )
     {
@@ -623,7 +623,7 @@ export class Menu extends Object
     }
 
     // 
-    //  DESC: Handle OnMouseMove message
+    //  DESC: Handle the mouse move
     //
     onMouseMove( event )
     {
@@ -641,7 +641,7 @@ export class Menu extends Object
     }
 
     // 
-    //  DESC: Handle OnWheel message
+    //  DESC: Handle the mouse wheel
     //
     onWheel( event )
     {
@@ -653,21 +653,17 @@ export class Menu extends Object
     }
 
     // 
-    //  DESC: Handle OnSelectAction message
+    //  DESC: Handle the select action
     //
     onSelectAction( event )
     {
-        this._selectionFound = false;
+        let selectionFound = false;
 
         if( (this.activeNode !== null) &&
             (this.activeNode.uiControl.handleSelectAction( event )) )
         {
-            this._selectionFound = true;
-
-            // Set the state to active which will block all messages until the state is reset to idle
-            this._ctrl = this.activeNode.uiControl.getActiveControl();
-            if( this._ctrl && this._ctrl.actionType > uiControlDefs.ECAT_IDLE )
-                this.state = menuDefs.EMS_ACTIVE;
+            selectionFound = true;
+            this.blockWhileActing( this.activeNode.uiControl.getActiveControl() );
         }
         else if( event.arg[ defs.ESMA_DEVICE_TYPE ] === defs.MOUSE )
         {
@@ -676,20 +672,16 @@ export class Menu extends Object
             {
                 if( this.mouseOnlyControlAry[i].handleSelectAction( event ) )
                 {
-                    this._selectionFound = true;
-
-                    // Set the state to active which will block all messages until the state is reset to idle
-                    if( this.mouseOnlyControlAry[i].actionType > uiControlDefs.ECAT_IDLE )
-                        this.state = menuDefs.EMS_ACTIVE;
-
+                    selectionFound = true;
+                    this.blockWhileActing( this.mouseOnlyControlAry[i] );
                     break;
                 }
             }
         }
 
         // Try to handle touch presses on a non-active control
-        // The mouse just happends to be clicked over a non-active control
-        if( !this._selectionFound && event.arg[ defs.ESMA_DEVICE_TYPE ] === defs.MOUSE )
+        // The mouse just happens to be clicked over a non-active control
+        if( !selectionFound && (event.arg[ defs.ESMA_DEVICE_TYPE ] === defs.MOUSE) )
         {
             // Go through all the controls on this menu to try to find the one clicked on.
             // Each control checks its own mouse select type. The select state change deactivates the others.
@@ -700,12 +692,7 @@ export class Menu extends Object
                 {
                     // The clicked control is now the active one
                     this.activeNode = this.controlNodeAry[i];
-
-                    // Set the state to active which will block all messages until the state is reset to idle
-                    this._ctrl = this.activeNode.uiControl.getActiveControl();
-                    if( this._ctrl && this._ctrl.actionType > uiControlDefs.ECAT_IDLE )
-                        this.state = menuDefs.EMS_ACTIVE;
-
+                    this.blockWhileActing( this.activeNode.uiControl.getActiveControl() );
                     break;
                 }
             }
@@ -713,7 +700,17 @@ export class Menu extends Object
     }
 
     // 
-    //  DESC: Handle OnSetActiveControl message
+    //  DESC: If the selected control has an action, set the state to active,
+    //        which blocks all messages until the state is reset to idle
+    //
+    blockWhileActing( control )
+    {
+        if( control && (control.actionType > uiControlDefs.ECAT_IDLE) )
+            this.state = menuDefs.EMS_ACTIVE;
+    }
+
+    // 
+    //  DESC: Handle the set active control message
     //
     onSetActiveControl( event )
     {
@@ -723,7 +720,7 @@ export class Menu extends Object
     }
 
     // 
-    //  DESC: Handle OnReactivate message
+    //  DESC: Handle the reactivate message
     //
     onReactivate( /*event*/ )
     {
@@ -731,7 +728,7 @@ export class Menu extends Object
     }
 
     // 
-    //  DESC: Handle OnTransIn message
+    //  DESC: Handle the transition in message
     //
     onTransIn( event )
     {
@@ -748,7 +745,7 @@ export class Menu extends Object
     }
 
     // 
-    //  DESC: Handle OnTransOut message
+    //  DESC: Handle the transition out message
     //
     onTransOut( event )
     {
@@ -769,16 +766,16 @@ export class Menu extends Object
     //
     activateFirstInactiveControl()
     {
-        this._found = false;
+        let found = false;
 
         // Activate the first control found and deactivate all the rest
         for( let i = 0; i < this.controlNodeAry.length; ++i )
         {
-            if( !this._found && this.controlNodeAry[i].uiControl.activateFirstInactiveControl() )
+            if( !found && this.controlNodeAry[i].uiControl.activateFirstInactiveControl() )
             {
                 this.activeNode = this.controlNodeAry[i];
 
-                this._found = true;
+                found = true;
             }
             else
             {
@@ -805,14 +802,14 @@ export class Menu extends Object
     getControl( name )
     {
         // See if the control can be found
-        this._control = this.controlMap.get( name );
+        let control = this.controlMap.get( name );
 
         // Make sure control is available
-        if( this._control === undefined )
+        if( control === undefined )
             throw new Error( `Control being asked for is missing! (${name}).` );
 
         // Pass back the control if found
-        return this._control;
+        return control;
     }
 
     // 
@@ -820,18 +817,13 @@ export class Menu extends Object
     //
     getActiveControl()
     {
-        this._result = null;
-
         for( let i = 0; i < this.controlAry.length; ++i )
         {
             if( this.controlAry[i].state > uiControlDefs.ECS_INACTIVE )
-            {
-                this._result = this.controlAry[i].getActiveControl();
-                break;
-            }
+                return this.controlAry[i].getActiveControl();
         }
 
-        return this._result;
+        return null;
     }
 
     // 
@@ -839,7 +831,7 @@ export class Menu extends Object
     //
     getScrollParam( msg )
     {
-        if( (this.activeNode != null) &&
+        if( (this.activeNode !== null) &&
             this.activeNode.uiControl.canScroll(msg) )
         {
             return this.activeNode.uiControl.scrollParam;

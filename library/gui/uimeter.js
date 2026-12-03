@@ -11,7 +11,6 @@ import { highResTimer } from '../utilities/highresolutiontimer';
 import { Size } from '../common/size';
 import { UIControl } from './uicontrol';
 import * as uiControlDefs from '../gui/uicontroldefs';
-import * as parseHelper from '../utilities/xmlparsehelper';
 
 // EBangType
 const EBT_RAMP_UP = 0,
@@ -69,7 +68,7 @@ export class UIMeter extends UIControl
         // bang up flag
         this.bangUp = false;
 
-        // spin timer
+        // Slow start timer
         this.startUpTimer = new Timer;
 
         // Current bang range
@@ -81,8 +80,11 @@ export class UIMeter extends UIControl
         // Bang range value
         this.bangRangeAry = [];
 
-        // Max Font string size for this meter
+        // Max font string size for this meter. Null means the string isn't fitted.
         this.maxFontStrSize = null;
+
+        // Whole number shown in the meter. Null forces the next display.
+        this.displayedValue = null;
 
         // The amount to scale the font by to fit within the meter
         this.bangScaleAdjustment = new Size(1, 1);
@@ -99,26 +101,33 @@ export class UIMeter extends UIControl
         super.loadFromNode( node );
 
         // Get the bang range info
-        let bangRangeNode = node.getElementsByTagName( 'bangRange' );
-        if( bangRangeNode.length )
+        let bangRangeNode = node.querySelector( ':scope > bangRange' );
+        if( bangRangeNode )
         {
             // Get the fast bang time
-            this.fastBangTime = Number(bangRangeNode[0].getAttribute( 'fastBangTime' ));
+            this.fastBangTime = Number(bangRangeNode.getAttribute( 'fastBangTime' ));
 
             // Set the scale type - How the font is scaled to fit within the meter
-            if( bangRangeNode[0].getAttribute('scaleType') === 'accurate' )
+            let attr = bangRangeNode.getAttribute( 'scaleType' );
+            if( attr === 'accurate' )
                 this.scaleType = EST_ACCURATE;
+            else if( attr && (attr !== 'axis') )
+                console.warn( `Unknown meter scaleType: "${attr}" in control "${this.name}"` );
 
-            let rangeNode = bangRangeNode[0].getElementsByTagName( 'range' );
-            
+            let rangeNode = bangRangeNode.querySelectorAll( ':scope > range' );
+            if( rangeNode.length === 0 )
+                throw new Error( `Meter <bangRange> needs at least one <range>! (${this.name})` );
+
             for( let i = 0; i < rangeNode.length; ++i )
             {
-                let attr = rangeNode[i].getAttribute( 'bangUpType' );
+                attr = rangeNode[i].getAttribute( 'bangUpType' );
                 let bangType = EBT_RAMP_UP;
                 if( attr === 'linear' )
                     bangType = EBT_LINEAR;
                 else if( attr === 'hybrid' )
                     bangType = EBT_HYBRID;
+                else if( attr && (attr !== 'rampUp') )
+                    console.warn( `Unknown meter bangUpType: "${attr}" in control "${this.name}"` );
 
                 this.bangRangeAry.push( new BangRange(
                     Number(rangeNode[i].getAttribute( 'target' )),
@@ -130,12 +139,18 @@ export class UIMeter extends UIControl
         }
 
         // Get the max size of the font string to fit within this meter.
-        // As the string get's bigger, it will be scaled to fit.
-        this.maxFontStrSize = parseHelper.loadSize( node );
-        
-        // If no meter scripts are defined, display the current value
-        if( node.getElementsByTagName( 'meterScript' ).length == 0 )
-            this.displayValue();
+        // As the string gets bigger, it will be scaled to fit.
+        let sizeNode = node.querySelector( ':scope > size' );
+        if( sizeNode )
+        {
+            this.maxFontStrSize = new Size( Number(sizeNode.getAttribute( 'width' )), Number(sizeNode.getAttribute( 'height' )) );
+
+            if( !(this.maxFontStrSize.w > 0) || !(this.maxFontStrSize.h > 0) )
+                throw new Error( `Meter <size> width and height must be above 0! (${this.name})` );
+        }
+
+        // Display the current value
+        this.displayValue();
     }
 
     //
@@ -162,7 +177,7 @@ export class UIMeter extends UIControl
                 this.fontSprite = this.spriteAry[i];
         }
 
-        if( this.fontSprite == null )
+        if( this.fontSprite === null )
             throw new Error( `UI Meter doesn't have a sprite for rendering a font string (${this.name}).` );
     }
 
@@ -176,7 +191,8 @@ export class UIMeter extends UIControl
             this.lastValue = this.currentValue;
             this.currentValue = this.targetValue = amount;
 
-            // Display the value in the meter
+            // Display the value in the meter at full size
+            this.resetFitScale();
             this.displayValue();
         }
     }
@@ -196,7 +212,7 @@ export class UIMeter extends UIControl
     }
 
     //
-    //  DESC: Start the bang range
+    //  DESC: Increment the bang up target
     //
     incBangUp( amount )
     {
@@ -211,20 +227,19 @@ export class UIMeter extends UIControl
     //
     setBangRange()
     {
-        this._found = false;
+        if( this.bangRangeAry.length === 0 )
+            throw new Error( `Meter has no <bangRange> <range> to bang up with! (${this.name})` );
 
         for( let i = 0; i < this.bangRangeAry.length; ++i )
         {
             if( (this.targetValue - this.currentValue) <= this.bangRangeAry[i].target )
             {
-                this._found = true;
                 this.initBangRange( this.bangRangeAry[i] );
-                break;
+                return;
             }
         }
 
-        if( !this._found )
-            this.initBangRange( this.bangRangeAry[this.bangRangeAry.length-1] );
+        this.initBangRange( this.bangRangeAry[this.bangRangeAry.length-1] );
     }
 
     //
@@ -236,30 +251,31 @@ export class UIMeter extends UIControl
         this.terminalVelocity = 0.0;
         this.acceleration = 0.0;
         this.impulse = 0.0;
-        this.bangScaleAdjustment.set(1,1);
 
-        this.fontSprite.setScaleXYZ( 1, 1, 1 );
+        // The string is drawn at full size until it's fitted again, so redraw it on the next update
+        this.resetFitScale();
+        this.displayedValue = null;
 
         this.velocity = bangRange.velocity / 1000.0;
 
-        this._range = this.targetValue - this.currentValue;
+        let range = this.targetValue - this.currentValue;
 
         // Ramp up from start to finish
         if( bangRange.bangType === EBT_RAMP_UP )
         {
-            this.impulse = this._range / (bangRange.estimatedTime * bangRange.estimatedTime * 1000.0);
+            this.impulse = range / (bangRange.estimatedTime * bangRange.estimatedTime * 1000.0);
             this.acceleration = this.impulse;
         }
         // Linear bang up from the start
         else if( bangRange.bangType === EBT_LINEAR )
         {
-            this.acceleration = this._range / (bangRange.estimatedTime * 1000.0);
+            this.acceleration = range / (bangRange.estimatedTime * 1000.0);
         }
         // combination of ramp up and linear
         else if( bangRange.bangType === EBT_HYBRID )
         {
-            this.terminalVelocity = this._range / (bangRange.estimatedTime * 1000.0);
-            this.impulse = this._range / (bangRange.estimatedTime * bangRange.estimatedTime * 500.0);
+            this.terminalVelocity = range / (bangRange.estimatedTime * 1000.0);
+            this.impulse = range / (bangRange.estimatedTime * bangRange.estimatedTime * 500.0);
             this.acceleration = this.impulse;
         }
 
@@ -312,7 +328,7 @@ export class UIMeter extends UIControl
             // Linear bang up from the start
             else if( this.bangRange.bangType === EBT_LINEAR )
             {
-                this.currentValue += this.velocity;
+                this.currentValue += this.velocity * highResTimer.elapsedTime;
 
                 if( this.startUpTimer.expired() )
                     this.velocity += this.acceleration * highResTimer.elapsedTime;
@@ -320,7 +336,7 @@ export class UIMeter extends UIControl
             // combination of ramp up and linear
             else if( this.bangRange.bangType === EBT_HYBRID )
             {
-                this.currentValue += this.velocity;
+                this.currentValue += this.velocity * highResTimer.elapsedTime;
 
                 if( this.startUpTimer.expired() )
                 {
@@ -341,7 +357,7 @@ export class UIMeter extends UIControl
             }
 
             // Only update the meter if the value is different
-            if( this.lastValue != this.currentValue )
+            if( this.lastValue !== this.currentValue )
             {
                 this.lastValue = this.currentValue;
 
@@ -355,8 +371,9 @@ export class UIMeter extends UIControl
                     this.fontSprite.scriptComponent.prepare( 'stop', this.fontSprite );
                 }
 
-                // Display the value in the meter
-                this.displayValue();
+                // Display the value in the meter when the shown whole number changes
+                if( Math.trunc(this.currentValue) !== this.displayedValue )
+                    this.displayValue();
             }
         }
     }
@@ -367,42 +384,56 @@ export class UIMeter extends UIControl
     displayValue()
     {
         // Display the new value
-        this.fontSprite.visualComponent.createFontString( Math.trunc(this.currentValue).toString() );
+        this.displayedValue = Math.trunc(this.currentValue);
+        this.fontSprite.visualComponent.createFontString( this.displayedValue.toString() );
+
+        // Without a max size, the font string isn't fitted
+        if( this.maxFontStrSize === null )
+            return;
 
         // Get the font size
-        this._size = this.fontSprite.visualComponent.getSize();
+        let size = this.fontSprite.visualComponent.getSize();
 
-        // Check if the font string size is greater then what is allowed
-        if( (this._size.w > this.maxFontStrSize.w) || (this._size.h > this.maxFontStrSize.h) )
+        // Check if the font string size is greater than what is allowed
+        if( (size.w > this.maxFontStrSize.w) || (size.h > this.maxFontStrSize.h) )
         {
-            this._difW = this.maxFontStrSize.w / this._size.w;
-            this._difH = this.maxFontStrSize.h / this._size.h;
+            let difW = this.maxFontStrSize.w / size.w;
+            let difH = this.maxFontStrSize.h / size.h;
 
-            // Is the difference less then the last size change
-            if( (this._difW < this.bangScaleAdjustment.w) || (this._difH < this.bangScaleAdjustment.h) )
+            // Is the difference less than the last size change
+            if( (difW < this.bangScaleAdjustment.w) || (difH < this.bangScaleAdjustment.h) )
             {
-                this.bangScaleAdjustment.set( this._difW, this._difH );
+                this.bangScaleAdjustment.set( difW, difH );
 
-                this._scaleX = this.fontSprite.scale.x;
-                this._scaleY = this.fontSprite.scale.y;
-                if( this._difW < this._difH )
+                let scaleX = this.fontSprite.scale.x;
+                let scaleY = this.fontSprite.scale.y;
+                if( difW < difH )
                 {
-                    this._scaleX = this._difW;
+                    scaleX = difW;
                     
                     if( this.scaleType !== EST_AXIS )
-                        this._scaleY = this._difW;
+                        scaleY = difW;
                 }
                 else
                 {
-                    this._scaleY = this._difH;
+                    scaleY = difH;
                     
                     if( this.scaleType !== EST_AXIS )
-                        this._scaleX = this._difH;
+                        scaleX = difH;
                 }
 
-                this.fontSprite.setScaleXYZ( this._scaleX, this._scaleY );
+                this.fontSprite.setScaleXYZ( scaleX, scaleY );
             }
         }
+    }
+
+    //
+    //  DESC: Reset the font scale that fits the string within the meter
+    //
+    resetFitScale()
+    {
+        this.bangScaleAdjustment.set( 1, 1 );
+        this.fontSprite.setScaleXYZ( 1, 1, 1 );
     }
 
     //
@@ -412,9 +443,13 @@ export class UIMeter extends UIControl
     {
         this.lastValue = this.currentValue = this.targetValue = 0;
         this.bangUp = false;
+        this.resetFitScale();
         
-        if( !this.fontSprite.scriptComponent.prepare( 'clear', this.fontSprite ) )
-            this.fontSprite.visualComponent.createFontString( this.currentValue.toString() );
+        // A clear script displays the meter itself
+        if( this.fontSprite.scriptComponent.prepare( 'clear', this.fontSprite ) )
+            this.displayedValue = null;
+        else
+            this.displayValue();
     }
     
     //

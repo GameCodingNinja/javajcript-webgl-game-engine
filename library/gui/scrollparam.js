@@ -10,7 +10,7 @@ export class ScrollParam
 {
     constructor()
     {
-        // Array that holds the scroll messages allows by this menu or control
+        // Map of the scroll messages allowed by this menu or control
         this.scrollTypesMap = null;
 
         // The delay of the first scroll message
@@ -24,32 +24,32 @@ export class ScrollParam
     }
     
     // 
-    //  DESC: Load the scroll data from node
+    //  DESC: Load the scroll data from the <scroll> node (null when there's none)
     //        ownerName is the name of the menu or control, for the error message
     //
     loadFromNode( node, ownerName )
     {
-        if( node.length )
+        if( node )
         {
             this.scrollTypesMap = new Map;
             
-            this.startDelay = Number(node[0].getAttribute( 'startDelay' ));
-            this.scrollDelay = Number(node[0].getAttribute( 'scrollDelay' ));
+            this.startDelay = Number(node.getAttribute( 'startDelay' ));
+            this.scrollDelay = Number(node.getAttribute( 'scrollDelay' ));
 
             // A missing delay would be 0, a timer that floods the event queue while a key is held
             if( !(this.startDelay > 0) || !(this.scrollDelay > 0) )
                 throw new Error( `Scroll needs a startDelay and scrollDelay greater than 0! (${ownerName})` );
             
-            if( node[0].getAttribute( 'up' ) === 'true' )
+            if( node.getAttribute( 'up' ) === 'true' )
                 this.scrollTypesMap.set( menuDefs.EME_MENU_UP_ACTION, menuDefs.EME_MENU_SCROLL_UP );
 
-            if( node[0].getAttribute( 'down' ) === 'true' )
+            if( node.getAttribute( 'down' ) === 'true' )
                 this.scrollTypesMap.set( menuDefs.EME_MENU_DOWN_ACTION, menuDefs.EME_MENU_SCROLL_DOWN );
 
-            if( node[0].getAttribute( 'left' ) === 'true' )
+            if( node.getAttribute( 'left' ) === 'true' )
                 this.scrollTypesMap.set( menuDefs.EME_MENU_LEFT_ACTION, menuDefs.EME_MENU_SCROLL_LEFT );
 
-            if( node[0].getAttribute( 'right' ) === 'true' )
+            if( node.getAttribute( 'right' ) === 'true' )
                 this.scrollTypesMap.set( menuDefs.EME_MENU_RIGHT_ACTION, menuDefs.EME_MENU_SCROLL_RIGHT );
         }
     }
@@ -63,11 +63,11 @@ export class ScrollParam
         {
             this.msg = -1;
 
-            this._result = this.scrollTypesMap.get( msg );
+            let scrollMsg = this.scrollTypesMap.get( msg );
 
-            if( this._result )
+            if( scrollMsg )
             {
-                this.msg = this._result;
+                this.msg = scrollMsg;
                 return true;
             }
         }

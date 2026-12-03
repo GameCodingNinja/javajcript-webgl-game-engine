@@ -7,7 +7,6 @@
 "use strict";
 import { UIControl } from './uicontrol';
 import * as uiControlDefs from '../gui/uicontroldefs';
-import * as defs from '../common/defs';
 
 export class UICheckBox extends UIControl
 {
@@ -17,8 +16,20 @@ export class UICheckBox extends UIControl
         
         this.type = uiControlDefs.ECT_CHECK_BOX;
         
-        // Select state
+        // Checked state
         this.toggleState = false;
+    }
+
+    // 
+    //  DESC: Load the control info from XML node
+    //
+    loadFromNode( node )
+    {
+        super.loadFromNode( node );
+
+        // The last sprite is the check mark, so something else has to show when unchecked
+        if( this.spriteAry.length < 2 )
+            throw new Error( `Check box needs at least two sprites, the last being the check mark! (${this.name})` );
     }
     
     // 
@@ -34,15 +45,14 @@ export class UICheckBox extends UIControl
 
     // 
     //  DESC: Render the control
+    //        The last sprite is the check mark, only rendered when checked
     //
-    render( matrix )
+    render( camera )
     {
         for( let i = 0; i < this.spriteAry.length-1; ++i )
-            this.spriteAry[i].render( matrix );
+            this.spriteAry[i].render( camera );
 
-        if( this.toggleState === defs.TOGGLE_STATE_ON )
-            this.spriteAry[this.spriteAry.length-1].render( matrix );
+        if( this.toggleState )
+            this.spriteAry[this.spriteAry.length-1].render( camera );
     }
 }
-
-

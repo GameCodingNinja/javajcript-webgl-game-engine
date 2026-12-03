@@ -24,7 +24,7 @@ export class UIProgressBar extends UIControl
         this.type = uiControlDefs.ECT_PROGRESS_BAR;
         
         // stencil mask sprite
-        this.stencilMaskSprite;
+        this.stencilMaskSprite = null;
 
         // current value of progress bar
         this.curValue = 0;
@@ -41,7 +41,7 @@ export class UIProgressBar extends UIControl
         // Sprite index to apply stencil mask to
         this.spriteApplyIndex = -1;
 
-        // Orentation
+        // Orientation
         this.orentation = defs.EO_HORIZONTAL;
         
         // alignment of this progress bar
@@ -65,50 +65,72 @@ export class UIProgressBar extends UIControl
         super.loadFromNode( xmlNode );
 
         // See if a range of values was specified
-        let rangeNode = xmlNode.getElementsByTagName( 'range' );
-        if( rangeNode.length )
+        let rangeNode = xmlNode.querySelector( ':scope > range' );
+        if( rangeNode )
         {
-            let attr = rangeNode[0].getAttribute( 'cur' );
+            let attr = rangeNode.getAttribute( 'cur' );
             if( attr )
             {
                 this.curValue = Number( attr );
                 this.totalValue = this.curValue;
             }
 
-            attr = rangeNode[0].getAttribute( 'min' );
+            attr = rangeNode.getAttribute( 'min' );
             if( attr )
                 this.minValue = Number( attr );
 
-            attr = rangeNode[0].getAttribute( 'max' );
+            attr = rangeNode.getAttribute( 'max' );
             if( attr )
                 this.maxValue = Number( attr );
+
+            if( !(this.maxValue > this.minValue) )
+                throw new Error( `Progress bar <range> max must be above min! (${this.name})` );
         }
 
-        let orentNode = xmlNode.getElementsByTagName( "orentation" );
-        if( orentNode.length )
+        let orentNode = xmlNode.querySelector( ':scope > orentation' );
+        if( orentNode )
         {
-            let attr = orentNode[0].getAttribute("type");
+            let attr = orentNode.getAttribute( 'type' );
             if( attr === 'vert' )
+            {
                 this.orentation = defs.EO_VERTICAL;
+                this.alignment = defs.EVA_VERT_TOP;
+            }
+            else if( attr && (attr !== 'horz') )
+            {
+                console.warn( `Unknown progress bar orentation type: "${attr}" in control "${this.name}"` );
+            }
 
-            attr = orentNode[0].getAttribute("alignment");
+            attr = orentNode.getAttribute( 'alignment' );
             if( attr )
             {
                 if( this.orentation === defs.EO_HORIZONTAL )
                 {
-                    if( attr === 'right' )
+                    if( attr === 'left' )
+                        this.alignment = defs.EHA_HORZ_LEFT;
+
+                    else if( attr === 'right' )
                         this.alignment = defs.EHA_HORZ_RIGHT;
 
                     else if( attr === 'center' )
                         this.alignment = defs.EHA_HORZ_CENTER;
+
+                    else
+                        console.warn( `Unknown horizontal progress bar alignment: "${attr}" in control "${this.name}"` );
                 }
                 else
                 {
-                    if( attr === 'bottom' )
+                    if( attr === 'top' )
+                        this.alignment = defs.EVA_VERT_TOP;
+
+                    else if( attr === 'bottom' )
                         this.alignment = defs.EVA_VERT_BOTTOM;
 
                     else if( attr === 'center' )
                         this.alignment = defs.EVA_VERT_CENTER;
+
+                    else
+                        console.warn( `Unknown vertical progress bar alignment: "${attr}" in control "${this.name}"` );
                 }
             }
         }
@@ -129,12 +151,12 @@ export class UIProgressBar extends UIControl
         super.loadControlFromNode( controlNode );
 
         // Get the stencil mask node
-        let stencilMaskNode = controlNode.getElementsByTagName( "stencilMask" );
-        if( stencilMaskNode.length )
+        let stencilMaskNode = controlNode.querySelector( ':scope > stencilMask' );
+        if( stencilMaskNode )
         {
-            this.spriteApplyIndex = Number(stencilMaskNode[0].getAttribute( "spriteIndex" ));
+            this.spriteApplyIndex = Number(stencilMaskNode.getAttribute( "spriteIndex" ));
             
-            this.initSizePosScale( this.spriteApplyIndex, stencilMaskNode[0] );
+            this.initSizePosScale( this.spriteApplyIndex, stencilMaskNode );
         }
     }
 
@@ -144,6 +166,7 @@ export class UIProgressBar extends UIControl
     setProgressBarMax( max )
     {
         this.maxValue = max;
+        this.curValue = genFunc.cap( this.totalValue, this.minValue, this.maxValue );
         this.setSizePos();
     }
 
@@ -153,6 +176,7 @@ export class UIProgressBar extends UIControl
     incProgressBarMax( inc )
     {
         this.maxValue += inc;
+        this.curValue = genFunc.cap( this.totalValue, this.minValue, this.maxValue );
         this.setSizePos();
     }
 
@@ -208,25 +232,15 @@ export class UIProgressBar extends UIControl
     // 
     //  DESC: Inc the current value
     //
-    incCurrentValue( value )
+    incCurrentValue( value = 1 )
     {
-        if( value === undefined )
-        {
-            ++this.curValue;
-            ++this.totalValue;
-        }
-        else
-        {
-            this.curValue += value;
-            this.totalValue += value;
-        }
-
-        this.curValue = genFunc.cap( this.curValue, this.minValue, this.maxValue );
+        this.totalValue += value;
+        this.curValue = genFunc.cap( this.curValue + value, this.minValue, this.maxValue );
         this.setSizePos();
     }
 
     // 
-    //  DESC: Is the current value is minValue?
+    //  DESC: Is the current value the min value?
     //
     isMinValue()
     {
@@ -234,7 +248,7 @@ export class UIProgressBar extends UIControl
     }
 
     // 
-    //  DESC: Is the current value is maxValue?
+    //  DESC: Is the current value the max value?
     //
     isMaxValue()
     {
@@ -268,7 +282,7 @@ export class UIProgressBar extends UIControl
     {
         if( this.stencilMaskSprite )
         {
-            for( let i  = 0; i < this.spriteAry.length; ++i )
+            for( let i = 0; i < this.spriteAry.length; ++i )
             {
                 if( i === this.spriteApplyIndex )
                 {
@@ -284,11 +298,9 @@ export class UIProgressBar extends UIControl
 
                     device.gl.stencilFunc( device.gl.ALWAYS, 0x1, 0x1 );
                     device.gl.stencilOp( device.gl.REPLACE, device.gl.REPLACE, device.gl.REPLACE );
-        
 
                     this.stencilMaskSprite.render( camera );
-                    
-                    
+
                     // Re-enable color
                     // NOTE: Using gl.FALSE or gl.TRUE causes a problem with this function call
                     device.gl.colorMask( true, true, true, true );
@@ -302,9 +314,7 @@ export class UIProgressBar extends UIControl
                     // Enable rendering to the depth mask
                     device.gl.depthMask( true );
 
-
                     this.spriteAry[i].render( camera );
-
 
                     // Finished using stencil
                     device.gl.disable( device.gl.STENCIL_TEST );
@@ -324,48 +334,49 @@ export class UIProgressBar extends UIControl
     //
     setSizePos()
     {
-        this._scaleX = this.progressBarScale.x;
-        this._scaleY = this.progressBarScale.y;
-        this._posX = this.progressBarPos.x;
-        this._posY = this.progressBarPos.y;
+        let scaleX = this.progressBarScale.x;
+        let scaleY = this.progressBarScale.y;
+        let posX = this.progressBarPos.x;
+        let posY = this.progressBarPos.y;
 
-        // Calculate the new scale for the progress bar
-        this._scaler = (this.curValue - this.minValue) / (this.maxValue - this.minValue);
+        // Calculate the new scale for the progress bar. No range shows an empty bar.
+        let range = this.maxValue - this.minValue;
+        let scaler = (range > 0) ? (this.curValue - this.minValue) / range : 0;
 
-        if( this.orentation == defs.EO_HORIZONTAL )
+        if( this.orentation === defs.EO_HORIZONTAL )
         {
-            this._scaleX = this.progressBarScale.x * this._scaler;
-            
-            this._offset = this.progressBarSize.w * this._scaler;
+            scaleX *= scaler;
 
-            if( this.alignment == defs.EHA_HORZ_LEFT )
-                this._posX -= (this.progressBarSize.w - this._offset) / 2;
+            let offset = this.progressBarSize.w * scaler;
+
+            if( this.alignment === defs.EHA_HORZ_LEFT )
+                posX -= (this.progressBarSize.w - offset) / 2;
 
             else if( this.alignment === defs.EHA_HORZ_RIGHT )
-                this._posX += (this.progressBarSize.w - this._offset) / 2;
+                posX += (this.progressBarSize.w - offset) / 2;
         }
         else
         {
-            this._scaleY = this.progressBarScale.y * this._scaler;
-            
-            this._offset = this.progressBarSize.h * this._scaler;
+            scaleY *= scaler;
+
+            let offset = this.progressBarSize.h * scaler;
 
             if( this.alignment === defs.EVA_VERT_TOP )
-                this._posY += (this.progressBarSize.h - this._offset) / 2;
+                posY += (this.progressBarSize.h - offset) / 2;
 
             else if( this.alignment === defs.EVA_VERT_BOTTOM )
-                this._posY -= (this.progressBarSize.h - this._offset) / 2;
+                posY -= (this.progressBarSize.h - offset) / 2;
         }
 
         if( this.stencilMaskSprite )
         {
-            this.stencilMaskSprite.setScaleXYZ( this._scaleX, this._scaleY, 1 );
-            this.stencilMaskSprite.setPosXYZ( this._posX, this._posY );
+            this.stencilMaskSprite.setScaleXYZ( scaleX, scaleY, 1 );
+            this.stencilMaskSprite.setPosXYZ( posX, posY, this.progressBarPos.z );
         }
         else
         {
-            this.spriteAry[this.spriteApplyIndex].setScaleXYZ( this._scaleX, this._scaleY, 1 );
-            this.spriteAry[this.spriteApplyIndex].setPosXYZ( this._posX, this._posY, 0 );
+            this.spriteAry[this.spriteApplyIndex].setScaleXYZ( scaleX, scaleY, 1 );
+            this.spriteAry[this.spriteApplyIndex].setPosXYZ( posX, posY, this.progressBarPos.z );
         }
     }
 }
