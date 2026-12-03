@@ -25,7 +25,7 @@ Component-based 2D/3D WebGL game engine with scene graph architecture, manager s
 ## Directory Structure
 | Directory | Purpose |
 |-----------|---------|
-| common/ | Core types: Object, Point, Size, Rect, Color, Camera, defs constants |
+| common/ | Core types: GameObject, Point, Size, Rect, Color, Camera, defs constants |
 | 2d/ | 2D visual components (quad, spritesheet, font) |
 | 3d/ | 3D visual components |
 | node/ | Scene graph nodes and factory |
@@ -76,11 +76,11 @@ export var exampleManager = new ExampleManager;
 - **Singleton Managers**: All resource managers exported as pre-instantiated objects
 - **Component Composition**: Sprites compose visual, physics, collision, script components
 - **Object Recycling**: Strategy and ScriptComponent implement pooling to avoid GC
-- **XML Configuration**: Game data from XML parsed via xmlparsehelper.js. Its helpers read only the node's own (direct-child) `<position>`, `<rotation>`, `<scale>`, `<centerPos>`, `<color>`, `<size>`, `<dynamicOffset>` and `<point>`s, never those of nodes inside it. A `<line>` needs two `<point>`s and a `<polygon>` three (throws at load); an unknown `horzAlign`/`vertAlign` warns.
+- **XML Configuration**: Game data from XML parsed via xmlparsehelper.js. Its helpers read only the node's own (direct-child) `<position>`, `<rotation>`, `<scale>`, `<color>`, `<size>`, `<dynamicOffset>` and `<point>`s, never those of nodes inside it. A `<line>` needs two `<point>`s and a `<polygon>` three (throws at load); an unknown `horzAlign`/`vertAlign` warns. A `visible` attribute (`GameObject.loadTransFromNode()`) must be `true` or `false` (throws at load).
 - **Font strings**: `\n` starts a new line (in XML attributes write it as `&#10;`; a literal line break in an attribute becomes a space). `|` is an ordinary character, but fonts made before it was printable have no glyph for it, and an unknown character throws in `Font.getCharData()`. A font's `fontStrSize` is the longest line's width and all the lines' height. Building a font string doesn't allocate (reused vertex, index and line arrays; WebGL2 uploads by length) unless the string is longer than any built before.
 - **Promise-based Loading**: Async asset loading with `genFunc.downloadFile()`
 - **Bitmask Flags**: Transform dirty flags (`defs.TRANSLATE | defs.TRANSFORM`)
-- **Generator Scripts**: JavaScript generators for coroutine-style behavior
+- **Generator Scripts**: JavaScript generators for coroutine-style behavior; `prepareScript( name, ... )` passes up to 4 arguments to the script and throws for more
 - **Global temp variables**: Reuse objects to avoid allocations (e.g., `gTempMatrix`, `gTempPoint`)
 - **Pre-bound callbacks**: Sort comparators and other callbacks used in hot paths should be class methods bound once in constructor (e.g., `this.sortByZDesc = this.sortByZDesc.bind(this)`) to avoid closure allocation
 - **Dispose Lifecycle**: All data classes implement `dispose()` for GPU/physics resource cleanup
@@ -188,8 +188,7 @@ Sound playback is managed by `soundManager` with per-type enable/disable via `se
 - **Checked at load:** two `<node>`s with one name in a strategy throw, and so does a `defaultId` that isn't a number. A strategy loader `<node>`'s `id` (a number) sets the user id of the head and all its children, `active` must be `true` or `false`, and the head's radius is recalculated after the loader data is applied. The loader reads only direct-child `<strategy>` elements and a sprite's direct-child `<script prepare>`.
 
 ## Sprites (sprite/sprite.js)
-- **Crop offsets:** a sprite sheet `<rect>`'s `cx`/`cy` (a trimmed glyph's offset) are applied for the current glyph when the sprite is made, on every frame change and on `reset()`. An empty or `null` offset (grid sheets' glyphs) clears it (`Object.setCropOffset()`). No data uses them yet (the sprite sheet tool writes 0).
-- `reset()` (a recycled sprite) puts back the defaults: visible, transform, default frame and its crop offset, default color, collision enabled, then reloads from the XML node.
+- `reset()` (a recycled sprite) puts back the defaults: visible, transform, default frame, default color, collision enabled, then reloads from the XML node.
 - A `frameIndex` attribute that isn't a whole number below the frame count throws at load, naming the object.
 - `getSize()` returns the visual's size times the sprite's scale in a shared scratch `Size` (copy it to keep it), empty when the visual component has no size. It doesn't include the sprite's position.
 

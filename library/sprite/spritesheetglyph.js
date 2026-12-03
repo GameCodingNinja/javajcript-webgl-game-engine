@@ -8,15 +8,12 @@
 
 export class SpriteSheetGlyph
 {
-    constructor( size, uv, cropOffset = null )
+    constructor( size, uv )
     {
         // Size of the sprite on the sheet
         this.size = size;
 
         // UV coordinates RECT
         this.uv = uv;
-
-        // Crop Offset
-        this.cropOffset = cropOffset;
     }
 }

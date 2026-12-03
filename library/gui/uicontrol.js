@@ -239,7 +239,7 @@ export class UIControl extends ControlBase
     //
     transformCollision()
     {
-        if( this.wasWorldPosTranformed() && !this.size.isEmpty() )
+        if( this.wasWorldPosTransformed() && !this.size.isEmpty() )
         {
             gTempUIMatrix.copy( this.matrix );
             gTempUIMatrix.mergeMatrix( menuManager.camera.matrix.matrix );

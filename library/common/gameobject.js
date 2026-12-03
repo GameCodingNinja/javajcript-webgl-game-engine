@@ -1,7 +1,7 @@
 
 // 
-//  FILE NAME:  object.js
-//  DESC:       object class
+//  FILE NAME:  gameobject.js
+//  DESC:       Game object class: the transform, visibility and scripts every object in the scene shares
 //
 
 "use strict";
@@ -13,11 +13,11 @@ import { ScriptComponent } from '../script/scriptcomponent';
 import * as parseHelper from '../utilities/xmlparsehelper';
 import * as defs from '../common/defs';
 
-// Reusable global objects so as to avoid exessive allocations and cleanup
+// Reusable global objects so as to avoid excessive allocations and cleanup
 var gDummyPoint = new Point;
 var gSize = new Size;
 
-export class Object
+export class GameObject
 {
     constructor( parentNode = null )
     {
@@ -39,13 +39,6 @@ export class Object
         // Local scale
         this.scale = new Point( 1, 1, 1 );
 
-        // The center point. Point of rotation
-        // This is used for defining a different center point
-        this.centerPos = new Point;
-
-        // Offset due to a sprite sheet crop.
-        this.cropOffset = new Size;
-
         // Translated position
         this.transPos = new Point;
 
@@ -62,7 +55,8 @@ export class Object
     }
 
     // 
-    //  DESC: Prepare script functions. Script may also be recycled
+    //  DESC: Prepare script functions. Script may also be recycled.
+    //        The script name and up to 4 arguments, the most the script component passes on.
     //
     prepareScript(...args)
     {
@@ -83,10 +77,9 @@ export class Object
 
             case 5:
                 return this.scriptComponent.prepare( args[0],this,args[1],args[2],args[3],args[4] );
-
-            case 6:
-                return this.scriptComponent.prepare( args[0],this,args[1],args[2],args[3],args[4],args[5] );
         }
+
+        throw new Error( `prepareScript takes a script name and up to 4 arguments, not ${args.length} values (${args[0]})!` );
     }
 
     // 
@@ -137,7 +130,7 @@ export class Object
     }
     
     //
-    //  DESC: Set the pre-translation matrix
+    //  DESC: Set the object's rotation, in degrees unless convertToRadians is false
     //
     setRot( rot, convertToRadians = true )
     {
@@ -184,7 +177,7 @@ export class Object
     }
     
     //
-    //  DESC: Set the pre-translation matrix
+    //  DESC: Set the object's scale
     //
     setScale( scale )
     {
@@ -213,43 +206,6 @@ export class Object
 
         this.scale.incXYZ( x, y, z );
     }
-    
-    //
-    //  DESC: Set the object's center position
-    //
-    setCenterPos( pos )
-    {
-        this.parameters.add( defs.CENTER_POINT | defs.TRANSFORM );
-
-        this.centerPos.copy( pos );
-    }
-    
-    setCenterPosXYZ( x = 0, y = 0, z = 0 )
-    {
-        this.parameters.add( defs.CENTER_POINT | defs.TRANSFORM );
-
-        this.centerPos.setXYZ( x, y, z );
-    }
-
-    //
-    //  DESC: Set the object's crop offset. A null or empty offset clears it.
-    //
-    setCropOffset( offset )
-    {
-        if( (offset !== null) && !offset.isEmpty() )
-        {
-            this.parameters.add( defs.CROP_OFFSET | defs.TRANSFORM );
-
-            this.cropOffset.copy( offset );
-        }
-        else if( this.parameters.isSet( defs.CROP_OFFSET ) )
-        {
-            this.parameters.remove( defs.CROP_OFFSET );
-            this.parameters.add( defs.TRANSFORM );
-
-            this.cropOffset.clear();
-        }
-    }
 
     //
     //  DESC: Set the object visible
@@ -271,24 +227,19 @@ export class Object
     }
     
     //
-    //  DESC: Copy the transform to the passed in object
+    //  DESC: Copy the transform of the passed in object
     //
     copyTransform( object )
     {
         if( object.parameters.isSet( defs.TRANSLATE ) )
             this.setPos( object.pos );
 
+        // Its rotation is already in radians
         if( object.parameters.isSet( defs.ROTATE ) )
-            this.setRot( object.rot );
+            this.setRot( object.rot, false );
 
         if( object.parameters.isSet( defs.SCALE ) )
             this.setScale( object.scale );
-
-        if( object.parameters.isSet( defs.CENTER_POINT ) )
-            this.setCenterPos( object.centerPos );
-
-        if( object.parameters.isSet( defs.CROP_OFFSET ) )
-            this.setCropOffset( object.cropOffset );
 
         this.transPos.copy( this.pos );
     }
@@ -299,9 +250,7 @@ export class Object
     loadTransFromNode( xmlNode )
     {
         // Set if visible. Is visible by default
-        let attr = xmlNode.getAttribute( 'visible' );
-        if( attr )
-            this.setVisible( attr === 'true' );
+        this.setVisible( parseHelper.loadBool( xmlNode, 'visible', 'Transform', this.isVisible() ) );
 
         let pos = parseHelper.loadPosition( xmlNode );
         if( pos )
@@ -314,10 +263,6 @@ export class Object
         let scale = parseHelper.loadScale( xmlNode );
         if( scale )
             this.setScale( scale );
-
-        let centerPos = parseHelper.loadCenterPos( xmlNode );
-        if( centerPos )
-            this.setCenterPos( centerPos );
         
         this.transPos.copy( this.pos );
     }
@@ -325,14 +270,10 @@ export class Object
     //
     //  DESC: Transform the object in local space
     //
-    transformLocal( matrix )
+    transformLocal()
     {
-        // Reset the matrices
-        matrix.initilizeMatrix();
-
-        // Apply the crop offset
-        if( this.parameters.isSet( defs.CROP_OFFSET ) )
-            matrix.translateSize( this.cropOffset );
+        // Reset the matrix
+        this.matrix.initilizeMatrix();
 
         // Apply the scale
         if( this.parameters.isSet( defs.SCALE ) )
@@ -340,11 +281,11 @@ export class Object
 
         // Apply the rotation
         if( this.parameters.isSet( defs.ROTATE ) )
-            this.applyRotation( matrix );
+            this.applyRotation();
 
         // Apply the translation
         if( this.parameters.isSet( defs.TRANSLATE ) )
-            matrix.translate( this.pos );
+            this.matrix.translate( this.pos );
 
         // Clear the check parameter
         this.parameters.remove( defs.TRANSFORM );
@@ -356,9 +297,9 @@ export class Object
     //
     //  DESC: Transform
     //  
-    //  NOTE: Child objects that are intermittenly transformed
+    //  NOTE: Child objects that are intermittently transformed
     //        will need a transform even if it's just 0, 0, 0
-    //        to force a transfor with it's parent
+    //        to force a transform with its parent
     //
     transform( object = null )
     {
@@ -366,9 +307,9 @@ export class Object
         
         if( object )
         {
-            if( this.parameters.isSet( defs.TRANSFORM ) || object.wasWorldPosTranformed() )
+            if( this.parameters.isSet( defs.TRANSFORM ) || object.wasWorldPosTransformed() )
             {
-                this.transformLocal( this.matrix );
+                this.transformLocal();
                 this.matrix.mergeMatrix( object.matrix.matrix );
                 this.matrix.transformPoint( this.transPos, gDummyPoint );
             }
@@ -377,7 +318,7 @@ export class Object
         {
             if( this.parameters.isSet( defs.TRANSFORM ) )
             {
-                this.transformLocal( this.matrix );
+                this.transformLocal();
                 this.transPos.copy( this.pos );
             }
         }
@@ -397,7 +338,7 @@ export class Object
     //
     cleanUp()
     {
-        // Empty render function to help with recursion
+        // Empty cleanup function to help with recursion
     }
     
     //
@@ -409,36 +350,23 @@ export class Object
     }
 
     //
-    //  DESC: Apply the scale
+    //  DESC: Apply the rotation
     //
-    applyRotation( /*matrix*/ )
+    applyRotation()
     {
-        // Add in the center point prior to rotation
-        if( this.parameters.isSet( defs.CENTER_POINT ) )
-            this.matrix.translate( this.centerPos );
-
         this.matrix.rotate( this.rot );
-
-        // Subtract the center point after rotation to put back in original position
-        // Doing two inverts keeps us from having to new up a point that would be garbage collected
-        if( this.parameters.isSet( defs.CENTER_POINT ) )
-        {
-            this.centerPos.invert();
-            this.matrix.translate( this.centerPos );
-            this.centerPos.invert();
-        }
     }
 
     //
     //  DESC: Was the world position transformed?
     //
-    wasWorldPosTranformed()
+    wasWorldPosTransformed()
     {
         return this.parameters.isSet( defs.WAS_TRANSFORMED );
     }
 
     //
-    //  DESC: Was the world position transformed?
+    //  DESC: Force a transform on the next transform call
     //
     forceTransform()
     {

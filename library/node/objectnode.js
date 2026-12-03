@@ -6,7 +6,7 @@
 
 "use strict";
 
-import { Object } from '../common/object';
+import { GameObject } from '../common/gameobject';
 import { RenderNode } from './rendernode';
 import * as defs from '../common/defs';
 
@@ -17,7 +17,7 @@ export class ObjectNode extends RenderNode
         super( nodeData );
         
         this.name = nodeData.nodeName;
-        this.object = new Object( this );
+        this.object = new GameObject( this );
         this.type = defs.ENT_OBJECT;
         this.userId = nodeData.userId;
     }

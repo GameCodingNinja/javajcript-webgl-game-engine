@@ -107,14 +107,6 @@ export function loadScale( xmlNode )
 }
 
 // 
-//  DESC: Load the center position
-//
-export function loadCenterPos( xmlNode )
-{
-    return loadChildPoint( xmlNode, 'centerPos' );
-}
-
-// 
 //  DESC: Load the line from its two <point> nodes
 //
 export function loadLine( xmlNode )

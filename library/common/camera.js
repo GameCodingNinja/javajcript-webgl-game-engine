@@ -7,7 +7,7 @@
 "use strict";
 
 import { Matrix } from '../utilities/matrix';
-import { Object } from '../common/object';
+import { GameObject } from '../common/gameobject';
 import { Point } from '../common/point';
 import { settings } from '../utilities/settings';
 import * as defs from './defs';
@@ -15,7 +15,7 @@ import * as defs from './defs';
 // Temp point for inViewWrapped() to avoid garbage collection
 var gWrapPoint = new Point;
 
-export class Camera extends Object
+export class Camera extends GameObject
 {
     constructor()
     {
@@ -221,13 +221,13 @@ export class Camera extends Object
     //
     //  DESC: Apply the rotation
     //
-    applyRotation( matrix )
+    applyRotation()
     {
         this.rotMatrix.initilizeMatrix();
         this.rotMatrix.rotate( this.rot );
 
         // Since the rotation has already been done, multiply it into the matrix
-        matrix.multiply3x3( this.rotMatrix.matrix );
+        this.matrix.multiply3x3( this.rotMatrix.matrix );
     }
 
     //

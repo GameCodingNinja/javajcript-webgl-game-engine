@@ -4,7 +4,7 @@
 //
 
 "use strict";
-import { Object } from '../common/object';
+import { GameObject } from '../common/gameobject';
 import { ScrollParam } from './scrollparam';
 import { settings } from '../utilities/settings';
 import { Sprite } from '../sprite/sprite';
@@ -18,7 +18,7 @@ import * as uiControlDefs from '../gui/uicontroldefs';
 import * as menuDefs from '../gui/menudefs';
 import * as defs from '../common/defs';
 
-export class Menu extends Object
+export class Menu extends GameObject
 {
     constructor( name, group, filePath )
     {

@@ -6,7 +6,7 @@
 
 "use strict";
 
-import { Object } from '../common/object';
+import { GameObject } from '../common/gameobject';
 import { VisualComponentQuad } from '../2d/visualcomponentquad';
 import { VisualComponentSpriteSheet } from '../2d/visualcomponentspritesheet';
 import { VisualComponentScaledFrame } from '../2d/visualcomponentscaledframe';
@@ -29,7 +29,7 @@ export function setPhysicsComponent2D( componentClass )
     gPhysicsComponent2D = componentClass;
 }
 
-export class Sprite extends Object
+export class Sprite extends GameObject
 {
     constructor( objData, parentNode = null )
     {
@@ -83,9 +83,6 @@ export class Sprite extends Object
         // Allocate the null component if no visual component was created
         if( this.visualComponent === null )
             this.visualComponent = new NullVisualComponent( objData );
-
-        // Offset for the default glyph of a cropped sprite sheet
-        this.applyCropOffset();
     }
     
     // 
@@ -147,9 +144,6 @@ export class Sprite extends Object
             this.setFrame( this.objData.visualData.spriteSheet.defaultIndex );
         else
             this.setFrame( 0 );
-
-        // The cleared parameters dropped the crop offset flag and setFrame only applies it on a change
-        this.applyCropOffset();
 
         // Back to the default color. A recycled sprite still has any color a script gave it
         if( !(this.visualComponent instanceof NullVisualComponent) )
@@ -299,20 +293,7 @@ export class Sprite extends Object
     setFrame( index = 0 )
     {
         if( this.visualComponent.frameIndex !== index )
-        {
             this.visualComponent.setFrame( index );
-
-            this.applyCropOffset();
-        }
-    }
-
-    // 
-    //  DESC: Apply the crop offset of the current sprite sheet glyph
-    //
-    applyCropOffset()
-    {
-        if( (this.objData.visualData.genType === defs.EGT_SPRITE_SHEET) && (this.visualComponent.glyph !== null) )
-            this.setCropOffset( this.visualComponent.glyph.cropOffset );
     }
     
     // 
@@ -342,15 +323,11 @@ export class Sprite extends Object
     //
     //  DESC: Apply the rotation
     //
-    applyRotation( matrix )
+    applyRotation()
     {
         // 3D light calculations require a rotation matrix without scale
         if( this.objData.is3D() )
         {
-            // Add in the center point prior to rotation
-            if( this.parameters.isSet( defs.CENTER_POINT ) )
-                this.matrix.translate( this.centerPos );
-            
             // Add in the rotation if this is NOT a physics transformation
             // NOTE: Don't have a 3D physics library yet
             //if( !this.parameters.isSet( defs.PHYSICS_TRANSFORM ) )
@@ -360,19 +337,10 @@ export class Sprite extends Object
             }
 
             // Since the rotation has already been done, multiply it into the matrix
-            matrix.multiply3x3( this.rotMatrix.matrix );
-
-            // Subtract the center point after rotation to put back in original position
-            // Doing two inverts keeps us from having to new up a point that would be garbage collected
-            if( this.parameters.isSet( defs.CENTER_POINT ) )
-            {
-                this.centerPos.invert();
-                this.matrix.translate( this.centerPos );
-                this.centerPos.invert();
-            }
+            this.matrix.multiply3x3( this.rotMatrix.matrix );
         }
         else
-            super.applyRotation( matrix );
+            super.applyRotation();
     }
 
     //

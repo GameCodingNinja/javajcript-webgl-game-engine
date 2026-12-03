@@ -339,7 +339,7 @@ def write_sheet_xml(out_xml_path, out_width, out_height, placed):
     ]
     for name, _, x, y, width, height in placed:
         lines.append(
-            f'    <rect x1="{x:4d}" y1="{y:4d}" x2="{width:4d}" y2="{height:4d}" cx="{0:4d}" cy="{0:4d}" name="{name}"/>'
+            f'    <rect x1="{x:4d}" y1="{y:4d}" x2="{width:4d}" y2="{height:4d}" name="{name}"/>'
         )
     lines.extend(["", "</spriteSheet>", ""])
     out_xml_path.write_text("\n".join(lines), encoding="utf-8")

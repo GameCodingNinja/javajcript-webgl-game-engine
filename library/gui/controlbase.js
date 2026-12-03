@@ -6,12 +6,12 @@
 
 "use strict";
 
-import { Object } from '../common/object';
+import { GameObject } from '../common/gameobject';
 import { settings } from '../utilities/settings';
 import { assetHolder } from '../utilities/assetholder';
 import * as parseHelper from '../utilities/xmlparsehelper';
 
-export class ControlBase extends Object
+export class ControlBase extends GameObject
 {
     constructor( group )
     {

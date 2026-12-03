@@ -75,9 +75,7 @@ export const DEVICE_NULL = -1,
 // Transform parameters
 export const TRANSLATE	  = 0x01,
              ROTATE       = 0x02,
-             SCALE        = 0x04,
-             CENTER_POINT = 0x08,
-             CROP_OFFSET  = 0x10;
+             SCALE        = 0x04;
 
 // Translate parameters
 export const TRANSFORM       = 0x20,

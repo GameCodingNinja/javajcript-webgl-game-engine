@@ -6,7 +6,7 @@
 
 "use strict";
 
-import { Object } from '../common/object';
+import { GameObject } from '../common/gameobject';
 import { StrategyNodeDataList } from '../node/strategynodedatalist';
 import { cameraManager } from '../managers/cameramanager';
 import { objectDataManager } from '../objectdatamanager/objectdatamanager';
@@ -14,7 +14,7 @@ import * as nodeFactory from '../node/nodefactory';
 import * as defs from '../common/defs';
 import * as genFunc from '../utilities/genfunc';
 
-export class Strategy extends Object
+export class Strategy extends GameObject
 {
     constructor()
     {

@@ -6,11 +6,11 @@
 
 "use strict";
 
-import { Object } from '../common/object';
+import { GameObject } from '../common/gameobject';
 import { settings } from '../utilities/settings';
 import * as defs from './defs';
 
-export class CameraData extends Object
+export class CameraData extends GameObject
 {
     constructor( xmlNode )
     {

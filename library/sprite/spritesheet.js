@@ -51,11 +51,8 @@ export class SpriteSheet
                 let glyph = obj.glyphAry[i];
                 let size = new Size( glyph.size.w, glyph.size.h );
                 let rect = new Rect( glyph.uv.x1, glyph.uv.y1, glyph.uv.x2, glyph.uv.y2 );
-                let cropOffset = null;
-                if( glyph.cropOffset )
-                    cropOffset = new Size( glyph.cropOffset.w, glyph.cropOffset.h );
                 
-                this.glyphAry.push( new SpriteSheetGlyph( size, rect, cropOffset ) );
+                this.glyphAry.push( new SpriteSheetGlyph( size, rect ) );
             }
         }
     }
@@ -128,13 +125,9 @@ export class SpriteSheet
                     rect.x2 / sheetSize.w,
                     rect.y2 / sheetSize.h );
 
-                let cropOffset = new Size(
-                    Number(rectNode[i].getAttribute( 'cx' )),
-                    Number(rectNode[i].getAttribute( 'cy' )) );
-
                 // Add to the map
                 let strId = rectNode[i].getAttribute( 'name' );
-                this.glyphMap.set( strId, new SpriteSheetGlyph( size, uv, cropOffset) );
+                this.glyphMap.set( strId, new SpriteSheetGlyph( size, uv ) );
             }
         }
     }
