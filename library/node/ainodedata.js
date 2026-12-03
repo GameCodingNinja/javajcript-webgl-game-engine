@@ -164,30 +164,22 @@ export class AINodeData
     loadComposite( behaviorNode, childAry, desc )
     {
         let attr = behaviorNode.getAttribute( 'condition' );
+        // A sequence or selector is decided by its condition (its type stays EAIT_NULL)
         if( attr === 'until_success' )
-        {
-            this.type = defs.EAIT_FALLBACK;
             this.condition = defs.EAIC_UNTIL_SUCCESS;
-        }
+
         else if( attr === 'until_failure' )
-        {
-            this.type = defs.EAIT_FALLBACK;
             this.condition = defs.EAIC_UNTIL_FAILURE;
-        }
+
         else if( attr === 'all_success' )
-        {
-            this.type = defs.EAIT_SEQUENCE;
             this.condition = defs.EAIC_ALL_SUCCESS;
-        }
+
         else if( attr === 'all_failure' )
-        {
-            this.type = defs.EAIT_SEQUENCE;
             this.condition = defs.EAIC_ALL_FAILURE;
-        }
+
         else if( attr === 'parallel' )
-        {
             this.type = defs.EAIT_PARALLEL;
-        }
+
         else
             throw new Error( `${desc} ${attr === null ? 'is missing its condition' : `has condition "${attr}"`} (expected until_success, until_failure, all_success, all_failure or parallel)!` );
 

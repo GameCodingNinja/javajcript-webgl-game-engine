@@ -113,7 +113,7 @@
 
         </node>
 
-        <node name="UIBossHealthBar" type="uiControlNode">
+        <node name="UIBossHealthBar">
 
             <uiProgressBar defaultState="inactive" useSizeForRadiusCalc="false">
                 <position x="0" y="220" z="0"/>
@@ -129,7 +129,7 @@
 
         </node>
 
-        <node name="UIBossHitBar" type="uiControlNode">
+        <node name="UIBossHitBar">
 
             <uiProgressBar defaultState="inactive" useSizeForRadiusCalc="false">
                 <position x="0" y="205" z="0"/>

@@ -32,7 +32,7 @@
 
     </node>
 
-    <node name="level_progress_bar" type="uiControlNode">
+    <node name="level_progress_bar">
         
         <uiProgressBar defaultState="inactive" useSizeForRadiusCalc="false">
             <position x="563" y="310"/>

@@ -36,7 +36,7 @@ export class AINodeDataList
     {
         for( let i = 0; i < xmlNode.children.length; ++i )
         {
-            if( xmlNode.children[i].nodeName == 'node' )
+            if( xmlNode.children[i].nodeName === 'node' )
             {
                 let childNodeData = new AINodeData( xmlNode.children[i], aiName, this.idCounter++, nodeData.nodeId );
                 if( childNodeData.behavior === defs.EAIB_HEAD )

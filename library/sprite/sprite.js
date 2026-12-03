@@ -196,14 +196,6 @@ export class Sprite extends Object
     }
     
     // 
-    //  DESC: Handle events
-    //
-    handleEvent( event )
-    {
-        this.scriptComponent.handleEvent( event );
-    }
-    
-    // 
     //  DESC: Update the physics
     //
     physicsUpdate()
@@ -380,25 +372,14 @@ export class Sprite extends Object
     }
 
     //
-    //  DESC: Get the size of this sprite from orgin 0,0. Empty when the visual has no size.
+    //  DESC: Get the scaled size of this sprite. Empty when the visual has no size.
     //
     getSize()
     {
         let vSize = this.visualComponent.getSize();
         let size = super.getSize();
 
-        if( vSize === null )
-        {
-            size.clear();
-        }
-        // If this sprite has a parent node, take the position into account
-        // because it might add to the radius
-        else if( this.parentNode && this.parentNode.isChild() )
-        {
-            size.w = (vSize.w + Math.abs(this.pos.x)) * this.scale.x;
-            size.h = (vSize.h + Math.abs(this.pos.y)) * this.scale.y;
-        }
-        else
+        if( vSize !== null )
         {
             size.w = vSize.w * this.scale.x;
             size.h = vSize.h * this.scale.y;

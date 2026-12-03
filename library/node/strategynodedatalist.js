@@ -33,18 +33,18 @@ export class StrategyNodeDataList
         if( attr )
             defaultObjName = attr;
         
-        attr = xmlNode.getAttribute( 'defaultId' );
-        if( attr )
-            userId = Number(attr);
-        
-        // Get the sprite's unique id number
-        attr = xmlNode.getAttribute( "id" );
-        if( attr )
-            userId = Number(attr);
-        
         attr = xmlNode.getAttribute( 'name' );
         if( attr )
             nodeName = attr;
+
+        attr = xmlNode.getAttribute( 'defaultId' );
+        if( attr )
+            userId = this.loadId( attr, nodeName );
+        
+        // Get the sprite's unique id number
+        attr = xmlNode.getAttribute( 'id' );
+        if( attr )
+            userId = this.loadId( attr, nodeName );
         
         this.idCounter = defs.DEFAULT_ID;
         
@@ -56,13 +56,25 @@ export class StrategyNodeDataList
     }
     
     // 
+    //  DESC: Convert an id attribute to a number
+    //
+    loadId( attr, nodeName )
+    {
+        let id = Number( attr );
+        if( Number.isNaN( id ) )
+            throw new Error( `Strategy node (${nodeName}) id (${attr}) isn't a number!` );
+
+        return id;
+    }
+    
+    // 
     //  DESC: Load the node data recursively
     //
     loadNode( xmlNode, nodeData, defaultGroup, defaultObjName, userId )
     {
         for( let i = 0; i < xmlNode.children.length; ++i )
         {
-            if( xmlNode.children[i].nodeName == 'node' )
+            if( xmlNode.children[i].nodeName === 'node' )
             {
                 let nodeName = '';
                 let attr = xmlNode.children[i].getAttribute( 'name' );

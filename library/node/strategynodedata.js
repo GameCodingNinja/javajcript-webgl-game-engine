@@ -38,56 +38,48 @@ export class StrategyNodeData extends SpriteNodeData
         // Node type
         this.nodeType = defs.ENT_NULL;
 
-        // Node level xml
-        this.baseXmlNode = xmlNode;
-
         // Is this a node with children nodes?
         this.hasChildrenNodes = false;
+
+        // The node's one object: <object>, <sprite>, <uiProgressBar> or <uiMeter>
+        let typeNode = null;
+
         for( let i = 0; i < xmlNode.children.length; ++i )
         {
-            if( xmlNode.children[i].nodeName == 'node' )
-            {
+            let child = xmlNode.children[i];
+            let nodeType = defs.ENT_NULL;
+
+            if( child.nodeName === 'node' )
                 this.hasChildrenNodes = true;
-                break;
+
+            else if( child.nodeName === 'object' )
+                nodeType = defs.ENT_OBJECT;
+
+            else if( child.nodeName === 'sprite' )
+                nodeType = defs.ENT_SPRITE;
+
+            else if( child.nodeName === 'uiProgressBar' || child.nodeName === 'uiMeter' )
+                nodeType = defs.ENT_UI_CONTROL;
+
+            if( nodeType !== defs.ENT_NULL )
+            {
+                if( typeNode !== null )
+                    throw new Error( `Strategy node (${nodeName}) has more than one <object>, <sprite>, <uiProgressBar> or <uiMeter>!` );
+
+                typeNode = child;
+                this.nodeType = nodeType;
             }
         }
 
-        for( let i = 0; i < xmlNode.children.length; ++i )
-        {
-            if( xmlNode.children[i].nodeName == 'object' )
-            {
-                this.init( xmlNode.children[i], nodeName, defGroup, defObjName );
-                this.nodeType = defs.ENT_OBJECT;
+        if( typeNode === null )
+            throw new Error( `Strategy node (${nodeName}) needs an <object>, <sprite>, <uiProgressBar> or <uiMeter>!` );
 
-                break;
-            }
-            else if( xmlNode.children[i].nodeName == 'sprite' )
-            {
-                this.init( xmlNode.children[i], nodeName, defGroup, defObjName );
-                this.nodeType = defs.ENT_SPRITE;
+        if( typeNode.nodeName === 'uiProgressBar' )
+            this.uiControlType = uiControlDefs.ECT_PROGRESS_BAR;
 
-                break;
-            }
-            else if( xmlNode.children[i].nodeName == 'uiProgressBar' )
-            {
-                this.init( xmlNode.children[i], nodeName, defGroup, defObjName );
-                this.nodeType = defs.ENT_UI_CONTROL;
-                this.uiControlType = uiControlDefs.ECT_PROGRESS_BAR;
+        else if( typeNode.nodeName === 'uiMeter' )
+            this.uiControlType = uiControlDefs.ECT_METER;
 
-                break;
-            }
-            else if( xmlNode.children[i].nodeName == 'uiMeter' )
-            {
-                this.init( xmlNode.children[i], nodeName, defGroup, defObjName );
-                this.nodeType = defs.ENT_UI_CONTROL;
-                this.uiControlType = uiControlDefs.ECT_METER;
-
-                break;
-            }
-        }
-
-        // Throw an error if a node type is not found
-        if( this.nodeType === defs.ENT_NULL )
-            throw new Error( `Node type not defined (${xmlNode.baseURI}).` );
+        this.init( typeNode, nodeName, defGroup, defObjName );
     }
 }

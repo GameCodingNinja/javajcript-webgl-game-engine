@@ -326,21 +326,6 @@ export class ScriptComponent
         }
     }
 
-    //
-    //  DESC: Init the script tree
-    //
-    initScriptTree()
-    {
-        for( let i = 0; i < this.scriptAry.length; i++ )
-        {
-            // initTree is only in scripts that inherit from Node
-            if( this.scriptAry[i].initTree !== undefined )
-            {
-                this.scriptAry[i].initTree();
-            }
-        }
-    }
-
     // 
     //  DESC: Remove script
     //

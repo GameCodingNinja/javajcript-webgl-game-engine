@@ -21,7 +21,6 @@ export class SpriteLeafNode extends iNode
         this.sprite = new Sprite( objectData, this );
         this.type = defs.ENT_SPRITE;
         this.userId = nodeData.userId;
-        this.useSizeForRadiusCalc = nodeData.useSizeForRadiusCalc;
     }
 
     // 
@@ -29,7 +28,7 @@ export class SpriteLeafNode extends iNode
     //
     init()
     {
-        // Calculate the radius and rect for funtrum culling and collision detection
+        // Calculate the radius for frustum culling
         this.calcRadius();
 
         // Prepare any script functions that are flagged to prepareOnInit
@@ -52,14 +51,6 @@ export class SpriteLeafNode extends iNode
         this.sprite.reset( this.nodeData.xmlNode );
     }
 
-    // 
-    //  DESC: Handle events
-    //
-    handleEvent( event )
-    {
-        this.sprite.handleEvent( event );
-    }
-    
     // 
     //  DESC: Update the sprite
     //
@@ -102,35 +93,6 @@ export class SpriteLeafNode extends iNode
     cleanUp()
     {
         this.sprite.cleanUp();
-    }
-
-    // 
-    //  DESC: Adjust the size based on the object
-    //
-    calcSize( size )
-    {
-        if( this.useSizeForRadiusCalc )
-        {
-            this._size = this.get().getSize();
-            if( this._size )
-            {
-                if( this._size.w > size.w )
-                    size.w = this._size.w;
-
-                if( this._size.h > size.h )
-                    size.h = this._size.h;
-            }
-        }
-    }
-
-    // 
-    //  DESC: Calculate the radius
-    //  NOTE: The head node does not have a size
-    //
-    calcRadius()
-    {
-        // Calculate the radius in squared space. Avoids having to use sqrt
-        this.radius = this.get().getSize().getLength() / 2;
     }
 
     // 

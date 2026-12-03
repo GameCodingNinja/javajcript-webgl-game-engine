@@ -1,7 +1,7 @@
 
 // 
 //  FILE NAME: node.js
-//  DESC:      Node class
+//  DESC:      Node class that allows for children
 //
 
 "use strict";
@@ -16,56 +16,19 @@ export class Node extends iNode
         
         // Child node array
         this.nodeAry = [];
-        
-        // Child node index
-        this.index = 0;
-
-        // Next node to avoid garbage collection
-        this.nextNode = null;
-
-        // Result node to avoid garbage collection
-        this.resultNode = null;
-    }
-
-    // 
-    //  DESC: Is this a Parent node
-    //
-    isParent()
-    {
-        if(this.nodeAry.length)
-            return true;
-
-        return false;
     }
     
     // 
-    //  DESC: Get the next node
-    //
-    next()
-    {
-        if( this.index < this.nodeAry.length )
-        {
-            return this.nodeAry[this.index++];
-        }
-        
-        return null;
-    }
-    
-    // 
-    //  DESC: Add a node
+    //  DESC: Add a node to its parent, found by the node's parent id
     //
     addNode( node )
     {
-        // Call a recursive function to find the parent node
-        this._parentNode = this.findParent( node );
+        let parentNode = this.findParent( node );
 
-        if( this._parentNode != null )
+        if( parentNode !== null )
         {
-            // Set the parent node
-            node.parentNode = this._parentNode;
-
-            // Add the node
-            this._parentNode.pushNode( node );
+            node.parentNode = parentNode;
+            parentNode.nodeAry.push( node );
 
             return true;
         }
@@ -74,46 +37,21 @@ export class Node extends iNode
     }
     
     // 
-    //  DESC: Push back node into array
-    //
-    pushNode( node )
-    {
-        this.nodeAry.push( node );
-    }
-    
-    // 
-    //  DESC: Find the parent
+    //  DESC: Find the parent of the search node in this node's tree
     //
     findParent( searchNode )
     {
-        this.resultNode = null;
+        if( this.nodeId === searchNode.parentId )
+            return this;
 
-        if( searchNode != null )
+        for( let i = 0; i < this.nodeAry.length; ++i )
         {
-            if( this.nodeId == searchNode.parentId )
-            {
-                this.resultNode = this;
-            }
-            else
-            {
-                this.index = 0;
-
-                do
-                {
-                    // get the next node
-                    this.nextNode = this.next();
-
-                    if( this.nextNode != null )
-                    {
-                        // Call a recursive function to find the parent node
-                        this.resultNode = this.nextNode.findParent( searchNode );
-                    }
-                }
-                while( this.nextNode !== null && this.resultNode === null );
-            }
+            let result = this.nodeAry[i].findParent( searchNode );
+            if( result !== null )
+                return result;
         }
 
-        return this.resultNode;
+        return null;
     }
 
     // 
@@ -121,74 +59,27 @@ export class Node extends iNode
     //
     resetTree()
     {
-        this.index = 0;
         this.reset();
 
-        do
-        {
-            // get the next node
-            this.nextNode = this.next();
-
-            if( this.nextNode != null )
-            {
-                // Call a recursive function to reset the node
-                this.nextNode.resetTree();
-            }
-        }
-        while( this.nextNode !== null );
+        for( let i = 0; i < this.nodeAry.length; ++i )
+            this.nodeAry[i].resetTree();
     }
 
     // 
-    //  DESC: Init the tree
-    //
-    initTree()
-    {
-        this.index = 0;
-        this.init();
-
-        do
-        {
-            // get the next node
-            this.nextNode = this.next();
-
-            if( this.nextNode != null )
-            {
-                // Call a recursive function to reset the node
-                this.nextNode.initTree();
-            }
-        }
-        while( this.nextNode !== null );
-    }
-
-    // 
-    //  DESC: Find the child
+    //  DESC: Find the child by name in this node's tree
     //
     findChild( childName )
     {
-        this.resultNode = null;
+        if( childName === this.name )
+            return this;
 
-        if( childName == this.name )
+        for( let i = 0; i < this.nodeAry.length; ++i )
         {
-            this.resultNode = this;
-        }
-        else
-        {
-            this.index = 0;
-
-            do
-            {
-                // get the next node
-                this.nextNode = this.next();
-
-                if( this.nextNode != null )
-                {
-                    // Call a recursive function to find the parent node
-                    this.resultNode = this.nextNode.findChild( childName );
-                }
-            }
-            while( this.nextNode !== null && this.resultNode === null );
+            let result = this.nodeAry[i].findChild( childName );
+            if( result !== null )
+                return result;
         }
 
-        return this.resultNode;
+        return null;
     }
 }

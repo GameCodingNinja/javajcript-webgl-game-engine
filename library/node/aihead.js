@@ -57,12 +57,12 @@ export class AIHead extends aiNode
         // Advance the AI clock and run the tree's group update, once a frame
         aiManager.tick( this );
 
-        this._childState = this.nodeAry[0].evaluate();
+        let childState = this.nodeAry[0].evaluate();
 
         if( aiManager.debugTarget !== null )
             aiManager.trace( this );
 
-        return (this._childState !== defs.EAIS_ACTIVE);
+        return (childState !== defs.EAIS_ACTIVE);
     }
 
     // 

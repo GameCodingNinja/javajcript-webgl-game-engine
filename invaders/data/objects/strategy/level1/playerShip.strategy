@@ -36,7 +36,7 @@
             </scriptList>
         </sprite>
 
-        <node name="UIShieldBar" type="uiControlNode">
+        <node name="UIShieldBar">
         
             <uiProgressBar defaultState="inactive" useSizeForRadiusCalc="false">
                 <position x="0" y="25" z="0"/>
@@ -52,7 +52,7 @@
 
         </node>
 
-        <node name="UIBoostBar" type="uiControlNode">
+        <node name="UIBoostBar">
         
             <uiProgressBar defaultState="inactive" useSizeForRadiusCalc="false">
                 <position x="0" y="20" z="0"/>
@@ -68,7 +68,7 @@
 
         </node>
 
-        <node name="UIProgressBar" type="uiControlNode">
+        <node name="UIProgressBar">
         
             <uiProgressBar defaultState="inactive" useSizeForRadiusCalc="false">
                 <position x="0" y="15" z="0"/>

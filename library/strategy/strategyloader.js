@@ -165,7 +165,7 @@ class Strategyloader extends ManagerBase
                         let childName = xmlChildNode.getAttribute( 'name' );
                         if( childName )
                         {
-                            let childNode = headNode.allNodeMap.get( childName );
+                            let childNode = headNode.findChild( childName );
                             if( childNode )
                             {
                                 this.init( xmlChildNode.firstElementChild, childNode.get() );

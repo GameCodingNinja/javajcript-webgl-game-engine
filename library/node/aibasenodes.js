@@ -58,7 +58,6 @@ export class AIComposite extends aiNode
         this.childIndexAry = [];
 
         // Index into childIndexAry of the child being evaluated, and whether it has started
-        // NOTE: Not Node.index, which resetTree() and next() use to walk the children
         this.childIndex = 0;
         this.childStarted = false;
 
@@ -120,45 +119,45 @@ export class AIComposite extends aiNode
         {
             this.childStarted = true;
 
-            this._childState = this.nodeAry[this.childIndexAry[this.childIndex]].evaluate();
+            let childState = this.nodeAry[this.childIndexAry[this.childIndex]].evaluate();
 
-            if( isRunning( this._childState ) )
+            if( isRunning( childState ) )
                 return;
 
             // Until success - OR operation for success
             if( this.condition === defs.EAIC_UNTIL_SUCCESS )
             {
-                if( this._childState === defs.EAIS_SUCCESS )
+                if( childState === defs.EAIS_SUCCESS )
                     this.state = defs.EAIS_SUCCESS;
 
-                else if( this._childState === defs.EAIS_FAILURE )
+                else if( childState === defs.EAIS_FAILURE )
                     this.nextChild( defs.EAIS_FAILURE );
             }
             // Until failure - OR operation for failure
             else if( this.condition === defs.EAIC_UNTIL_FAILURE )
             {
-                if( this._childState === defs.EAIS_FAILURE )
+                if( childState === defs.EAIS_FAILURE )
                     this.state = defs.EAIS_SUCCESS;
 
-                else if( this._childState === defs.EAIS_SUCCESS )
+                else if( childState === defs.EAIS_SUCCESS )
                     this.nextChild( defs.EAIS_FAILURE );
             }
             // Until all success - AND operation for success
             else if( this.condition === defs.EAIC_ALL_SUCCESS )
             {
-                if( this._childState === defs.EAIS_FAILURE )
+                if( childState === defs.EAIS_FAILURE )
                     this.state = defs.EAIS_FAILURE;
 
-                else if( this._childState === defs.EAIS_SUCCESS )
+                else if( childState === defs.EAIS_SUCCESS )
                     this.nextChild( defs.EAIS_SUCCESS );
             }
             // Until all failure - AND operation for failure
             else if( this.condition === defs.EAIC_ALL_FAILURE )
             {
-                if( this._childState === defs.EAIS_SUCCESS )
+                if( childState === defs.EAIS_SUCCESS )
                     this.state = defs.EAIS_FAILURE;
 
-                else if( this._childState === defs.EAIS_FAILURE )
+                else if( childState === defs.EAIS_FAILURE )
                     this.nextChild( defs.EAIS_SUCCESS );
             }
 
@@ -190,24 +189,24 @@ export class AIComposite extends aiNode
         for( let i = 0; i < this.childIndex; ++i )
         {
             this.nodeAry[i].resetTree();
-            this._childState = this.nodeAry[i].evaluate();
+            let childState = this.nodeAry[i].evaluate();
 
             if( this.condition === defs.EAIC_ALL_SUCCESS )
             {
-                if( this._childState === defs.EAIS_FAILURE )
+                if( childState === defs.EAIS_FAILURE )
                 {
                     this.abortChild( this.childIndex, -1 );
                     this.state = defs.EAIS_FAILURE;
                     return true;
                 }
             }
-            else if( this._childState !== defs.EAIS_FAILURE )
+            else if( childState !== defs.EAIS_FAILURE )
             {
                 this.abortChild( this.childIndex, i );
                 this.childIndex = i;
                 this.childStarted = true;
 
-                if( this._childState === defs.EAIS_SUCCESS )
+                if( childState === defs.EAIS_SUCCESS )
                     this.state = defs.EAIS_SUCCESS;
 
                 return true;
@@ -224,12 +223,12 @@ export class AIComposite extends aiNode
     {
         if( this.childStarted )
         {
-            this._child = this.nodeAry[this.childIndexAry[index]];
+            let child = this.nodeAry[this.childIndexAry[index]];
 
             if( aiManager.debugTarget !== null )
-                aiManager.traceAbort( this.head, this._child, (branch < 0) ? 'guard failed' : `interrupted by branch ${branch}` );
+                aiManager.traceAbort( this.head, child, (branch < 0) ? 'guard failed' : `interrupted by branch ${branch}` );
 
-            this._child.abortTree();
+            child.abortTree();
         }
     }
 
@@ -248,9 +247,9 @@ export class AIComposite extends aiNode
             if( this.childStateAry[i] !== defs.EAIS_ACTIVE )
                 continue;
 
-            this._childState = this.nodeAry[i].evaluate();
+            let childState = this.nodeAry[i].evaluate();
 
-            if( isRunning( this._childState ) )
+            if( isRunning( childState ) )
                 continue;
 
             if( this.condition === defs.EAIC_MAIN && i > 0 )
@@ -258,7 +257,7 @@ export class AIComposite extends aiNode
                 // A background child finished: start it again next frame
                 this.nodeAry[i].resetTree();
             }
-            else if( this.condition === defs.EAIC_ALL && this._childState === defs.EAIS_SUCCESS )
+            else if( this.condition === defs.EAIC_ALL && childState === defs.EAIS_SUCCESS )
             {
                 this.childStateAry[i] = defs.EAIS_SUCCESS;
 
@@ -268,8 +267,8 @@ export class AIComposite extends aiNode
             else
             {
                 // main: the main child finished. any: the first to finish. all: one failed.
-                this.childStateAry[i] = this._childState;
-                this.state = this._childState;
+                this.childStateAry[i] = childState;
+                this.state = childState;
 
                 for( let j = 0; j < this.nodeAry.length; ++j )
                 {
@@ -407,11 +406,12 @@ export class AIDecorator extends aiNode
 
         // A repeater starts its child again in the same frame, once a frame (so a child that always
         // finishes at once can't loop forever)
+        let childState;
         for(;;)
         {
-            this._childState = this.nodeAry[0].evaluate();
+            childState = this.nodeAry[0].evaluate();
 
-            if( !isRunning( this._childState ) && this.type === defs.EAIT_REPEATER && this.repeat() &&
+            if( !isRunning( childState ) && this.type === defs.EAIT_REPEATER && this.repeat( childState ) &&
                 this.restartFrame !== aiManager.frameTime )
             {
                 this.restartFrame = aiManager.frameTime;
@@ -421,7 +421,7 @@ export class AIDecorator extends aiNode
             break;
         }
 
-        if( isRunning( this._childState ) )
+        if( isRunning( childState ) )
         {
             // Out of time: abort the child and end with the result
             if( this.type === defs.EAIT_TIMEOUT && (aiManager.time - this.startTime) >= this.duration )
@@ -445,12 +445,12 @@ export class AIDecorator extends aiNode
         else if( this.type === defs.EAIT_INVERTER )
         {
             // If the child returns FAILURE, set this node's state to SUCCESS
-            if( this._childState === defs.EAIS_FAILURE )
+            if( childState === defs.EAIS_FAILURE )
             {
                 this.state = defs.EAIS_SUCCESS;
             }
             // If the child returns SUCCESS, set this node's state to FAILURE
-            else if( this._childState === defs.EAIS_SUCCESS )
+            else if( childState === defs.EAIS_SUCCESS )
             {
                 this.state = defs.EAIS_FAILURE;
             }
@@ -469,21 +469,21 @@ export class AIDecorator extends aiNode
         else if( this.type === defs.EAIT_COOLDOWN )
         {
             this.readyTime = aiManager.time + pickTime( this.time, this.timeMax );
-            this.state = this._childState;
+            this.state = childState;
         }
         // Timeout: the child finished in time
         else
         {
-            this.state = this._childState;
+            this.state = childState;
         }
 
         return this.state;
     }
 
     // 
-    //  DESC: Repeater: the child finished. Reset it to run again (returns true), or end with the result.
+    //  DESC: Repeater: the child finished with childState. Reset it to run again (returns true), or end with the result.
     //
-    repeat()
+    repeat( childState )
     {
         // Repeat until condition
         if( this.condition === defs.EAIC_UNTIL_COUNT )
@@ -491,21 +491,21 @@ export class AIDecorator extends aiNode
             // A repeat count of zero will repeat indefinately 
             if( (this.repeatCount > 0) && (++this.repeatCounter > this.repeatCount) )
             {
-                this.state = this._childState;
+                this.state = childState;
                 return false;
             }
         }
         else if( this.condition === defs.EAIC_UNTIL_SUCCESS )
         {
-            if( this._childState === defs.EAIS_SUCCESS )
+            if( childState === defs.EAIS_SUCCESS )
             {
-                this.state = this._childState;
+                this.state = childState;
                 return false;
             }
         }
         else if( this.condition === defs.EAIC_UNTIL_FAILURE )
         {
-            if( this._childState === defs.EAIS_FAILURE )
+            if( childState === defs.EAIS_FAILURE )
             {
                 this.state = defs.EAIS_SUCCESS;
                 return false;

@@ -160,9 +160,7 @@ export const EAIB_NULL           = 0,
              EAIB_WAIT           = 6;
 
 // EAIType
-export const EAIT_NULL           = 0,
-             EAIT_SEQUENCE       = 1,
-             EAIT_FALLBACK       = 2,
+export const EAIT_NULL           = 0,   // A sequence or selector composite: decided by its condition
              EAIT_REPEATER       = 3,
              EAIT_INVERTER       = 4,
              EAIT_ALWAYS_SUCCEED = 5,

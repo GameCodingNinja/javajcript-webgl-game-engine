@@ -1,7 +1,7 @@
 
 // 
-//  FILE NAME: uicontrolnode.js
-//  DESC:      UI Control node class for rendering a ui control
+//  FILE NAME: uicontrolleafnode.js
+//  DESC:      UI Control node class for a ui control with no children
 //
 
 "use strict";
@@ -19,7 +19,15 @@ export class UIControlLeafNode extends iNode
         this.uiControl = uiControl;
         this.userId = nodeData.userId;
         this.type = defs.ENT_UI_CONTROL;
-        this.useSizeForRadiusCalc = nodeData.useSizeForRadiusCalc;
+    }
+
+    // 
+    //  DESC: Only called after node creation. The control prepared its scripts in its init().
+    //
+    init()
+    {
+        // Calculate the radius for frustum culling
+        this.calcRadius();
     }
     
     // 
@@ -58,47 +66,11 @@ export class UIControlLeafNode extends iNode
     }
     
     // 
-    //  DESC: Get the node id
-    //
-    getId()
-    {
-        return defs.DEFAULT_ID;
-    }
-    
-    // 
     //  DESC: Clean up any control
     //
     cleanUp()
     {
         this.uiControl.cleanUp();
-    }
-
-    // 
-    //  DESC: Adjust the size based on the object
-    //
-    calcSize( size )
-    {
-        if( this.useSizeForRadiusCalc )
-        {
-            this._size = this.get().getSize();
-            if( this._size )
-            {
-                if( this._size.w > size.w )
-                    size.w = this._size.w;
-
-                if( this._size.h > size.h )
-                    size.h = this._size.h;
-            }
-        }
-    }
-
-    // 
-    //  DESC: Calculate the radius
-    //
-    calcRadius()
-    {
-        // Calculate the radius in squared space. Avoids having to use sqrt
-        this.radius = this.get().getSize().getLength() / 2;
     }
 
     // 

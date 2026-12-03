@@ -446,10 +446,11 @@ export class Object
     }
 
     //
-    //  DESC: Get the global resuable size scratch buffer
+    //  DESC: Get the size: the global reusable size scratch buffer, empty because an object has no size
     //
     getSize()
     {
+        gSize.clear();
         return gSize;
     }
 }

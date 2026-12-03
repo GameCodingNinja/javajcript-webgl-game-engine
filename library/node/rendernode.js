@@ -1,28 +1,28 @@
 
 // 
 //  FILE NAME: rendernode.js
-//  DESC:      Node multi link list class
-//             NOTE: Recursive functions can't call inherited/abstract functions. Must call concrete functions or it will restart the loop
+//  DESC:      Node class with children that renders
+//             NOTE: The recursive functions act on each child's object (get()) and walk the child's
+//                   children themselves, rather than calling the child node's own function
 //
 
 "use strict";
 
 import { Node } from './node';
+import { Size } from '../common/size';
+import * as defs from '../common/defs';
+
+// Scratch size for adding up the sizes for the head node's radius
+var gSize = new Size;
 
 export class RenderNode extends Node
 {
-    constructor( nodeData)
-    {
-        super( nodeData );
-        this.useSizeForRadiusCalc = nodeData.useSizeForRadiusCalc;
-    }
-
     // 
-    //  DESC: Only called after node creation with all it's children
+    //  DESC: Only called after node creation with all its children
     //
     init()
     {
-        // Calculate the radius for funtrum culling and collision detection
+        // Calculate the radius for frustum culling
         this.calcRadius();
 
         // Prepare any script functions that are flagged to prepareOnInit
@@ -42,33 +42,22 @@ export class RenderNode extends Node
     //
     cleanUpRecursive( node )
     {
-        if( node !== null )
+        for( let i = 0; i < node.nodeAry.length; ++i )
         {
-            node.index = 0;
+            let child = node.nodeAry[i];
 
-            do
+            if( child.isLeaf() )
             {
-                // get the next node
-                node.nextNode = node.next();
-
-                if( node.nextNode !== null )
-                {
-                    if(node.nextNode.isLeaf())
-                    {
-                        // Let the child leaf node handle the cleanUp
-                        node.nextNode.cleanUp();
-                    }
-                    else
-                    {
-                        // Clean up the children
-                        node.nextNode.get().cleanUp();
-
-                        // Call a recursive function again
-                        node.cleanUpRecursive( node.nextNode );
-                    }
-                }
+                // Let the child leaf node handle the cleanUp
+                child.cleanUp();
             }
-            while( node.nextNode !== null );
+            else
+            {
+                child.get().cleanUp();
+
+                // Clean up the child's children
+                this.cleanUpRecursive( child );
+            }
         }
     }
     
@@ -85,34 +74,23 @@ export class RenderNode extends Node
     //
     updateRecursive( node )
     {
-        if( node !== null )
+        for( let i = 0; i < node.nodeAry.length; ++i )
         {
-            node.index = 0;
+            let child = node.nodeAry[i];
 
-            do
+            if( child.isLeaf() )
             {
-                // get the next node
-                node.nextNode = node.next();
-
-                if( node.nextNode !== null )
-                {
-                    if(node.nextNode.isLeaf())
-                    {
-                        // Let the child leaf node handle the update
-                        node.nextNode.update();
-                    }
-                    else
-                    {
-                        // Update the child
-                        node.nextNode.get().update();
-                        node.nextNode.get().physicsUpdate();
-
-                        // Call a recursive function again
-                        node.updateRecursive( node.nextNode );
-                    }
-                }
+                // Let the child leaf node handle the update
+                child.update();
             }
-            while( node.nextNode !== null );
+            else
+            {
+                child.get().update();
+                child.get().physicsUpdate();
+
+                // Update the child's children
+                this.updateRecursive( child );
+            }
         }
     }
 
@@ -129,38 +107,27 @@ export class RenderNode extends Node
     //
     transformRecursive( node )
     {
-        if( node !== null )
+        for( let i = 0; i < node.nodeAry.length; ++i )
         {
-            node.index = 0;
+            let child = node.nodeAry[i];
 
-            do
+            if( child.isLeaf() )
             {
-                // get the next node
-                node.nextNode = node.next();
-
-                if( node.nextNode !== null )
-                {
-                    if(node.nextNode.isLeaf())
-                    {
-                        // Let the child leaf node handle the transform
-                        node.nextNode.transform( node.get() );
-                    }
-                    else
-                    {
-                        // Transform the child node
-                        node.nextNode.get().transform( node.get() );
-
-                        // Call a recursive function again
-                        node.transformRecursive( node.nextNode );
-                    }
-                }
+                // Let the child leaf node handle the transform
+                child.transform( node.get() );
             }
-            while( node.nextNode !== null );
+            else
+            {
+                child.get().transform( node.get() );
+
+                // Transform the child's children
+                this.transformRecursive( child );
+            }
         }
     }
     
     //
-    //  DESC: Render the sprite
+    //  DESC: Render the nodes
     //
     render( camera )
     {
@@ -168,129 +135,93 @@ export class RenderNode extends Node
     }
     
     //
-    //  DESC: Render the spritecalcRadius
+    //  DESC: Recursive function to render nodes. The children of a hidden node aren't rendered.
     //
     renderRecursive( node, camera )
     {
-        if( node !== null )
+        for( let i = 0; i < node.nodeAry.length; ++i )
         {
-            node.index = 0;
+            let child = node.nodeAry[i];
 
-            do
+            if( child.isLeaf() )
             {
-                // get the next node
-                node.nextNode = node.next();
-
-                if( node.nextNode !== null )
-                {
-                    if(node.nextNode.isLeaf())
-                    {
-                        // Let the child leaf node handle the render
-                        node.nextNode.render( camera );
-                    }
-                    else
-                    {
-                        if( node.nextNode.get().render( camera ) )
-                        {
-                            // Call a recursive function again
-                            node.renderRecursive( node.nextNode, camera );
-                        }
-                    }
-                }
+                // Let the child leaf node handle the render
+                child.render( camera );
             }
-            while( node.nextNode !== null );
-        }
-    }
-
-    // 
-    //  DESC: Calculate the head node radius
-    //
-    calcRadius( size )
-    {
-        this.calcRadiusRecursive( this, size );
-    }
-
-    // 
-    //  DESC: Calculate the head node radius
-    //
-    calcRadiusRecursive( node, size )
-    {
-        if( node !== null )
-        {
-            node.index = 0;
-
-            do
+            else if( child.get().render( camera ) )
             {
-                // get the next node
-                node.nextNode = node.next();
-
-                if( node.nextNode !== null )
-                {
-                    //console.log(nextNode.name);
-                    node.nextNode.calcSize( size );
-
-                    // Calculate the radius in squared space. Avoids having to use sqrt
-                    node.nextNode.radius = node.nextNode.get().getSize().getLength() / 2;
-
-                    // Call a recursive function again
-                    node.calcRadiusRecursive( node.nextNode, size );
-                }
-            }
-            while( node.nextNode !== null );
-        }
-    }
-
-    // 
-    //  DESC: Adjust the size based on the object
-    //
-    calcSize( size )
-    {
-        if( this.useSizeForRadiusCalc )
-        {
-            let vSize = this.get().getSize();
-            if( vSize )
-            {
-                if( vSize.w > size.w )
-                    size.w = vSize.w;
-
-                if( vSize.h > size.h )
-                    size.h = vSize.h;
+                // Render the child's children
+                this.renderRecursive( child, camera );
             }
         }
     }
 
     // 
-    //  DESC: Prepare any script functions that are flagged to prepareOnInit
+    //  DESC: Calculate the radius. This node's object and every child that uses its size,
+    //        placed at its offset from this node and scaled by this node's scale.
+    //
+    calcRadius()
+    {
+        gSize.clear();
+
+        // This node's own size. Its object's getSize() includes its scale
+        this.calcSize( gSize, 0, 0, 1, 1 );
+
+        let scale = this.get().scale;
+        this.calcRadiusRecursive( this, gSize, 0, 0, scale.x, scale.y );
+
+        this.radius = gSize.getLength() / 2;
+    }
+
+    // 
+    //  DESC: Add the children's sizes and set each child's own radius.
+    //        x, y is the node's offset from the head node.
+    //
+    calcRadiusRecursive( node, size, x, y, sx, sy )
+    {
+        for( let i = 0; i < node.nodeAry.length; ++i )
+        {
+            let child = node.nodeAry[i];
+            let pos = child.get().pos;
+            let childX = x + pos.x;
+            let childY = y + pos.y;
+
+            child.calcSize( size, childX, childY, sx, sy );
+
+            // The child's own radius is its object only: no offset, not its children
+            child.radius = child.get().getSize().getLength() / 2;
+
+            if( !child.isLeaf() )
+                this.calcRadiusRecursive( child, size, childX, childY, sx, sy );
+        }
+    }
+
+    // 
+    //  DESC: Prepare the prepareOnInit scripts of this node's object and its children's.
+    //        UI controls prepare their own in their init().
     //
     prepareScriptOnInit()
     {
+        if( this.type !== defs.ENT_UI_CONTROL )
+            this.get().prepareScriptOnInit();
+
         this.prepareScriptOnInitRecursive( this );
     }
 
     // 
-    //  DESC: Prepare any script functions that are flagged to prepareOnInit
+    //  DESC: Recursive function to prepare the children's prepareOnInit scripts
     //
     prepareScriptOnInitRecursive( node )
     {
-        if( node !== null )
+        for( let i = 0; i < node.nodeAry.length; ++i )
         {
-            node.index = 0;
-            let nextNode;
+            let child = node.nodeAry[i];
 
-            do
-            {
-                // get the next node
-                nextNode = node.next();
+            if( child.type !== defs.ENT_UI_CONTROL )
+                child.get().prepareScriptOnInit();
 
-                if( nextNode !== null )
-                {
-                    nextNode.get().prepareScriptOnInit();
-
-                    // Call a recursive function again
-                    this.prepareScriptOnInitRecursive( nextNode );
-                }
-            }
-            while( nextNode !== null );
+            if( !child.isLeaf() )
+                this.prepareScriptOnInitRecursive( child );
         }
     }
 }

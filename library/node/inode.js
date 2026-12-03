@@ -1,7 +1,7 @@
 
 // 
 //  FILE NAME: inode.js
-//  DESC:      Node class
+//  DESC:      Base node class
 //
 
 "use strict";
@@ -32,6 +32,13 @@ export class iNode
 
         // The node data
         this.nodeData = nodeData;
+
+        // Is the size of this node's object part of the head node's radius
+        this.useSizeForRadiusCalc = nodeData.useSizeForRadiusCalc;
+
+        // Radius for culling. A head node's takes in the children that use their size,
+        // a child's is only its own object (for hit spots on a complex design)
+        this.radius = 0;
     }
 
     // 
@@ -40,14 +47,6 @@ export class iNode
     init()
     {
         // Empty by design
-    }
-    
-    // 
-    //  DESC: Get the next node
-    //
-    next()
-    {
-        return null;
     }
     
     // 
@@ -63,7 +62,7 @@ export class iNode
     //
     findChild( childName )
     {
-        if( childName == this.name )
+        if( childName === this.name )
             return this;
 
         return null;
@@ -86,28 +85,39 @@ export class iNode
     }
 
     // 
-    //  DESC: Is this a child node
+    //  DESC: Grow the size to take in this node's object, placed x, y from the head node's
+    //        center and scaled by sx, sy (the head's scale). Only for nodes that use their size.
     //
-    isChild()
+    calcSize( size, x, y, sx, sy )
     {
-        if(this.parentId == defs.DEFAULT_ID)
-            return false;
+        if( this.useSizeForRadiusCalc )
+        {
+            let objSize = this.get().getSize();
 
-        return true;
+            // The object reaches |x| + w/2 from the center, so the size that holds it is 2|x| + w
+            let w = (objSize.w + (2 * Math.abs( x ))) * sx;
+            let h = (objSize.h + (2 * Math.abs( y ))) * sy;
+
+            if( w > size.w )
+                size.w = w;
+
+            if( h > size.h )
+                size.h = h;
+        }
+    }
+
+    // 
+    //  DESC: Calculate the radius from this node's object only
+    //
+    calcRadius()
+    {
+        this.radius = this.get().getSize().getLength() / 2;
     }
 
     // 
     //  DESC: Is this a leaf node
     //
     isLeaf()
-    {
-        return false;
-    }
-
-    // 
-    //  DESC: Is this a Parent node
-    //
-    isParent()
     {
         return false;
     }

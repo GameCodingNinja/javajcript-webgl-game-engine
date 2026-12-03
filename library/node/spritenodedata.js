@@ -63,6 +63,9 @@ export class SpriteNodeData
         attr = xmlNode.getAttribute( 'useSizeForRadiusCalc' );
         if( attr )
         {
+            if( attr !== 'true' && attr !== 'false' )
+                console.warn( `useSizeForRadiusCalc (${attr}) isn't true or false (${this.group}, ${this.objectName})` );
+
             this.useSizeForRadiusCalc = (attr === 'true');
         }
     }

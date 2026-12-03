@@ -17,52 +17,50 @@ import { ObjectNode } from '../node/objectnode';
 import * as uiControlDefs from '../gui/uicontroldefs';
 import * as defs from '../common/defs';
 
-// Globals used in functions to avoid garbage collection
-var gControl;
-var gNode;
-
 // 
-//  DESC: Load files
+//  DESC: Create the node from its node data
 //
 export function create( nodeData )
 {
-    gNode = null;
+    let node;
     
     if( nodeData.nodeType === defs.ENT_SPRITE )
     {
+        let objectData = objectDataManager.getData( nodeData.group, nodeData.objectName );
+
         if( nodeData.hasChildrenNodes )
-            gNode = new SpriteNode( objectDataManager.getData( nodeData.group, nodeData.objectName ), nodeData );
+            node = new SpriteNode( objectData, nodeData );
 
         // Single node sprite that doesn't support children. Low overhead for when you only need one sprite
         else
-        gNode = new SpriteLeafNode( objectDataManager.getData( nodeData.group, nodeData.objectName ), nodeData );
+            node = new SpriteLeafNode( objectData, nodeData );
         
-        LoadSprite( gNode, nodeData );
+        loadSprite( node, nodeData );
     }
     else if( nodeData.nodeType === defs.ENT_OBJECT )
     {
         // Object node is automatically a multilist node because an object node without children is pretty useless
-        gNode = new ObjectNode( nodeData );
+        node = new ObjectNode( nodeData );
         
-        gNode.object.loadTransFromNode( nodeData.xmlNode );
+        node.object.loadTransFromNode( nodeData.xmlNode );
 
         // Load the script functions from node
-        gNode.object.scriptComponent.initScriptIds( nodeData.xmlNode );
+        node.object.scriptComponent.initScriptIds( nodeData.xmlNode );
     }
     else if( nodeData.nodeType === defs.ENT_UI_CONTROL )
     {
-        gNode = CreateUIControlNode( nodeData );
+        node = createUIControlNode( nodeData );
     }
     else
         throw new Error( `Node type not defined (${nodeData.nodeName}).` );
     
-    return gNode;
+    return node;
 }
 
 // 
 //  DESC: Load the sprite data
 //
-function LoadSprite( node, nodeData )
+function loadSprite( node, nodeData )
 {
     // Load from sprite data
     node.sprite.load( nodeData.xmlNode );
@@ -77,24 +75,24 @@ function LoadSprite( node, nodeData )
 // 
 //  DESC: Create the UI Control node
 //
-function CreateUIControlNode( nodeData )
+function createUIControlNode( nodeData )
 {
-    gControl = null;
+    let control;
     
-    if( nodeData.uiControlType == uiControlDefs.ECT_PROGRESS_BAR )
-        gControl = new UIProgressBar( nodeData.group );
+    if( nodeData.uiControlType === uiControlDefs.ECT_PROGRESS_BAR )
+        control = new UIProgressBar( nodeData.group );
     
-    else if( nodeData.uiControlType == uiControlDefs.ECT_METER )
-        gControl = new UIMeter( nodeData.group );
+    else if( nodeData.uiControlType === uiControlDefs.ECT_METER )
+        control = new UIMeter( nodeData.group );
     
     else
         throw new Error( `Node control type not defined (${nodeData.nodeName}).` );
     
-    gControl.loadFromNode( nodeData.xmlNode );
-    gControl.init();
+    control.loadFromNode( nodeData.xmlNode );
+    control.init();
 
     if( nodeData.hasChildrenNodes )
-        return new UIControlNode( gControl, nodeData );
+        return new UIControlNode( control, nodeData );
     else
-        return new UIControlLeafNode( gControl, nodeData );
+        return new UIControlLeafNode( control, nodeData );
 }
