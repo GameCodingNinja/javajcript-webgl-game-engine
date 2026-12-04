@@ -178,7 +178,11 @@ class Strategyloader extends ManagerBase
                             let childNode = headNode.findChild( childName );
                             if( childNode )
                             {
-                                this.init( xmlChildNode.firstElementChild, childNode.get() );
+                                let objectNode = xmlChildNode.querySelector( ':scope > sprite, :scope > object' );
+                                if( objectNode === null )
+                                    throw new Error( `Strategy loader: child node (${childName}) of ${name} needs a <sprite> or <object>!` );
+
+                                this.init( objectNode, childNode.get() );
                             }
                             else
                             {

@@ -15,7 +15,6 @@ import { VisualComponent3D } from '../3d/visualcomponent3d';
 import { NullVisualComponent } from '../common/nullvisualcomponent';
 import { CollisionComponent } from '../collision/collisioncomponent';
 import { Matrix } from '../utilities/matrix';
-import { Point } from '../common/point';
 import * as defs from '../common/defs';
 
 // The 2D physics component class. Set by the physics world manager, so only the games that
@@ -48,9 +47,9 @@ export class Sprite extends GameObject
         // Collision part of the sprite.
         this.collisionComponent = null;
 
-        // The node a pooled sprite was last reset from and its parsed transform (see reset())
+        // The node a pooled sprite was last reset from and its frame (see reset())
         this.resetXmlNode = null;
-        this.resetTrans = null;
+        this.resetFrameIndex = 0;
         
         // Allocate the sprite specific objects
         if( objData.is2D() )
@@ -170,12 +169,8 @@ export class Sprite extends GameObject
         }
         else
         {
-            this.parameters.bitmask = this.resetTrans.parameters;
-            this.pos.copy( this.resetTrans.pos );
-            this.rot.copy( this.resetTrans.rot );
-            this.scale.copy( this.resetTrans.scale );
-            this.transPos.copy( this.pos );
-            this.setFrame( this.resetTrans.frameIndex );
+            this.restoreResetTrans();
+            this.setFrame( this.resetFrameIndex );
 
             if( this.visualComponent.isFontSprite() )
                 this.visualComponent.loadFontPropFromNode( xmlNode );
@@ -195,14 +190,9 @@ export class Sprite extends GameObject
     //
     saveResetTrans( xmlNode )
     {
-        if( this.resetTrans === null )
-            this.resetTrans = { pos: new Point, rot: new Point, scale: new Point, parameters: 0, frameIndex: 0 };
+        super.saveResetTrans();
 
-        this.resetTrans.pos.copy( this.pos );
-        this.resetTrans.rot.copy( this.rot );
-        this.resetTrans.scale.copy( this.scale );
-        this.resetTrans.parameters = this.parameters.bitmask;
-        this.resetTrans.frameIndex = this.visualComponent.frameIndex;
+        this.resetFrameIndex = this.visualComponent.frameIndex;
         this.resetXmlNode = xmlNode;
     }
 

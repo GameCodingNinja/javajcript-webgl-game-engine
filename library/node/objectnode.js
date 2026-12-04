@@ -23,6 +23,16 @@ export class ObjectNode extends RenderNode
     }
     
     // 
+    //  DESC: Reset a node taken from the pool: the transform it was loaded with and its prepareOnInit
+    //        scripts (its active scripts were recycled when it went to the pool)
+    //
+    reset()
+    {
+        this.object.restoreResetTrans();
+        this.object.prepareScriptOnInit();
+    }
+
+    // 
     //  DESC: Update the object
     //
     update()

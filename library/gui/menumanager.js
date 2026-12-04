@@ -282,10 +282,11 @@ class MenuManager extends ManagerBase
 
                 for( let j = 0; j < controlNode.length; ++j )
                 {
-                    let filePathNode = controlNode[j].getElementsByTagName( 'filePath' );
-                    if( filePathNode.length )
+                    // The control's own file, not one of a control written inside it
+                    let filePathNode = controlNode[j].querySelector( ':scope > filePath' );
+                    if( filePathNode )
                     {
-                        let filePath = filePathNode[0].getAttribute('file');
+                        let filePath = filePathNode.getAttribute('file');
                         // Load the control XML file if it hasn't already been scheduled for loading
                         if( filePath && assetHolder.allowLoad( group, filePath ) )
                             promiseAry.push( this.loadControlFile( group, filePath ) );

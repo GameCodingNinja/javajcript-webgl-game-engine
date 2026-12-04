@@ -14,6 +14,7 @@ import { device } from '../system/device';
 import * as uiControlDefs from '../gui/uicontroldefs';
 import * as defs from '../common/defs';
 import * as genFunc from '../utilities/genfunc';
+import * as parseHelper from '../utilities/xmlparsehelper';
 
 export class UIProgressBar extends UIControl
 {
@@ -154,7 +155,12 @@ export class UIProgressBar extends UIControl
         let stencilMaskNode = controlNode.querySelector( ':scope > stencilMask' );
         if( stencilMaskNode )
         {
-            this.spriteApplyIndex = Number(stencilMaskNode.getAttribute( "spriteIndex" ));
+            // Checked before initSizePosScale() uses it
+            let index = parseHelper.loadNumber( stencilMaskNode, 'spriteIndex', `Progress bar (${this.name})`, -1 );
+            if( !Number.isInteger( index ) || (index < 0) || (index >= this.spriteAry.length) )
+                throw new Error( `Progress bar needs a <stencilMask> node with the spriteIndex of one of its sprites! (${this.name})` );
+
+            this.spriteApplyIndex = index;
             
             this.initSizePosScale( this.spriteApplyIndex, stencilMaskNode );
         }
@@ -234,8 +240,10 @@ export class UIProgressBar extends UIControl
     //
     incCurrentValue( value = 1 )
     {
-        this.totalValue += value;
+        // From the shown value, so a full bar drops as soon as it's decreased (ex: health healed past full,
+        // then damaged). The uncapped total follows it, so a later max change doesn't jump to an old overshoot.
         this.curValue = genFunc.cap( this.curValue + value, this.minValue, this.maxValue );
+        this.totalValue = this.curValue;
         this.setSizePos();
     }
 
@@ -276,7 +284,7 @@ export class UIProgressBar extends UIControl
     }
 
     //
-    //  DESC: do the render
+    //  DESC: do the render. Returns if it's visible (see UIControl.render())
     //
     render( camera )
     {
@@ -327,6 +335,9 @@ export class UIProgressBar extends UIControl
         {
             super.render( camera );
         }
+
+        // Like UIControl.render(), for a control node's children
+        return this.isVisible();
     }
 
     //

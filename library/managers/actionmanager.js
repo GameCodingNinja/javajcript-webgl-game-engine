@@ -42,6 +42,9 @@ class ActionManager
         this.keyboardKeyCodeMap = new Map;
         this.mouseKeyCodeMap = new Map;
         this.gamepadKeyCodeMap = new Map;
+
+        // The standard gamepad key code map (gamepadKeyCodeMap is replaced while a non-standard pad is used)
+        this.standardGamepadKeyCodeMap = this.gamepadKeyCodeMap;
         
         // Action maps
         this.keyboardActionMap = new Map;
@@ -261,9 +264,8 @@ class ActionManager
             this.loadAction( this.actionDict.mouseMapping.playerHidden, this.mouseKeyCodeMap, this.mouseActionMap );
             this.loadAction( this.actionDict.mouseMapping.playerVisible, this.mouseKeyCodeMap, this.mouseActionMap );
 
-            // Load the gamepad mapping
-            this.loadAction( this.actionDict.gamepadMapping.playerHidden, this.gamepadKeyCodeMap, this.gamepadActionMap );
-            this.loadAction( this.actionDict.gamepadMapping.playerVisible, this.gamepadKeyCodeMap, this.gamepadActionMap );
+            // Load the gamepad mapping (no unknown key warning with a non-standard pad's map, which has no triggers or D-pad)
+            this.loadGamepadAction();
 
             // Load the touch mapping
             if( isMobile() && settings.allowTouch && this.actionDict.touchMapping )
@@ -312,12 +314,34 @@ class ActionManager
     }
 
     // 
-    //  DESC: Setup the gamepad mapping based on controller mapping mode
+    //  DESC: Load the gamepad actions with the current gamepad key code map
+    //
+    loadGamepadAction()
+    {
+        let warnUnknown = (this.gamepadKeyCodeMap === this.standardGamepadKeyCodeMap);
+
+        this.loadAction( this.actionDict.gamepadMapping.playerHidden, this.gamepadKeyCodeMap, this.gamepadActionMap, warnUnknown );
+        this.loadAction( this.actionDict.gamepadMapping.playerVisible, this.gamepadKeyCodeMap, this.gamepadActionMap, warnUnknown );
+    }
+
+    // 
+    //  DESC: Setup the gamepad mapping based on controller mapping mode. There's one map, for the
+    //        last pad connected: a standard pad after a non-standard one puts the standard map back.
     //
     initGamepadMapping( gamepad )
     {
+        // Back to the standard mapping
+        if( gamepad.mapping !== '' )
+        {
+            if( this.gamepadKeyCodeMap !== this.standardGamepadKeyCodeMap )
+            {
+                this.gamepadKeyCodeMap = this.standardGamepadKeyCodeMap;
+                this.gamepadActionMap = new Map;
+                this.loadGamepadAction();
+            }
+        }
         // Remap for non-standard mapping
-        if( gamepad.mapping === '' )
+        else
         {
             this.gamepadKeyCodeMap = new Map;
             this.gamepadActionMap = new Map;
@@ -345,9 +369,8 @@ class ActionManager
             this.gamepadKeyCodeMap.set( 'R STICK LEFT',  gamepadevent.GAMEPAD_BUTTON_R_STICK_LEFT );
             this.gamepadKeyCodeMap.set( 'R STICK RIGHT', gamepadevent.GAMEPAD_BUTTON_R_STICK_RIGHT );
 
-            // Load the gamepad mapping. No unknown key warning: this map has no triggers or D-pad.
-            this.loadAction( this.actionDict.gamepadMapping.playerHidden, this.gamepadKeyCodeMap, this.gamepadActionMap, false );
-            this.loadAction( this.actionDict.gamepadMapping.playerVisible, this.gamepadKeyCodeMap, this.gamepadActionMap, false );
+            // Load the gamepad mapping
+            this.loadGamepadAction();
         }
     }
     
@@ -725,6 +748,10 @@ class ActionManager
         this.keyboardActionMap = new Map;
         this.mouseActionMap = new Map;
         this.gamepadActionMap = new Map;
+
+        // loadFromObj() loads the touch mapping again
+        if( this.touchActionMap )
+            this.touchActionMap = new Map;
 
         this.resetKeybindingToDefaults( this.actionDict.keyboardMapping.playerVisible );
         this.resetKeybindingToDefaults( this.actionDict.mouseMapping.playerVisible );

@@ -240,14 +240,28 @@ export class Menu extends GameObject
     checkToMenuActions( menuMap )
     {
         for( const control of this.controlMap.values() )
+            this.checkToMenuAction( control, menuMap );
+    }
+
+    // 
+    //  DESC: Check a control's to_menu action, then those of its sub controls and scroll box rows
+    //
+    checkToMenuAction( control, menuMap )
+    {
+        if( (control.actionType === uiControlDefs.ECAT_TO_MENU) &&
+            (control.defaultState !== uiControlDefs.ECS_DISABLE) &&
+            !menuMap.has( control.executionAction ) )
         {
-            if( (control.actionType === uiControlDefs.ECAT_TO_MENU) &&
-                (control.defaultState !== uiControlDefs.ECS_DISABLE) &&
-                !menuMap.has( control.executionAction ) )
-            {
-                throw new Error( `Control goes to a menu that doesn't exist! (menu: ${this.name}, control: ${control.name}, to: ${control.executionAction})` );
-            }
+            throw new Error( `Control goes to a menu that doesn't exist! (menu: ${this.name}, control: ${control.name}, to: ${control.executionAction})` );
         }
+
+        if( control.subControlAry )
+            for( let i = 0; i < control.subControlAry.length; ++i )
+                this.checkToMenuAction( control.subControlAry[i], menuMap );
+
+        if( control.scrollControlAry )
+            for( let i = 0; i < control.scrollControlAry.length; ++i )
+                this.checkToMenuAction( control.scrollControlAry[i], menuMap );
     }
 
     // 

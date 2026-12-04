@@ -166,15 +166,11 @@ export class VisualComponentQuad extends ivisualComponent
     }
 
     //
-    //  DESC: Get the size of the texture
+    //  DESC: Get the drawn size: the object's <size> (or its texture's) times defaultUniformScale.
+    //        A solid quad (no texture) has one too.
     //
     getSize()
     {
-        if( this.texture !== null )
-        {
-            return this.texture.size;
-        }
-
-        return null;
+        return this.visualData.vertexScale;
     }
 }

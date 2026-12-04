@@ -300,12 +300,10 @@ export class CollisionComponent
     //
     checkForCollision( nodeAry, checkChildren = false )
     {
-        this._resultSprite = null;
-
         if( this.enable )
-            this._resultSprite = this.checkNodeAryForCollision( nodeAry, checkChildren );
+            return this.checkNodeAryForCollision( nodeAry, checkChildren );
 
-        return this._resultSprite;
+        return null;
     }
 
     // 
@@ -394,121 +392,121 @@ export class CollisionComponent
     //
     checkSpriteForCollision( sprite )
     {
-        this._result = false;
-        this.local_sprite = sprite;
+        // Locals: a collision handler can run a check on this component before the result is returned
+        let result = false;
 
-        if( this.local_sprite && this.local_sprite.collisionComponent && this.local_sprite.collisionComponent.enable && (this.filterCategoryBits & this.local_sprite.collisionComponent.filterMaskBits) )
+        if( sprite && sprite.collisionComponent && sprite.collisionComponent.enable && (this.filterCategoryBits & sprite.collisionComponent.filterMaskBits) )
         {
             if( this.type === defs.ECT_POINT )
             {
-                if( this.local_sprite.collisionComponent.type === defs.ECT_CIRCLE )
+                if( sprite.collisionComponent.type === defs.ECT_CIRCLE )
                 {
-                    this._result = this.pointToCircleCollision( this.local_sprite );
+                    result = this.pointToCircleCollision( sprite );
                 }
-                else if( this.local_sprite.collisionComponent.type === defs.ECT_RECT )
+                else if( sprite.collisionComponent.type === defs.ECT_RECT )
                 {
-                    this._result = this.pointToRectCollision( this.local_sprite );
+                    result = this.pointToRectCollision( sprite );
                 }
-                else if( this.local_sprite.collisionComponent.type === defs.ECT_POLYGON )
+                else if( sprite.collisionComponent.type === defs.ECT_POLYGON )
                 {
-                    this._result = this.pointToPolygonCollision( this.local_sprite );
+                    result = this.pointToPolygonCollision( sprite );
                 }
             }
             else if( this.type === defs.ECT_CIRCLE )
             {
-                if( this.local_sprite.collisionComponent.type === defs.ECT_POINT )
+                if( sprite.collisionComponent.type === defs.ECT_POINT )
                 {
-                    this._result = this.local_sprite.collisionComponent.pointToCircleCollision( this.sprite );
+                    result = sprite.collisionComponent.pointToCircleCollision( this.sprite );
                 }
-                else if( this.local_sprite.collisionComponent.type === defs.ECT_CIRCLE )
+                else if( sprite.collisionComponent.type === defs.ECT_CIRCLE )
                 {
-                    this._result = this.circleToCircleCollision( this.local_sprite );
+                    result = this.circleToCircleCollision( sprite );
                 }
-                else if( this.local_sprite.collisionComponent.type === defs.ECT_RECT )
+                else if( sprite.collisionComponent.type === defs.ECT_RECT )
                 {
-                    this._result = this.circleToRectCollision( this.local_sprite );
+                    result = this.circleToRectCollision( sprite );
                 }
-                else if( this.local_sprite.collisionComponent.type === defs.ECT_POLYGON )
+                else if( sprite.collisionComponent.type === defs.ECT_POLYGON )
                 {
-                    this._result = this.circleToPolygonCollision( this.local_sprite );
+                    result = this.circleToPolygonCollision( sprite );
                 }
-                else if( this.local_sprite.collisionComponent.type === defs.ECT_LINE )
+                else if( sprite.collisionComponent.type === defs.ECT_LINE )
                 {
-                    this._result = this.circleToLineCollision( this.local_sprite );
+                    result = this.circleToLineCollision( sprite );
                 }
             }
             else if( this.type === defs.ECT_LINE )
             {
-                if( this.local_sprite.collisionComponent.type === defs.ECT_CIRCLE )
+                if( sprite.collisionComponent.type === defs.ECT_CIRCLE )
                 {
-                    this._result = this.local_sprite.collisionComponent.circleToLineCollision( this.sprite );
+                    result = sprite.collisionComponent.circleToLineCollision( this.sprite );
                 }
-                else if( this.local_sprite.collisionComponent.type === defs.ECT_LINE )
+                else if( sprite.collisionComponent.type === defs.ECT_LINE )
                 {
-                    this._result = this.lineToLineCollision( this.local_sprite );
+                    result = this.lineToLineCollision( sprite );
                 }
-                else if( this.local_sprite.collisionComponent.type === defs.ECT_RECT )
+                else if( sprite.collisionComponent.type === defs.ECT_RECT )
                 {
-                    this._result = this.lineToRectCollision( this.local_sprite );
+                    result = this.lineToRectCollision( sprite );
                 }
-                else if( this.local_sprite.collisionComponent.type === defs.ECT_POLYGON )
+                else if( sprite.collisionComponent.type === defs.ECT_POLYGON )
                 {
-                    this._result = this.lineToPolygonCollision( this.local_sprite );
+                    result = this.lineToPolygonCollision( sprite );
                 }
             }
             else if( this.type === defs.ECT_RECT )
             {
-                if( this.local_sprite.collisionComponent.type === defs.ECT_POINT )
+                if( sprite.collisionComponent.type === defs.ECT_POINT )
                 {
-                    this._result = this.local_sprite.collisionComponent.pointToRectCollision( this.sprite );
+                    result = sprite.collisionComponent.pointToRectCollision( this.sprite );
                 }
-                else if( this.local_sprite.collisionComponent.type === defs.ECT_CIRCLE )
+                else if( sprite.collisionComponent.type === defs.ECT_CIRCLE )
                 {
-                    this._result = this.local_sprite.collisionComponent.circleToRectCollision( this.sprite );
+                    result = sprite.collisionComponent.circleToRectCollision( this.sprite );
                 }
-                else if( this.local_sprite.collisionComponent.type === defs.ECT_RECT )
+                else if( sprite.collisionComponent.type === defs.ECT_RECT )
                 {
-                    this._result = this.rectToRectCollision( this.local_sprite );
+                    result = this.rectToRectCollision( sprite );
                 }
-                else if( this.local_sprite.collisionComponent.type === defs.ECT_LINE )
+                else if( sprite.collisionComponent.type === defs.ECT_LINE )
                 {
-                    this._result = this.local_sprite.collisionComponent.lineToRectCollision( this.sprite );
+                    result = sprite.collisionComponent.lineToRectCollision( this.sprite );
                 }
-                else if( this.local_sprite.collisionComponent.type === defs.ECT_POLYGON )
+                else if( sprite.collisionComponent.type === defs.ECT_POLYGON )
                 {
-                    this._result = this.rectToPolygonCollision( this.local_sprite );
+                    result = this.rectToPolygonCollision( sprite );
                 }
             }
             else if( this.type === defs.ECT_POLYGON )
             {
-                if( this.local_sprite.collisionComponent.type === defs.ECT_POINT )
+                if( sprite.collisionComponent.type === defs.ECT_POINT )
                 {
-                    this._result = this.local_sprite.collisionComponent.pointToPolygonCollision( this.sprite );
+                    result = sprite.collisionComponent.pointToPolygonCollision( this.sprite );
                 }
-                else if( this.local_sprite.collisionComponent.type === defs.ECT_CIRCLE )
+                else if( sprite.collisionComponent.type === defs.ECT_CIRCLE )
                 {
-                    this._result = this.local_sprite.collisionComponent.circleToPolygonCollision( this.sprite );
+                    result = sprite.collisionComponent.circleToPolygonCollision( this.sprite );
                 }
-                else if( this.local_sprite.collisionComponent.type === defs.ECT_RECT )
+                else if( sprite.collisionComponent.type === defs.ECT_RECT )
                 {
-                    this._result = this.local_sprite.collisionComponent.rectToPolygonCollision( this.sprite );
+                    result = sprite.collisionComponent.rectToPolygonCollision( this.sprite );
                 }
-                else if( this.local_sprite.collisionComponent.type === defs.ECT_LINE )
+                else if( sprite.collisionComponent.type === defs.ECT_LINE )
                 {
-                    this._result = this.local_sprite.collisionComponent.lineToPolygonCollision( this.sprite );
+                    result = sprite.collisionComponent.lineToPolygonCollision( this.sprite );
                 }
-                else if( this.local_sprite.collisionComponent.type === defs.ECT_POLYGON )
+                else if( sprite.collisionComponent.type === defs.ECT_POLYGON )
                 {
-                    this._result = this.polygonToPolygonCollision( this.local_sprite );
+                    result = this.polygonToPolygonCollision( sprite );
                 }
             }
 
             // The sprite doing the collision checks should always be the first parameter
-            if( this._result && this.collisionSignal )
-                signalManager.broadcast_collisionSignal( this.sprite, this.local_sprite );
+            if( result && this.collisionSignal )
+                signalManager.broadcast_collisionSignal( this.sprite, sprite );
         }
 
-        return this._result;
+        return result;
     }
 
     // 

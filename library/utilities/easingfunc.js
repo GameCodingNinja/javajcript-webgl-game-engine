@@ -235,8 +235,9 @@ export function getBounceOut()
 
 const BOUNCE_IN_OUT = (time) =>
 {
+    // First half: bounce in (mirrored bounce out) over half the time
     if( time < 0.5 )
-        return bounce( time * 2 ) * 0.5;
+        return (1 - bounce( 1 - (time * 2) )) * 0.5;
 
     return bounce( time * 2-1 ) * 0.5 + 0.5;
 };
@@ -246,45 +247,51 @@ export function getBounceInOut()
 }
 
 // 
-//  DESC: Elastic functions - default parameter, 1, 0.3
+//  DESC: Elastic functions - default parameter, 1, 0.3. An amplitude below 1 is taken as 1
+//        (asin( 1 / amplitude ) has no value below it, which made every point NaN).
 //
 export function getElasticIn( amplitude, period )
 {
+    let amp = Math.max( amplitude, 1 );
+    let s = period / PI2 * Math.asin( 1 / amp );
+
     return (time) =>
         { 
             if( time == 0 || time == 1 )
                 return time;
             
-            let s = period / PI2 * Math.asin(1 / amplitude);
-            return -(amplitude * Math.pow(2, 10 * (time -= 1)) * Math.sin((time - s) * PI2 / period));
+            return -(amp * Math.pow(2, 10 * (time -= 1)) * Math.sin((time - s) * PI2 / period));
         }
 }
 
 export function getElasticOut( amplitude, period )
 {
+    let amp = Math.max( amplitude, 1 );
+    let s = period / PI2 * Math.asin( 1 / amp );
+
     return (time) =>
         {
             if( time == 0 || time == 1 )
                 return time;
             
-            let s = period / PI2 * Math.asin(1 / amplitude);
-            return (amplitude * Math.pow(2, -10 * time) * Math.sin((time - s) * PI2 / period )+1);
+            return (amp * Math.pow(2, -10 * time) * Math.sin((time - s) * PI2 / period )+1);
         }
 }
 
 export function getElasticInOut( amplitude, period )
 {
+    let amp = Math.max( amplitude, 1 );
+    let s = period / PI2 * Math.asin( 1 / amp );
+
     return (time) =>
         {
             if( time == 0 || time == 1 )
                 return time;
             
-            let s = period / PI2 * Math.asin(1 / amplitude);
-            
             if( (time *= 2) < 1)
-                return -0.5 * (amplitude * Math.pow(2, 10 * (time -= 1)) * Math.sin( (time - s) * PI2 / period ));
+                return -0.5 * (amp * Math.pow(2, 10 * (time -= 1)) * Math.sin( (time - s) * PI2 / period ));
             
-            return amplitude * Math.pow( 2, -10 * (time -= 1)) * Math.sin((time - s) * PI2 / period) * 0.5 + 1;
+            return amp * Math.pow( 2, -10 * (time -= 1)) * Math.sin((time - s) * PI2 / period) * 0.5 + 1;
         }
 }
 

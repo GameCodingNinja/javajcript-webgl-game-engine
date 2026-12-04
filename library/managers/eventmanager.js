@@ -172,6 +172,11 @@ class EventManager
         // A release by setGameplayMouse( false ) clears gameplayMouse first, so it doesn't get here.
         if( this.gameplayMouse && document.pointerLockElement !== this.canvas )
             this.dispatchEvent( EME_USER_FOCUS_LOST );
+
+        // A lock requested during gameplay that arrived after it ended (the request is async, ex: a click
+        // and a menu opening in the same frames): release it, or the mouse stays locked in the menu
+        else if( !this.gameplayMouse && document.pointerLockElement === this.canvas )
+            document.exitPointerLock();
     }
 
     //

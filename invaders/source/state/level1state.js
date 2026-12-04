@@ -309,6 +309,10 @@ export class Level1State extends GameState
         this.groupPlayer.pause( 'player_thrust' );
 
         this.gameStartStopToggle = false;
+
+        // A restart was picked on the game over menu (ignores another pick during its fade)
+        this.restartPicked = false;
+
         this.gameReady = true;
 
         // AI debug: uncomment, then call aiManager.setDebug( 'AI_Pest00' ) (a tree name, a sprite, or null for off)
@@ -1180,6 +1184,7 @@ export class Level1State extends GameState
             }
             else if( event.type === stateDefs.ESE_SHOW_GAME_OVER_MENU )
             {
+                this.restartPicked = false;
                 eventManager.clear();
                 actionManager.clearLastDeviceUsed();
 
@@ -1204,12 +1209,17 @@ export class Level1State extends GameState
             }
             else if( event.type === uiControlDefs.ECAT_ACTION_EVENT )
             {
-                if( event.arg[0] === 'restart_game' )
+                // Only the first restart pick of a game over counts: a second press during the fade would
+                // start another fade, and its fade out complete would restart (or start an ad) twice
+                if( event.arg[0] === 'restart_game' && !this.restartPicked )
                 {
+                    this.restartPicked = true;
                     scriptSingleton.prepare( 'screen_fade', 1, 0, 500, stateDefs.ESE_GAME_RELOAD );
                 }
-                else if( event.arg[0] === 'restart_game_with_ad' )
+                else if( event.arg[0] === 'restart_game_with_ad' && !this.restartPicked )
                 {
+                    this.restartPicked = true;
+
                     // Fade out the ambient music
                     let asnd = soundManager.getSound( '(music)', 'LOOP_Synthetic_Humanity' );
                     if(asnd.isPlaying())

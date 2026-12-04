@@ -54,7 +54,8 @@ class AI_MiniBoss00_Descend extends aiNode
                 this._yDestination = -50;
         }
 
-        this.easingY.init( this.sprite.pos.y, this._yDestination, this.sprite.pos.y / gameDefs.pixel_per_sec_200, gSineOut );
+        // Time for the distance to its destination at 200 pixels per second
+        this.easingY.init( this.sprite.pos.y, this._yDestination, Math.abs( this.sprite.pos.y - this._yDestination ) / gameDefs.pixel_per_sec_200, gSineOut );
 
         // Init the hit count
         this.sprite.hitCount = 0;

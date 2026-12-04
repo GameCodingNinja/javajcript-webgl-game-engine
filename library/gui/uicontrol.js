@@ -172,9 +172,10 @@ export class UIControl extends ControlBase
         }
         else
         {
-            // Find the largest size width and height of the different sprites for the controls size
-            let width = sprite.objData.size.w + Math.abs( sprite.pos.x );
-            let height = sprite.objData.size.h + Math.abs( sprite.pos.y );
+            // Find the largest size width and height of the different sprites for the controls size.
+            // The control's rect is centered, so a sprite at offset x reaches |x| + w/2 on one side: w + 2|x| wide
+            let width = sprite.objData.size.w + (2 * Math.abs( sprite.pos.x ));
+            let height = sprite.objData.size.h + (2 * Math.abs( sprite.pos.y ));
 
             if( width > this.size.w )
                 this.size.w = width;
@@ -278,12 +279,15 @@ export class UIControl extends ControlBase
     }
 
     // 
-    //  DESC: do the render
+    //  DESC: do the render. Returns if it's visible, like Sprite.render(), so a control node in the
+    //        scene graph renders its children only when it's shown
     //
     render( camera )
     {
         for( let i = 0; i < this.spriteAry.length; ++i )
             this.spriteAry[i].render( camera );
+
+        return this.isVisible();
     }
 
     // 

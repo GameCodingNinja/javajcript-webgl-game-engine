@@ -280,8 +280,8 @@ export class ObjectVisualData2D extends iObjectVisualData
             if( this.spriteSheet === null )
                 throw new Error( `${desc}: a sprite_sheet mesh needs <spriteSheet> data!` );
 
-            // Build the simple (grid) sprite sheet from XML data
-            if( this.spriteSheetFilePath === null )
+            // Build the simple (grid) sprite sheet from XML data (no file, or file="", like load2DAssets())
+            if( !this.spriteSheetFilePath )
             {
                 if( !this.spriteSheet.glyphCount || !this.spriteSheet.columns )
                     throw new Error( `${desc}: a <spriteSheet> without a file needs glyphCount and columns!` );

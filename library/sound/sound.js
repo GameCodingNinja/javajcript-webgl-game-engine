@@ -433,6 +433,20 @@ export class Sound
     }
 
     //
+    //  DESC: Is any voice playing a loop?
+    //
+    isLooping()
+    {
+        for( let i = 0; i < this.voiceAry.length; ++i )
+        {
+            if( (this.voiceAry[i].source !== null) && this.voiceAry[i].loop )
+                return true;
+        }
+
+        return false;
+    }
+
+    //
     //  DESC: Is any voice paused?
     //
     isPaused()

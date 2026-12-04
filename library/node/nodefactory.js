@@ -44,6 +44,9 @@ export function create( nodeData )
         
         node.object.loadTransFromNode( nodeData.xmlNode );
 
+        // What a recycled node goes back to when it's taken from the pool
+        node.object.saveResetTrans();
+
         // Load the script functions from node
         node.object.scriptComponent.initScriptIds( nodeData.xmlNode );
     }

@@ -62,7 +62,8 @@ export class AIHead extends aiNode
         if( aiManager.debugTarget !== null )
             aiManager.trace( this );
 
-        return (childState !== defs.EAIS_ACTIVE);
+        // Finished on success or failure (a leaf still in EAIS_INIT is running, as composites treat it)
+        return (childState === defs.EAIS_SUCCESS) || (childState === defs.EAIS_FAILURE);
     }
 
     // 

@@ -203,6 +203,12 @@ export class AIComposite extends aiNode
             else if( childState !== defs.EAIS_FAILURE )
             {
                 this.abortChild( this.childIndex, i );
+
+                // The children between it and the aborted one failed before: reset them, so they run
+                // again when their turn comes instead of handing back their old failure
+                for( let j = i + 1; j < this.childIndex; ++j )
+                    this.nodeAry[j].resetTree();
+
                 this.childIndex = i;
                 this.childStarted = true;
 

@@ -404,8 +404,9 @@ export class PlayList
                 // Waiting for the last sound to end
                 if( this.nextTime < 0 )
                 {
+                    // (A loop never ends: ex: a restoreTo line without loop="true" that resumed a paused loop)
                     this._target = this.stepAry[this.stepIndex - 1].target;
-                    if( this._target !== null && this._target.isPlaying() )
+                    if( this._target !== null && this._target.isPlaying() && !this._target.isLooping() )
                         break;
 
                     this.nextTime = this.time;
@@ -547,9 +548,12 @@ export class PlayList
             if( step.reset )
                 step.target.stop();
 
-            // A restored sound that was paused resumes where it was
+            // A restored sound that was paused resumes where it was. One still playing (ex: still fading out
+            // after the line that took it off) carries on from where it is, without the fade it had
             if( step.form === ESOUND_RESTORE && step.target.isPaused() )
                 step.target.resume();
+            else if( step.form === ESOUND_RESTORE && step.target.isPlaying() )
+                step.target.fading = false;
             else
                 step.target.play( step.loop );
         }

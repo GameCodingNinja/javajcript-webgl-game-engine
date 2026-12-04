@@ -172,6 +172,10 @@ class Wreck00Ship_Die
             sprite.shakingBuilding = false;
         }
 
+        // Release its lock on the building, so the building is free while the enemy falls
+        // (boss00's targets, wreck00's free building check, the health character spawn)
+        sprite.targetBuilding = null;
+
         this._dest = -(settings.deviceRes_half.h + sprite.parentNode.radius);
         this._offsetY = Math.abs(sprite.pos.y - this._dest);
         this.easingY.init( sprite.pos.y, this._dest, this._offsetY / 250, easing.getSineIn(), true );

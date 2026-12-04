@@ -65,13 +65,10 @@ export class VisualComponentSpriteSheet extends VisualComponentQuad
     }
 
     //
-    //  DESC: Get the size of the current glyph
+    //  DESC: Get the drawn size of the current glyph (its size times defaultUniformScale)
     //
     getSize()
     {
-        if( this.glyph !== null )
-            return this.glyph.size;
-
-        return null;
+        return this.vertexScale;
     }
 }

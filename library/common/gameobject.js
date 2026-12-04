@@ -44,6 +44,37 @@ export class GameObject
 
         // The script part of the sprite
         this.scriptComponent = new ScriptComponent;
+
+        // The transform loaded from the node, for a node taken from the pool (see saveResetTrans())
+        this.resetTrans = null;
+    }
+
+    // 
+    //  DESC: Save the transform and visibility just loaded from the node, for restoreResetTrans() to
+    //        copy back when the node is taken from the pool (no XML parse or allocation then)
+    //
+    saveResetTrans()
+    {
+        if( this.resetTrans === null )
+            this.resetTrans = { pos: new Point, rot: new Point, scale: new Point, parameters: 0 };
+
+        this.resetTrans.pos.copy( this.pos );
+        this.resetTrans.rot.copy( this.rot );
+        this.resetTrans.scale.copy( this.scale );
+        this.resetTrans.parameters = this.parameters.bitmask;
+    }
+
+    // 
+    //  DESC: Copy back the transform and visibility saved by saveResetTrans()
+    //
+    restoreResetTrans()
+    {
+        this.parameters.bitmask = this.resetTrans.parameters;
+        this.pos.copy( this.resetTrans.pos );
+        this.rot.copy( this.resetTrans.rot );
+        this.scale.copy( this.resetTrans.scale );
+        this.transPos.copy( this.pos );
+        this.matrix.initilizeMatrix();
     }
 
     // 

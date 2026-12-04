@@ -87,11 +87,15 @@ export class ControlBase extends GameObject
             // Use the preloaded since many controls reuse xml files
             this.loadControlFromNode( assetHolder.get( this.group, controlFilePath ) );
         }
-        // Load from the node if we have a sprite list
-        else if( xmlNode.querySelectorAll( ':scope > spriteLst' ).length )
+        // A control written inline: load from the node if it has sprites or sub controls
+        else if( xmlNode.querySelector( ':scope > spriteLst, :scope > spriteList, :scope > subControlList' ) )
         {
             this.loadControlFromNode( xmlNode );
         }
+
+        // loadTransFromNode() read visible before the sprites existed (a control is visible through its sprites)
+        if( xmlNode.getAttribute( 'visible' ) === 'false' )
+            this.setVisible( false );
     }
     
     // 
