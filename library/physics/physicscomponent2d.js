@@ -325,7 +325,7 @@ export class PhysicsComponent2D
 
     // 
     //  DESC: Set the physics position and rotation, in the sprite's pixels and radians
-    //        (flipped to the physics world's Y up like the position)
+    //        (flipped to the physics world's Y down like the position)
     //
     setTransform( x, y, angle, resetVelocity = false )
     {

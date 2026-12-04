@@ -133,7 +133,7 @@ export class SpriteSheet
     }
     
     // 
-    //  DESC: Load the glyph data from XML node
+    //  DESC: Get the glyph by index, or the default glyph when no index is given
     //
     getGlyph( index = -1 )
     {

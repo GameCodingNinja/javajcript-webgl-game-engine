@@ -179,7 +179,7 @@ class Building_Die
 }
 
 //
-//  DESC: Script for handling wreck00 ship colliding with the player ship
+//  DESC: Script for handling an enemy ship colliding with the player ship
 //
 class EnemyShip_CheckForCollideWithPlayer
 {
@@ -207,7 +207,7 @@ class EnemyShip_CheckForCollideWithPlayer
     //
     execute()
     {
-        // This wreck00 needs to be in view to possibly collide with the player
+        // This enemy needs to be in view to possibly collide with the player
         if( this.camera.inView( this.sprite.transPos, this.sprite.parentNode.radius ) )
         {
             if( this.sprite.collisionComponent.checkForCollision( this.playerShipStrategy.nodeAry, this.playerShipSprite.shieldOn ) )

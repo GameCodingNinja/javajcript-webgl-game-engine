@@ -152,7 +152,7 @@ export class ObjectPhysicsData2D
         let bodyNode = physicsNode.querySelector( ':scope > body' );
         if( bodyNode )
         {
-            // Get the body type - default is static
+            // Get the body type. Without one (null) the object has no body (physics isn't active)
             this.bodyType = parseHelper.loadEnum( bodyNode, 'type', gBodyTypeMap, desc, this.bodyType );
 
             // The damping is the constant decceleration of movement

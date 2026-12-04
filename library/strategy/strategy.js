@@ -86,9 +86,6 @@ export class Strategy extends GameObject
         if( attr !== null )
             this.setCamera( attr );
 
-        // Load any transforms for the strategy
-        //this.loadTransFromNode( xmlNode );
-
         let xmlNodeLst = xmlNode.children;
 
         for( let i = 0; i < xmlNodeLst.length; ++i )

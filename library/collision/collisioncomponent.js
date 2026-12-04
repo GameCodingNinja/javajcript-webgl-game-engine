@@ -710,7 +710,7 @@ export class CollisionComponent
     }
 
     // 
-    //  DESC: Check for line to circle collision
+    //  DESC: Check for line to line collision
     //
     lineToLineCollision( sprite )
     {
@@ -724,7 +724,7 @@ export class CollisionComponent
             {
                 for( let j = 0; j < this.transLineAry.length; ++j )
                 {
-                    // Check for collision between the circle and a line formed between the two vertices
+                    // Check for collision between this sprite's line and the other sprite's line
                     if( this.lineToLineCheck( this.transLineAry[j].head, this.transLineAry[j].tail, this._transLineAry[i].head, this._transLineAry[i].tail ) )
                         return true;
                 }
@@ -1036,7 +1036,7 @@ export class CollisionComponent
     }
 
     // 
-    //  DESC: Line to line test
+    //  DESC: Line to rect test
     //
     lineToRectCheck( head, tail, rect )
     {

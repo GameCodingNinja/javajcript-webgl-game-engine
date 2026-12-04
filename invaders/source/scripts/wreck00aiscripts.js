@@ -15,7 +15,7 @@ import * as easing from '../../../library/utilities/easingfunc';
 import * as gameDefs from '../state/gamedefs';
 import { gAIData } from './aidata';
 
-// Easing functions, made once: each easing.getX() call creates a new function
+// Easing functions used here (shared: the getters without parameters don't allocate)
 var gSineInOut = easing.getSineInOut();
 var gSineOut = easing.getSineOut();
 
@@ -181,7 +181,7 @@ class AI_Wreck00_Descend extends AI_Wreck00_base
     }
 
     // 
-    //  DESC: Handle post load init this.easingY.init( this.easingY.getValue(), 0, 0.25, easing.getLinear() );
+    //  DESC: Handle post load init
     //
     init()
     {

@@ -13,7 +13,7 @@ import * as defs from '../../../library/common/defs';
 import * as easing from '../../../library/utilities/easingfunc';
 import * as gameDefs from '../state/gamedefs';
 
-// Easing functions, made once: each easing.getX() call creates a new function
+// Easing functions used here (shared: the getters without parameters don't allocate)
 var gLinear = easing.getLinear();
 var gSineOut = easing.getSineOut();
 
@@ -34,7 +34,7 @@ class AI_MiniBoss00_Descend extends aiNode
     }
 
     // 
-    //  DESC: Handle post load init this.easingY.init
+    //  DESC: Handle post load init
     //
     init()
     {
@@ -129,7 +129,7 @@ class AI_MiniBoss00_Go extends aiNode
     }
 
     // 
-    //  DESC: Handle post load init this.easingY.init
+    //  DESC: Handle post load init
     //
     init()
     {

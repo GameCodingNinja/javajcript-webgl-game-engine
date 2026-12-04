@@ -911,7 +911,7 @@ export class UIControl extends ControlBase
     }
 
     // 
-    //  DESC: Get the number of controls in this subcontrol
+    //  DESC: Get the number of controls (1 for a control without sub controls)
     //
     get length()
     {

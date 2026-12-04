@@ -362,7 +362,7 @@ class EventManager
     }
 
     //
-    //  DESC: onResizeObserver even handler
+    //  DESC: Handle the window resize event
     //
     onResize( event )
     {

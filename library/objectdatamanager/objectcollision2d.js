@@ -107,10 +107,13 @@ export class ObjectCollisionData2D
         this.filterMaskBits = parseHelper.loadNumber( collisionNode, 'filterMaskBits', desc, this.filterMaskBits );
         this.collisionSignal = parseHelper.loadBool( collisionNode, 'collisionSignal', desc, this.collisionSignal );
 
-        // The shape is the first element
+        // The shape is the one element
         let shapeNode = collisionNode.firstElementChild;
         if( shapeNode === null )
             throw new Error( `${desc}: <collision> needs a lineList, rectList, circle, pointList or polygonList!` );
+
+        if( collisionNode.childElementCount > 1 )
+            throw new Error( `${desc}: <collision> takes one shape, not ${collisionNode.childElementCount} elements!` );
 
         // Load the radius data
         this.loadRadiusData( shapeNode, desc );

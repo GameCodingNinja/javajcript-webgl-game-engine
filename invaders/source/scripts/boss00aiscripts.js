@@ -14,7 +14,7 @@ import * as defs from '../../../library/common/defs';
 import * as easing from '../../../library/utilities/easingfunc';
 import * as gameDefs from '../state/gamedefs';
 
-// Easing functions, made once: each easing.getX() call creates a new function
+// Easing functions used here (shared: the getters without parameters don't allocate)
 var gSineIn = easing.getSineIn();
 var gSineInOut = easing.getSineInOut();
 var gSineOut = easing.getSineOut();
@@ -409,7 +409,6 @@ class AI_Boss00_PickAndMoveToBuilding extends AI_Boss00_base
                 this.setBarsVisible( false );
 
                 // Fast move to the target building (wrap-aware shortest path)
-                // (_moveX gets its own name: wrapDeltaX() overwrites _deltaX when checking the player's direction)
                 moveX = this.wrapDeltaX( destX );
 
                 // Only a few buildings are left and they're right next to the boss - always go the long way around

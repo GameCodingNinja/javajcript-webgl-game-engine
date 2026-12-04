@@ -2,7 +2,8 @@
 // 
 //  FILE NAME: xmlparsehelper.js
 //  DESC:      General xml parse helper functions
-//             NOTE: Nonexistent attributes return null. The helpers that look for a child node
+//             NOTE: loadNumber/loadBool/loadEnum return the default for a missing or empty attribute.
+//                   The helpers that look for a child node return null when there's none, and
 //                   only read the node's own (direct) children, not those of nodes inside it.
 //
 

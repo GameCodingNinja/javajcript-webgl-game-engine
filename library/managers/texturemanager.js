@@ -132,7 +132,7 @@ class TextureManager
     }
 
     //
-    //  DESC: Create OpenGL objects from data
+    //  DESC: Bind the texture, unless it's already bound
     //
     bind( textureId )
     {
