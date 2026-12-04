@@ -96,15 +96,15 @@ class AI_Pest00_base extends aiNode
     //
     faceAngle( angle, turnRate )
     {
-        this._turn = normalizeAngle( angle - this.sprite.heading );
-        this._maxTurn = turnRate * highResTimer.elapsedTime;
+        let turn = normalizeAngle( angle - this.sprite.heading );
+        let maxTurn = turnRate * highResTimer.elapsedTime;
 
-        if( this._turn > this._maxTurn )
-            this._turn = this._maxTurn;
-        else if( this._turn < -this._maxTurn )
-            this._turn = -this._maxTurn;
+        if( turn > maxTurn )
+            turn = maxTurn;
+        else if( turn < -maxTurn )
+            turn = -maxTurn;
 
-        this.sprite.heading = normalizeAngle( this.sprite.heading + this._turn );
+        this.sprite.heading = normalizeAngle( this.sprite.heading + turn );
     }
 
     // 
@@ -112,12 +112,12 @@ class AI_Pest00_base extends aiNode
     //
     approachSpeed( target, accel )
     {
-        this._dv = accel * highResTimer.elapsedTime / 1000;
+        let dv = accel * highResTimer.elapsedTime / 1000;
 
         if( this.sprite.speed < target )
-            this.sprite.speed = Math.min( this.sprite.speed + this._dv, target );
+            this.sprite.speed = Math.min( this.sprite.speed + dv, target );
         else
-            this.sprite.speed = Math.max( this.sprite.speed - this._dv, target );
+            this.sprite.speed = Math.max( this.sprite.speed - dv, target );
     }
 
     // 
@@ -126,20 +126,20 @@ class AI_Pest00_base extends aiNode
     //
     moveForward()
     {
-        this._step = this.sprite.speed * highResTimer.elapsedTime / 1000;
-        this.sprite.incPosXYZ( Math.cos( this.sprite.heading ) * this._step, Math.sin( this.sprite.heading ) * this._step );
+        let step = this.sprite.speed * highResTimer.elapsedTime / 1000;
+        this.sprite.incPosXYZ( Math.cos( this.sprite.heading ) * step, Math.sin( this.sprite.heading ) * step );
 
         if( this.sprite.pos.x < -gameDefs.GAMEPLAY_LOOPING_WRAP_DIST )
             this.sprite.incPosXYZ( gWrapSpan );
         else if( this.sprite.pos.x > gameDefs.GAMEPLAY_LOOPING_WRAP_DIST )
             this.sprite.incPosXYZ( -gWrapSpan );
 
-        this._topY = gameDefs.PEST00_VIEW_TOP - this.sprite.parentNode.radius;
-        this._bottomY = -(settings.deviceRes_half.h - this.sprite.parentNode.radius);
-        if( this.sprite.pos.y > this._topY )
-            this.sprite.setPosXYZ( this.sprite.pos.x, this._topY );
-        else if( this.sprite.pos.y < this._bottomY )
-            this.sprite.setPosXYZ( this.sprite.pos.x, this._bottomY );
+        let topY = gameDefs.PEST00_VIEW_TOP - this.sprite.parentNode.radius;
+        let bottomY = -(settings.deviceRes_half.h - this.sprite.parentNode.radius);
+        if( this.sprite.pos.y > topY )
+            this.sprite.setPosXYZ( this.sprite.pos.x, topY );
+        else if( this.sprite.pos.y < bottomY )
+            this.sprite.setPosXYZ( this.sprite.pos.x, bottomY );
     }
 
     // 
@@ -155,21 +155,21 @@ class AI_Pest00_base extends aiNode
         // Every wanted heading comes through here: keep clear of the player ship first
         angle = this.avoidShip( angle );
 
-        this._reach = Math.max( this.sprite.speed * gameDefs.PEST00_BAND_LOOKAHEAD, 1 );
-        this._maxSin = (gameDefs.PEST00_MAX_Y - this.sprite.pos.y) / this._reach;
-        this._minSin = (gameDefs.PEST00_MIN_Y - this.sprite.pos.y) / this._reach;
-        this._sin = Math.sin( angle );
+        let reach = Math.max( this.sprite.speed * gameDefs.PEST00_BAND_LOOKAHEAD, 1 );
+        let maxSin = (gameDefs.PEST00_MAX_Y - this.sprite.pos.y) / reach;
+        let minSin = (gameDefs.PEST00_MIN_Y - this.sprite.pos.y) / reach;
+        let sin = Math.sin( angle );
 
-        if( this._sin > this._maxSin )
-            this._sin = Math.max( this._maxSin, -0.5 );
-        else if( this._sin < this._minSin )
-            this._sin = Math.min( this._minSin, 0.5 );
+        if( sin > maxSin )
+            sin = Math.max( maxSin, -0.5 );
+        else if( sin < minSin )
+            sin = Math.min( minSin, 0.5 );
         else
             return angle;
 
-        this._sin = Math.min( Math.max( this._sin, -1 ), 1 );
+        sin = Math.min( Math.max( sin, -1 ), 1 );
 
-        return Math.atan2( this._sin, ((Math.cos( angle ) < 0) ? -1 : 1) * Math.sqrt( 1 - (this._sin * this._sin) ) );
+        return Math.atan2( sin, ((Math.cos( angle ) < 0) ? -1 : 1) * Math.sqrt( 1 - (sin * sin) ) );
     }
 
     // 
@@ -179,16 +179,16 @@ class AI_Pest00_base extends aiNode
     //
     avoidShip( angle )
     {
-        this._shipDX = this.shipDeltaX();
-        this._shipDY = this.data.playerShipSprite.pos.y - this.sprite.pos.y;
-        this._shipDist = Math.sqrt( (this._shipDX * this._shipDX) + (this._shipDY * this._shipDY) );
+        let shipDX = this.shipDeltaX();
+        let shipDY = this.data.playerShipSprite.pos.y - this.sprite.pos.y;
+        let shipDist = Math.sqrt( (shipDX * shipDX) + (shipDY * shipDY) );
 
-        if( this._shipDist >= gameDefs.PEST00_SHIP_CLEAR_DIST || this._shipDist < 1 )
+        if( shipDist >= gameDefs.PEST00_SHIP_CLEAR_DIST || shipDist < 1 )
             return angle;
 
-        this._push = 2 * (1 - (this._shipDist / gameDefs.PEST00_SHIP_CLEAR_DIST)) / this._shipDist;
+        let push = 2 * (1 - (shipDist / gameDefs.PEST00_SHIP_CLEAR_DIST)) / shipDist;
 
-        return Math.atan2( Math.sin( angle ) - (this._push * this._shipDY), Math.cos( angle ) - (this._push * this._shipDX) );
+        return Math.atan2( Math.sin( angle ) - (push * shipDY), Math.cos( angle ) - (push * shipDX) );
     }
 
     // 
@@ -218,9 +218,9 @@ class AI_Pest00_base extends aiNode
     //
     spinTargetRate()
     {
-        this._missiles = gameDefs.PEST00_MISSILES_MAX - this.sprite.spinHitCount;
-        if( this._missiles > 0 )
-            return gSpinRateMin + ((gSpinRate - gSpinRateMin) * (this._missiles - 1) / (gameDefs.PEST00_MISSILES_MAX - 1));
+        let missiles = gameDefs.PEST00_MISSILES_MAX - this.sprite.spinHitCount;
+        if( missiles > 0 )
+            return gSpinRateMin + ((gSpinRate - gSpinRateMin) * (missiles - 1) / (gameDefs.PEST00_MISSILES_MAX - 1));
 
         return 0;
     }
@@ -230,11 +230,11 @@ class AI_Pest00_base extends aiNode
     //
     spinStep()
     {
-        this._spinTarget = this.spinTargetRate();
-        if( this.sprite.spinRate < this._spinTarget )
-            this.sprite.spinRate = Math.min( this.sprite.spinRate + (gSpinAccel * highResTimer.elapsedTime), this._spinTarget );
+        let spinTarget = this.spinTargetRate();
+        if( this.sprite.spinRate < spinTarget )
+            this.sprite.spinRate = Math.min( this.sprite.spinRate + (gSpinAccel * highResTimer.elapsedTime), spinTarget );
         else
-            this.sprite.spinRate = Math.max( this.sprite.spinRate - (gSpinAccel * highResTimer.elapsedTime), this._spinTarget );
+            this.sprite.spinRate = Math.max( this.sprite.spinRate - (gSpinAccel * highResTimer.elapsedTime), spinTarget );
 
         this.sprite.spinAngle += this.sprite.spinRate * highResTimer.elapsedTime;
         if( this.sprite.spinAngle > gTwoPi )
@@ -248,25 +248,27 @@ class AI_Pest00_base extends aiNode
     //
     fireMissiles()
     {
+        let step, count, angle;
+
         if( this.data.playerShipSprite.collisionComponent.enable && this.inView() )
         {
             if( this.sprite.spinning )
             {
-                this._count = gameDefs.PEST00_MISSILES_MAX - this.sprite.spinHitCount;
-                this._angle = this.sprite.heading + this.sprite.spinAngle;
+                count = gameDefs.PEST00_MISSILES_MAX - this.sprite.spinHitCount;
+                angle = this.sprite.heading + this.sprite.spinAngle;
             }
             else
             {
-                this._count = 1;
-                this._angle = Math.atan2( this.data.playerShipSprite.pos.y - this.sprite.pos.y, this.shipDeltaX() );
+                count = 1;
+                angle = Math.atan2( this.data.playerShipSprite.pos.y - this.sprite.pos.y, this.shipDeltaX() );
             }
 
-            this._step = gTwoPi / this._count;
+            step = gTwoPi / count;
 
-            for( let i = 0; i < this._count; ++i )
+            for( let i = 0; i < count; ++i )
             {
                 this._shootSprite = this.data.enemyShotStrategy.create('pest00_shot').get();
-                this._shootSprite.scriptComponent.prepare( 'shoot', this._shootSprite, this.sprite, this._angle + (i * this._step) );
+                this._shootSprite.scriptComponent.prepare( 'shoot', this._shootSprite, this.sprite, angle + (i * step) );
             }
 
             this.data.groupPlayer.play( 'pest00_rocket_launch' );
@@ -284,36 +286,38 @@ class AI_Pest00_base extends aiNode
     //
     steerToStopPoint()
     {
+        let offsetY;
+
         // Screen X (a camera stores its position negated) of the ship and this enemy
-        this._camX = this.data.camera.pos.x;
-        this._shipScreenX = genFunc.wrapDelta( this.data.playerShipSprite.pos.x + this._camX, gWrapSpan );
-        this._screenX = genFunc.wrapDelta( this.sprite.pos.x + this._camX, gWrapSpan );
+        let camX = this.data.camera.pos.x;
+        let shipScreenX = genFunc.wrapDelta( this.data.playerShipSprite.pos.x + camX, gWrapSpan );
+        let screenX = genFunc.wrapDelta( this.sprite.pos.x + camX, gWrapSpan );
 
         // The stop point beside the ship, kept in view
-        this._limitX = settings.deviceRes_half.w - gameDefs.PEST00_CHARGE_SCREEN_MARGIN;
-        this._aimX = Math.min( Math.max( this._shipScreenX + (this.sprite.attackSide * gameDefs.PEST00_CHARGE_STOP_DIST), -this._limitX ), this._limitX );
-        this._shipY = this.data.playerShipSprite.pos.y;
-        this._aimY = this._shipY;
+        let limitX = settings.deviceRes_half.w - gameDefs.PEST00_CHARGE_SCREEN_MARGIN;
+        let aimX = Math.min( Math.max( shipScreenX + (this.sprite.attackSide * gameDefs.PEST00_CHARGE_STOP_DIST), -limitX ), limitX );
+        let shipY = this.data.playerShipSprite.pos.y;
+        let aimY = shipY;
 
         // Not enough room beside the ship: above or below it, whichever has more room in the band
-        this._besideX = Math.abs( this._aimX - this._shipScreenX );
-        if( this._besideX < gameDefs.PEST00_CHARGE_STOP_DIST )
+        let besideX = Math.abs( aimX - shipScreenX );
+        if( besideX < gameDefs.PEST00_CHARGE_STOP_DIST )
         {
-            this._offsetY = Math.sqrt( (gameDefs.PEST00_CHARGE_STOP_DIST * gameDefs.PEST00_CHARGE_STOP_DIST) - (this._besideX * this._besideX) );
-            this._aimY += ((gameDefs.PEST00_MAX_Y - this._shipY) > (this._shipY - gameDefs.PEST00_MIN_Y)) ? this._offsetY : -this._offsetY;
+            offsetY = Math.sqrt( (gameDefs.PEST00_CHARGE_STOP_DIST * gameDefs.PEST00_CHARGE_STOP_DIST) - (besideX * besideX) );
+            aimY += ((gameDefs.PEST00_MAX_Y - shipY) > (shipY - gameDefs.PEST00_MIN_Y)) ? offsetY : -offsetY;
         }
 
-        this._aimY = Math.min( Math.max( this._aimY, gameDefs.PEST00_MIN_Y ), gameDefs.PEST00_MAX_Y );
+        aimY = Math.min( Math.max( aimY, gameDefs.PEST00_MIN_Y ), gameDefs.PEST00_MAX_Y );
 
-        this._dx = genFunc.wrapDelta( this._aimX - this._screenX, gWrapSpan );
-        this._dy = this._aimY - this.sprite.pos.y;
-        this._dist = Math.sqrt( (this._dx * this._dx) + (this._dy * this._dy) );
+        let dx = genFunc.wrapDelta( aimX - screenX, gWrapSpan );
+        let dy = aimY - this.sprite.pos.y;
+        this._dist = Math.sqrt( (dx * dx) + (dy * dy) );
 
         // Full speed, then brake (constant deceleration) to stop at the stop point
-        this._targetSpeed = Math.min( gameDefs.PEST00_CHARGE_SPEED, Math.sqrt( 2 * gameDefs.PEST00_CHARGE_BRAKE * this._dist ) );
+        let targetSpeed = Math.min( gameDefs.PEST00_CHARGE_SPEED, Math.sqrt( 2 * gameDefs.PEST00_CHARGE_BRAKE * this._dist ) );
 
-        this.faceAngle( this.bandAngle( Math.atan2( this._dy, this._dx ) ), gChargeTurnRate );
-        this.approachSpeed( this._targetSpeed, (this._targetSpeed < this.sprite.speed) ? gameDefs.PEST00_CHARGE_BRAKE * 2 : gameDefs.PEST00_CHARGE_ACCEL );
+        this.faceAngle( this.bandAngle( Math.atan2( dy, dx ) ), gChargeTurnRate );
+        this.approachSpeed( targetSpeed, (targetSpeed < this.sprite.speed) ? gameDefs.PEST00_CHARGE_BRAKE * 2 : gameDefs.PEST00_CHARGE_ACCEL );
         this.moveForward();
     }
 
@@ -359,17 +363,17 @@ class AI_Pest00_Descend extends AI_Pest00_base
         this.applyRot();
 
         // Away from the player, either side, off the screen
-        this._x = this.data.playerShipSprite.pos.x +
+        let x = this.data.playerShipSprite.pos.x +
             (((Math.random() < 0.5) ? -1 : 1) * genFunc.randomInt( gameDefs.PEST00_SPAWN_DIST_MIN, gameDefs.PEST00_SPAWN_DIST_MAX ));
-        if( this._x < -gameDefs.GAMEPLAY_LOOPING_WRAP_DIST )
-            this._x += gWrapSpan;
-        else if( this._x > gameDefs.GAMEPLAY_LOOPING_WRAP_DIST )
-            this._x -= gWrapSpan;
+        if( x < -gameDefs.GAMEPLAY_LOOPING_WRAP_DIST )
+            x += gWrapSpan;
+        else if( x > gameDefs.GAMEPLAY_LOOPING_WRAP_DIST )
+            x -= gWrapSpan;
 
-        this.sprite.setPosXYZ( this._x, settings.deviceRes_half.h + this.sprite.parentNode.radius + genFunc.randomInt( 0, 200 ) );
-        this._offsetY = genFunc.randomInt( -(settings.deviceRes_half.h * 0.15), settings.deviceRes_half.h * 0.5 );
+        this.sprite.setPosXYZ( x, settings.deviceRes_half.h + this.sprite.parentNode.radius + genFunc.randomInt( 0, 200 ) );
+        let offsetY = genFunc.randomInt( -(settings.deviceRes_half.h * 0.15), settings.deviceRes_half.h * 0.5 );
 
-        this.easingY.init( this.sprite.pos.y, this._offsetY, Math.abs(this.sprite.pos.y - this._offsetY) / gameDefs.PEST00_DESCEND_PIXELS_PER_SEC, gSineOut );
+        this.easingY.init( this.sprite.pos.y, offsetY, Math.abs(this.sprite.pos.y - offsetY) / gameDefs.PEST00_DESCEND_PIXELS_PER_SEC, gSineOut );
     }
 
     // 
@@ -423,8 +427,8 @@ class AI_Pest00_Roam extends AI_Pest00_base
     //
     pickWaypoint()
     {
-        this._dx = -this.shipDeltaX();
-        this.side = (this._dx < 0) ? -1 : 1;
+        let dx = -this.shipDeltaX();
+        this.side = (dx < 0) ? -1 : 1;
 
         this.waypointX = this.data.playerShipSprite.pos.x + (this.side * genFunc.randomInt( gameDefs.PEST00_ROAM_DIST_MIN, gameDefs.PEST00_ROAM_DIST_MAX ));
         this.waypointY = genFunc.randomInt( gameDefs.PEST00_MIN_Y + 60, gameDefs.PEST00_MAX_Y - 40 );
@@ -435,6 +439,8 @@ class AI_Pest00_Roam extends AI_Pest00_base
     //
     evaluate()
     {
+        let turn, wpDX, wpDY;
+
         if( this.state === defs.EAIS_INIT )
         {
             this.pickWaypoint();
@@ -463,9 +469,9 @@ class AI_Pest00_Roam extends AI_Pest00_base
         else if( this.state === defs.EAIS_ACTIVE && this.loopLeft > 0 )
         {
             // Flying a loop
-            this._turn = gLoopTurnRate * highResTimer.elapsedTime;
-            this.sprite.heading = normalizeAngle( this.sprite.heading + (this.loopDir * this._turn) );
-            this.loopLeft -= this._turn;
+            turn = gLoopTurnRate * highResTimer.elapsedTime;
+            this.sprite.heading = normalizeAngle( this.sprite.heading + (this.loopDir * turn) );
+            this.loopLeft -= turn;
             this.approachSpeed( gameDefs.PEST00_ROAM_SPEED, gameDefs.PEST00_ROAM_ACCEL );
         }
         else if( this.state === defs.EAIS_ACTIVE )
@@ -477,19 +483,19 @@ class AI_Pest00_Roam extends AI_Pest00_base
                 this.pickWaypoint();
             }
 
-            this._wpDX = genFunc.wrapDelta( this.waypointX - this.sprite.pos.x, gWrapSpan );
-            this._wpDY = this.waypointY - this.sprite.pos.y;
+            wpDX = genFunc.wrapDelta( this.waypointX - this.sprite.pos.x, gWrapSpan );
+            wpDY = this.waypointY - this.sprite.pos.y;
 
             // Reached the waypoint, or the player got close to it: pick another one away from the player
-            if( (Math.abs( this._wpDX ) + Math.abs( this._wpDY )) < 150 ||
+            if( (Math.abs( wpDX ) + Math.abs( wpDY )) < 150 ||
                 Math.abs( genFunc.wrapDelta( this.waypointX - this.data.playerShipSprite.pos.x, gWrapSpan ) ) < gameDefs.PEST00_ROAM_KEEP_AWAY )
             {
                 this.pickWaypoint();
-                this._wpDX = genFunc.wrapDelta( this.waypointX - this.sprite.pos.x, gWrapSpan );
-                this._wpDY = this.waypointY - this.sprite.pos.y;
+                wpDX = genFunc.wrapDelta( this.waypointX - this.sprite.pos.x, gWrapSpan );
+                wpDY = this.waypointY - this.sprite.pos.y;
             }
 
-            this.faceAngle( this.bandAngle( this.weave( Math.atan2( this._wpDY, this._wpDX ), gWaveAmp ) ), gRoamTurnRate );
+            this.faceAngle( this.bandAngle( this.weave( Math.atan2( wpDY, wpDX ), gWaveAmp ) ), gRoamTurnRate );
             this.approachSpeed( gameDefs.PEST00_ROAM_SPEED, gameDefs.PEST00_ROAM_ACCEL );
 
             // Time for a loop: a full circle, turning up when it's in the lower half of its band, down in the upper half
@@ -520,19 +526,19 @@ class AI_Pest00_Roam extends AI_Pest00_base
     //
     avoidPlayer()
     {
-        this._awayX = -this.shipDeltaX();
-        if( Math.abs( this._awayX ) >= gameDefs.PEST00_AVOID_DIST )
+        let awayX = -this.shipDeltaX();
+        if( Math.abs( awayX ) >= gameDefs.PEST00_AVOID_DIST )
             return false;
 
-        this._awayY = this.sprite.pos.y - this.data.playerShipSprite.pos.y;
-        this._vy = ((this._awayY < 0) ? -1 : 1) * ((Math.abs( this._awayY ) < 200) ? 0.8 : 0.25);
+        let awayY = this.sprite.pos.y - this.data.playerShipSprite.pos.y;
+        let vy = ((awayY < 0) ? -1 : 1) * ((Math.abs( awayY ) < 200) ? 0.8 : 0.25);
 
         // Near the edge of the cruise band: run straight sideways rather than out of the band
-        if( (this._vy < 0 && this.sprite.pos.y < (gameDefs.PEST00_MIN_Y + 60)) ||
-            (this._vy > 0 && this.sprite.pos.y > (gameDefs.PEST00_MAX_Y - 60)) )
-            this._vy = 0;
+        if( (vy < 0 && this.sprite.pos.y < (gameDefs.PEST00_MIN_Y + 60)) ||
+            (vy > 0 && this.sprite.pos.y > (gameDefs.PEST00_MAX_Y - 60)) )
+            vy = 0;
 
-        this.faceAngle( this.bandAngle( this.weave( Math.atan2( this._vy, (this._awayX < 0) ? -1 : 1 ), gAvoidWaveAmp ) ), gAvoidTurnRate );
+        this.faceAngle( this.bandAngle( this.weave( Math.atan2( vy, (awayX < 0) ? -1 : 1 ), gAvoidWaveAmp ) ), gAvoidTurnRate );
         this.approachSpeed( gameDefs.PEST00_AVOID_SPEED, gameDefs.PEST00_AVOID_ACCEL );
 
         return true;
@@ -600,6 +606,8 @@ class AI_Pest00_Spin extends AI_Pest00_base
     //
     evaluate()
     {
+        let spinTarget;
+
         if( this.state === defs.EAIS_INIT )
         {
             // Player shots don't count as hits while it spins, they slow the spin (Level1State.collisionCallBack())
@@ -639,11 +647,11 @@ class AI_Pest00_Spin extends AI_Pest00_base
 
             // Up to speed (slower for each shot that hit it during the spin up) and in view (or waited long
             // enough): fling the first volley out and flee, still spinning
-            this._spinTarget = this.spinTargetRate();
-            if( this.sprite.spinRate >= this._spinTarget )
+            spinTarget = this.spinTargetRate();
+            if( this.sprite.spinRate >= spinTarget )
                 this.waitTime += highResTimer.elapsedTime;
 
-            if( this.sprite.spinRate >= this._spinTarget && (this.inView() || this.waitTime > gameDefs.PEST00_SPIN_WAIT_MAX) )
+            if( this.sprite.spinRate >= spinTarget && (this.inView() || this.waitTime > gameDefs.PEST00_SPIN_WAIT_MAX) )
             {
                 this.fireMissiles();
                 this.sprite.volleyTime = gameDefs.PEST00_VOLLEY_INTERVAL - gameDefs.PEST00_FLEE_VOLLEY_DELAY;   // First flee volley after PEST00_FLEE_VOLLEY_DELAY
@@ -694,6 +702,8 @@ class AI_Pest00_Flee extends AI_Pest00_base
     //
     findShot()
     {
+        let dx;
+
         this._nodeAry = this.data.playerShipStrategy.nodeAry;
 
         for( let i = 0; i < this._nodeAry.length; ++i )
@@ -706,8 +716,8 @@ class AI_Pest00_Flee extends AI_Pest00_base
                 continue;
 
             // A shot flipped like the ship (rot.y) flies left
-            this._dx = genFunc.wrapDelta( this.sprite.pos.x - this._shot.pos.x, gWrapSpan ) * ((this._shot.rot.y > 1) ? -1 : 1);
-            if( this._dx > 0 && this._dx < gameDefs.PEST00_DODGE_DIST &&
+            dx = genFunc.wrapDelta( this.sprite.pos.x - this._shot.pos.x, gWrapSpan ) * ((this._shot.rot.y > 1) ? -1 : 1);
+            if( dx > 0 && dx < gameDefs.PEST00_DODGE_DIST &&
                 Math.abs( this._shot.pos.y - this.sprite.pos.y ) < gameDefs.PEST00_DODGE_Y )
                 return this._shot;
         }
@@ -828,14 +838,16 @@ class AI_Pest00_SpinControl extends AI_Pest00_base
     //
     evaluate()
     {
+        let target, time;
+
         if( this.sprite.knockedOut && !this.stopping )
         {
-            this._target = Math.ceil( this.sprite.spinAngle / gTwoPi ) * gTwoPi;
-            if( this._target - this.sprite.spinAngle < 1 )
-                this._target += gTwoPi;
+            target = Math.ceil( this.sprite.spinAngle / gTwoPi ) * gTwoPi;
+            if( target - this.sprite.spinAngle < 1 )
+                target += gTwoPi;
 
-            this._time = (Math.PI / 2) * (this._target - this.sprite.spinAngle) / Math.max( this.sprite.spinRate * 1000, 0.001 );
-            this.spinStopEasing.init( this.sprite.spinAngle, this._target, Math.min( Math.max( this._time, 0.3 ), 1.5 ), gSineOut );
+            time = (Math.PI / 2) * (target - this.sprite.spinAngle) / Math.max( this.sprite.spinRate * 1000, 0.001 );
+            this.spinStopEasing.init( this.sprite.spinAngle, target, Math.min( Math.max( time, 0.3 ), 1.5 ), gSineOut );
             this.sprite.spinRate = 0;
             this.stopping = true;
         }

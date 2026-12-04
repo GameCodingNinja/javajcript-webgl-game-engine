@@ -118,14 +118,14 @@ class MiniBoss00Ship_Die
         this._polygonAry = this.sprite.collisionComponent.polygonAry;
 
         // Total area of the fan triangles
-        this._totalArea = 0;
+        let totalArea = 0;
         for( let i = 0; i < this._polygonAry.length; ++i )
             for( let j = 1; j < this._polygonAry[i].pointAry.length - 1; ++j )
-                this._totalArea += this.triangleArea( this._polygonAry[i].pointAry, j );
+                totalArea += this.triangleArea( this._polygonAry[i].pointAry, j );
 
         // Pick a triangle by area
         // i and j are read after the loops (the triangle the pick stopped on), so they're declared out here
-        this._pick = Math.random() * this._totalArea;
+        this._pick = Math.random() * totalArea;
         let i, j;
         for( i = 0; i < this._polygonAry.length; ++i )
         {
@@ -148,13 +148,13 @@ class MiniBoss00Ship_Die
         }
 
         // Uniform random point in the triangle (p0, pj, pj+1)
-        this._r1 = Math.sqrt( Math.random() );
-        this._r2 = Math.random();
-        this._a = 1 - this._r1;
-        this._b = this._r1 * (1 - this._r2);
-        this._c = this._r1 * this._r2;
-        gLocalPoint.x = (this._a * this._pointAry[0].x) + (this._b * this._pointAry[j].x) + (this._c * this._pointAry[j + 1].x);
-        gLocalPoint.y = (this._a * this._pointAry[0].y) + (this._b * this._pointAry[j].y) + (this._c * this._pointAry[j + 1].y);
+        let r1 = Math.sqrt( Math.random() );
+        let r2 = Math.random();
+        this._a = 1 - r1;
+        let b = r1 * (1 - r2);
+        let c = r1 * r2;
+        gLocalPoint.x = (this._a * this._pointAry[0].x) + (b * this._pointAry[j].x) + (c * this._pointAry[j + 1].x);
+        gLocalPoint.y = (this._a * this._pointAry[0].y) + (b * this._pointAry[j].y) + (c * this._pointAry[j + 1].y);
         gLocalPoint.z = 0;
 
         this.sprite.matrix.transformPoint( gWorldPoint, gLocalPoint );
@@ -263,22 +263,24 @@ class MiniBoss00Mine_Drop
     //
     execute()
     {
+        let dt;
+
         // Gone when it sinks out of the bottom of the view or gets old
         if( this.camera.inViewY( this.sprite.transPos, this.sprite.parentNode.radius ) &&
             this.age < gameDefs.MINI_BOSS_00_MINE_LIFETIME )
         {
-            this._dt = highResTimer.elapsedTime / 1000;
-            this._drag = Math.exp( -gameDefs.MINI_BOSS_00_MINE_DRAG * this._dt );
+            dt = highResTimer.elapsedTime / 1000;
+            this._drag = Math.exp( -gameDefs.MINI_BOSS_00_MINE_DRAG * dt );
 
             // Air drag slows it, gravity pulls it down (with the drag it sinks slowly)
             this.velX *= this._drag;
-            this.velY = (this.velY * this._drag) - (gameDefs.MINI_BOSS_00_MINE_GRAVITY * this._dt);
-            this.sprite.incPosXYZ( this.velX * this._dt, this.velY * this._dt );
+            this.velY = (this.velY * this._drag) - (gameDefs.MINI_BOSS_00_MINE_GRAVITY * dt);
+            this.sprite.incPosXYZ( this.velX * dt, this.velY * dt );
 
             // The tumble slows down with the drag too, to a lazy tumble
             this._tumble = this.tumbleDir * gameDefs.MINI_BOSS_00_MINE_TUMBLE * gDegToRad;
             this.spinRate = this._tumble + ((this.spinRate - this._tumble) * this._drag);
-            this.angle += this.spinRate * this._dt;
+            this.angle += this.spinRate * dt;
             this.sprite.setRotXYZ( 0, 0, this.angle, false );
 
             // Wrap the mine position at the map boundary

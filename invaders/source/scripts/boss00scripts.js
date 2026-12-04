@@ -57,9 +57,9 @@ class Boss00Shot_Fire
         this.playerShipSprite = this.playerShipStrategy.get('player_ship').get();
 
         // Launch from the center area of the boss, randomly from either side (regardless of where the player is)
-        this._sideSign = (genFunc.randomInt( 0, 1 ) === 0) ? -1 : 1;
+        let sideSign = (genFunc.randomInt( 0, 1 ) === 0) ? -1 : 1;
         sprite.setPos( bossSprite.pos );
-        sprite.incPosXYZ( this._sideSign * gameDefs.BOSS00_MISSILE_SPAWN_OFFSET_X );
+        sprite.incPosXYZ( sideSign * gameDefs.BOSS00_MISSILE_SPAWN_OFFSET_X );
 
         // Shoot straight up or down at random, then curve to the player
         this._up = (genFunc.randomInt( 0, 1 ) === 0);
@@ -70,8 +70,8 @@ class Boss00Shot_Fire
         // Turning outward from straight up is clockwise on the right side (-1) and counter-clockwise
         // on the left (+1); from straight down it's the opposite.
         this.loopTurnSign = 0;
-        if( (this.wrapDeltaX( bossSprite.pos.x ) < 0 ? -1 : 1) !== this._sideSign )
-            this.loopTurnSign = this._up ? -this._sideSign : this._sideSign;
+        if( (this.wrapDeltaX( bossSprite.pos.x ) < 0 ? -1 : 1) !== sideSign )
+            this.loopTurnSign = this._up ? -sideSign : sideSign;
 
         // The art points right (+X) so the heading is the rotation
         sprite.setRotXYZ( 0, 0, this.heading, false );
@@ -97,17 +97,19 @@ class Boss00Shot_Fire
     //
     execute()
     {
+        let deltaX, deltaY, distSq, maxTurn, moveInc;
+
         if( this.camera.inViewY( this.sprite.transPos, this.sprite.parentNode.radius ) )
         {
             // Fly straight out of the launch first, then start curving toward the player
             if( this.locked && this.age >= gameDefs.BOSS00_MISSILE_LAUNCH_TIME )
             {
-                this._deltaX = this.wrapDeltaX( this.sprite.pos.x );
-                this._deltaY = this.playerShipSprite.pos.y - this.sprite.pos.y;
-                this._distSq = (this._deltaX * this._deltaX) + (this._deltaY * this._deltaY);
+                deltaX = this.wrapDeltaX( this.sprite.pos.x );
+                deltaY = this.playerShipSprite.pos.y - this.sprite.pos.y;
+                distSq = (deltaX * deltaX) + (deltaY * deltaY);
 
                 // Shortest angular difference (-PI..PI) from the heading to the player
-                this._turn = Math.atan2( this._deltaY, this._deltaX ) - this.heading;
+                this._turn = Math.atan2( deltaY, deltaX ) - this.heading;
                 if( this._turn > Math.PI )
                     this._turn -= Math.PI * 2;
                 else if( this._turn < -Math.PI )
@@ -123,18 +125,18 @@ class Boss00Shot_Fire
                     this.heading += this.loopTurnSign * gMissileLoopTurnRate * highResTimer.elapsedTime;
                 }
                 // Close and lined up on the player - commit to a straight final run so the player can dodge
-                else if( this._distSq < gMissileLockDistSq && Math.abs( this._turn ) < gMissileLockAlign )
+                else if( distSq < gMissileLockDistSq && Math.abs( this._turn ) < gMissileLockAlign )
                 {
                     this.locked = false;
                 }
                 else
                 {
                     // Curve toward the player, limited by the turn rate
-                    this._maxTurn = gMissileTurnRate * highResTimer.elapsedTime;
-                    if( this._turn > this._maxTurn )
-                        this._turn = this._maxTurn;
-                    else if( this._turn < -this._maxTurn )
-                        this._turn = -this._maxTurn;
+                    maxTurn = gMissileTurnRate * highResTimer.elapsedTime;
+                    if( this._turn > maxTurn )
+                        this._turn = maxTurn;
+                    else if( this._turn < -maxTurn )
+                        this._turn = -maxTurn;
 
                     this.heading += this._turn;
                 }
@@ -147,8 +149,8 @@ class Boss00Shot_Fire
             }
 
             // Fly along the heading with the nose facing the flight direction
-            this._moveInc = highResTimer.elapsedTime * gameDefs.BOSS00_MISSILE_SPEED;
-            this.sprite.incPosXYZ( Math.cos( this.heading ) * this._moveInc, Math.sin( this.heading ) * this._moveInc );
+            moveInc = highResTimer.elapsedTime * gameDefs.BOSS00_MISSILE_SPEED;
+            this.sprite.incPosXYZ( Math.cos( this.heading ) * moveInc, Math.sin( this.heading ) * moveInc );
             this.sprite.setRotXYZ( 0, 0, this.heading, false );
 
             // Cycle between the two animation frames
@@ -296,9 +298,9 @@ class Boss00Ship_Die
         }
 
         // Fall off the bottom of the screen while spinning
-        this._dest = -(settings.deviceRes_half.h + sprite.parentNode.radius);
-        this._offsetY = Math.abs( sprite.pos.y - this._dest );
-        this.easingY.init( sprite.pos.y, this._dest, this._offsetY / 450, easing.getSineIn(), true );
+        let dest = -(settings.deviceRes_half.h + sprite.parentNode.radius);
+        let offsetY = Math.abs( sprite.pos.y - dest );
+        this.easingY.init( sprite.pos.y, dest, offsetY / 450, easing.getSineIn(), true );
 
         this.rotate = -0.003;
         this.rotateVelocity = -0.00001;

@@ -269,6 +269,8 @@ class ScreenFade
     //
     * iteration()
     {
+        let result;
+
         if( this.fadeTo.inc > 0 )
             eventManager.dispatchEvent( stateDefs.ESE_FADE_IN_START, this.fadeType );
         else
@@ -276,13 +278,13 @@ class ScreenFade
 
         do
         {
-            this._result = this.fadeTo.execute();
+            result = this.fadeTo.execute();
             
             this.floatAry[0] = this.fadeTo.value;
             this.floatAry[1] = this.fadeTo.value;
             this.floatAry[2] = this.fadeTo.value;
 
-            if( this._result )
+            if( result )
             {
                 shaderManager.setAllShaderValue4fv( 'additive', this.floatAry );
 

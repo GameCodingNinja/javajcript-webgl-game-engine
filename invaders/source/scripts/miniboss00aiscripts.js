@@ -38,24 +38,26 @@ class AI_MiniBoss00_Descend extends aiNode
     //
     init()
     {
+        let yDestination;
+
         // Randomly select it's Y offset to force to
         // player to learn where to go to avoid getting hit.
         switch (genFunc.randomInt( 0, 2 ))
         {
             case 0:
-                this._yDestination = 0;
+                yDestination = 0;
             break;
             
             case 1:
-                this._yDestination = -33;
+                yDestination = -33;
             break;
 
             default:
-                this._yDestination = -50;
+                yDestination = -50;
         }
 
         // Time for the distance to its destination at 200 pixels per second
-        this.easingY.init( this.sprite.pos.y, this._yDestination, Math.abs( this.sprite.pos.y - this._yDestination ) / gameDefs.pixel_per_sec_200, gSineOut );
+        this.easingY.init( this.sprite.pos.y, yDestination, Math.abs( this.sprite.pos.y - yDestination ) / gameDefs.pixel_per_sec_200, gSineOut );
 
         // Init the hit count
         this.sprite.hitCount = 0;
@@ -217,6 +219,8 @@ class AI_MiniBoss00_DropMines extends aiNode
     //
     evaluate()
     {
+        let targetY;
+
         if( highResTimer.elapsedTime <= 0 )
             return this.state;
 
@@ -235,23 +239,23 @@ class AI_MiniBoss00_DropMines extends aiNode
         if( this.mineTime > 0 )
             return this.state;
 
-        this._dirX = (this.sprite.rot.y > 1) ? -1 : 1;
-        this._behindX = -genFunc.wrapDelta( this._playerShipSprite.pos.x - this.sprite.pos.x, gameDefs.GAMEPLAY_LOOPING_WRAP_DIST * 2 ) * this._dirX;
+        let dirX = (this.sprite.rot.y > 1) ? -1 : 1;
+        let behindX = -genFunc.wrapDelta( this._playerShipSprite.pos.x - this.sprite.pos.x, gameDefs.GAMEPLAY_LOOPING_WRAP_DIST * 2 ) * dirX;
 
         if( this._playerShipSprite.collisionComponent.enable &&
-            this._behindX > 0 && this._behindX < gameDefs.MINI_BOSS_00_MINE_TRIGGER_DIST &&
+            behindX > 0 && behindX < gameDefs.MINI_BOSS_00_MINE_TRIGGER_DIST &&
             Math.abs( this._playerShipSprite.pos.y - this.sprite.pos.y ) < gameDefs.MINI_BOSS_00_MINE_TRIGGER_Y &&
             this.data.camera.inViewWrapped( this.sprite.transPos, this.sprite.parentNode.radius, gameDefs.GAMEPLAY_LOOPING_WRAP_DIST * 2 ) )
         {
             // Where the player ship is heading, kept in its height range
-            this._targetY = this._playerShipSprite.pos.y + (this.playerVelY * gameDefs.MINI_BOSS_00_MINE_LEAD) +
+            targetY = this._playerShipSprite.pos.y + (this.playerVelY * gameDefs.MINI_BOSS_00_MINE_LEAD) +
                 genFunc.randomInt( -gameDefs.MINI_BOSS_00_MINE_SCATTER, gameDefs.MINI_BOSS_00_MINE_SCATTER );
-            this._targetY = Math.min( Math.max( this._targetY, gameDefs.MINI_BOSS_00_MINE_BOTTOM_Y ), gameDefs.MINI_BOSS_00_MINE_TOP_Y );
+            targetY = Math.min( Math.max( targetY, gameDefs.MINI_BOSS_00_MINE_BOTTOM_Y ), gameDefs.MINI_BOSS_00_MINE_TOP_Y );
 
             // Leaves with the ship's speed (px/s)
             this._mineSprite = this.data.enemyShotStrategy.create('mini_boss_00_mine').get();
             this._mineSprite.scriptComponent.prepare( 'shoot', this._mineSprite, this.sprite,
-                this.sprite.moveX * highResTimer.timeScale * 1000 / highResTimer.elapsedTime, this._targetY );
+                this.sprite.moveX * highResTimer.timeScale * 1000 / highResTimer.elapsedTime, targetY );
 
             this.mineTime = genFunc.randomInt( gameDefs.MINI_BOSS_00_MINE_INTERVAL_MIN, gameDefs.MINI_BOSS_00_MINE_INTERVAL_MAX );
         }

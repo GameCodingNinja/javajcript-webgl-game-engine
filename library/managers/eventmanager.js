@@ -457,36 +457,32 @@ class EventManager
     //
     _applyGameAdjustedPointerData( event, x, y, movementX, movementY )
     {
-        this._x = x;
-        this._y = y;
-        this._movementX = movementX;
-        this._movementY = movementY;
-        this._pixelRatio = window.devicePixelRatio;
+        let pixelRatio = window.devicePixelRatio;
 
         if( document.fullscreenElement )
         {
             // Scale mouse coordinates from CSS display size into logical (displayRes)
             // space. Use displayRes (not canvas.width) since the backing store is
             // scaled by the device pixel ratio.
-            this._scaleX = settings.displayRes.w / device.canvas.clientWidth;
-            this._scaleY = settings.displayRes.h / device.canvas.clientHeight;
-            this._x = Math.trunc(x * this._scaleX);
-            this._y = Math.trunc(y * this._scaleY);
-            this._movementX = movementX * this._scaleX;
-            this._movementY = movementY * this._scaleY;
+            let scaleX = settings.displayRes.w / device.canvas.clientWidth;
+            let scaleY = settings.displayRes.h / device.canvas.clientHeight;
+            x = Math.trunc(x * scaleX);
+            y = Math.trunc(y * scaleY);
+            movementX = movementX * scaleX;
+            movementY = movementY * scaleY;
 
             // Since it's needed for fullscreen, nullify it for anyone else using it
-            this._pixelRatio = 1.0; 
+            pixelRatio = 1.0; 
         }
 
         // Create a new event member to hold game custom values
-        event.gameAdjustedMouseX = this._x;
-        event.gameAdjustedMouseY = this._y;
-        event.gameAdjustedMovementX = this._movementX;
-        event.gameAdjustedMovementY = this._movementY;
-        event.gameAdjustedPixelRatio = this._pixelRatio;
-        this.mouseRelativePos.setXYZ( this._movementX, this._movementY );
-        this.mouseAbsolutePos.setXYZ( this._x, this._y);
+        event.gameAdjustedMouseX = x;
+        event.gameAdjustedMouseY = y;
+        event.gameAdjustedMovementX = movementX;
+        event.gameAdjustedMovementY = movementY;
+        event.gameAdjustedPixelRatio = pixelRatio;
+        this.mouseRelativePos.setXYZ( movementX, movementY );
+        this.mouseAbsolutePos.setXYZ( x, y );
     }
 
     //
@@ -548,13 +544,13 @@ class EventManager
     //
     processStickAxis( axisIndex, direction, buttonId )
     {
-        this._lastPast = this.isStickPast( this._lastGp.axes[axisIndex], direction );
-        this._nowPast = this.isStickPast( this._gp.axes[axisIndex], direction );
+        let lastPast = this.isStickPast( this._lastGp.axes[axisIndex], direction );
+        let nowPast = this.isStickPast( this._gp.axes[axisIndex], direction );
 
-        if( !this._lastPast && this._nowPast )
+        if( !lastPast && nowPast )
             this.queueGamepadEvent(gamepadevent.GAMEPAD_BUTTON_DOWN, buttonId);
         
-        else if( this._lastPast && !this._nowPast )
+        else if( lastPast && !nowPast )
             this.queueGamepadEvent(gamepadevent.GAMEPAD_BUTTON_UP, buttonId);
     }
 
@@ -616,6 +612,8 @@ class EventManager
     //
     handleTouch()
     {
+        let nowPast, tdx, tdy;
+
         if( this.touchPool )
         {
             for( let ti = 0; ti < MAX_TOUCH_POOL; ++ti )
@@ -627,45 +625,45 @@ class EventManager
                 // Process active left-side touches for d-pad
                 if( this._slot.side === 'left' )
                 {
-                    this._tdx = this._slot.currentX - this._slot.startX;
-                    this._tdy = this._slot.currentY - this._slot.startY;
+                    tdx = this._slot.currentX - this._slot.startX;
+                    tdy = this._slot.currentY - this._slot.startY;
 
                     if( settings.touchDpadLeftRight )
                     {
                         // Left
-                        this._nowPast = (this._tdx < -settings.user.touchDeadZone);
-                        if( !this._slot.dpadLeft && this._nowPast )
+                        nowPast = (tdx < -settings.user.touchDeadZone);
+                        if( !this._slot.dpadLeft && nowPast )
                             this.queueTouchEvent( touchevent.TOUCH_DPAD_LEFT, touchevent.TOUCH_BUTTON_DOWN );
-                        else if( this._slot.dpadLeft && !this._nowPast )
+                        else if( this._slot.dpadLeft && !nowPast )
                             this.queueTouchEvent( touchevent.TOUCH_DPAD_LEFT, touchevent.TOUCH_BUTTON_UP );
-                        this._slot.dpadLeft = this._nowPast;
+                        this._slot.dpadLeft = nowPast;
 
                         // Right
-                        this._nowPast = (this._tdx > settings.user.touchDeadZone);
-                        if( !this._slot.dpadRight && this._nowPast )
+                        nowPast = (tdx > settings.user.touchDeadZone);
+                        if( !this._slot.dpadRight && nowPast )
                             this.queueTouchEvent( touchevent.TOUCH_DPAD_RIGHT, touchevent.TOUCH_BUTTON_DOWN );
-                        else if( this._slot.dpadRight && !this._nowPast )
+                        else if( this._slot.dpadRight && !nowPast )
                             this.queueTouchEvent( touchevent.TOUCH_DPAD_RIGHT, touchevent.TOUCH_BUTTON_UP );
-                        this._slot.dpadRight = this._nowPast;
+                        this._slot.dpadRight = nowPast;
                     }
 
                     if( settings.touchDpadUpDown )
                     {
                         // Up (screen Y is inverted: negative = up)
-                        this._nowPast = (this._tdy < -settings.user.touchDeadZone);
-                        if( !this._slot.dpadUp && this._nowPast )
+                        nowPast = (tdy < -settings.user.touchDeadZone);
+                        if( !this._slot.dpadUp && nowPast )
                             this.queueTouchEvent( touchevent.TOUCH_DPAD_UP, touchevent.TOUCH_BUTTON_DOWN );
-                        else if( this._slot.dpadUp && !this._nowPast )
+                        else if( this._slot.dpadUp && !nowPast )
                             this.queueTouchEvent( touchevent.TOUCH_DPAD_UP, touchevent.TOUCH_BUTTON_UP );
-                        this._slot.dpadUp = this._nowPast;
+                        this._slot.dpadUp = nowPast;
 
                         // Down (screen Y is inverted: positive = down)
-                        this._nowPast = (this._tdy > settings.user.touchDeadZone);
-                        if( !this._slot.dpadDown && this._nowPast )
+                        nowPast = (tdy > settings.user.touchDeadZone);
+                        if( !this._slot.dpadDown && nowPast )
                             this.queueTouchEvent( touchevent.TOUCH_DPAD_DOWN, touchevent.TOUCH_BUTTON_DOWN );
-                        else if( this._slot.dpadDown && !this._nowPast )
+                        else if( this._slot.dpadDown && !nowPast )
                             this.queueTouchEvent( touchevent.TOUCH_DPAD_DOWN, touchevent.TOUCH_BUTTON_UP );
-                        this._slot.dpadDown = this._nowPast;
+                        this._slot.dpadDown = nowPast;
                     }
 
                     // Delegate to game-specific per-frame callback
@@ -730,7 +728,7 @@ class EventManager
 
         // clientWidth (CSS size) matches the touch clientX values; canvas.width is
         // the DPR-scaled backing store and must not be used here.
-        this._halfWidth = device.canvas.clientWidth / 2;
+        let halfWidth = device.canvas.clientWidth / 2;
 
         for( let ti = 0; ti < event.changedTouches.length; ++ti )
         {
@@ -746,7 +744,7 @@ class EventManager
                 this._slot.startTime = performance.now();
                 // 'left' = movement/d-pad role, 'right' = action role. The XOR with
                 // leftHandedTouch swaps which physical half maps to which role.
-                this._slot.side = ((this._t.clientX < this._halfWidth) !== this.leftHandedTouch) ? 'left' : 'right';
+                this._slot.side = ((this._t.clientX < halfWidth) !== this.leftHandedTouch) ? 'left' : 'right';
                 this._slot.dpadLeft = false;
                 this._slot.dpadRight = false;
                 this._slot.dpadUp = false;
@@ -786,6 +784,8 @@ class EventManager
     //
     onTouchEnd( event )
     {
+        let dx, dy;
+
         // Release the menu-captured touch (always, even if the menu has since
         // closed) so the synthetic mouseup fires and the control state is reset.
         // Then free the gameplay touches that ended with it (the menu touch has no slot),
@@ -805,9 +805,9 @@ class EventManager
                 // Whole-screen callback bypasses d-pad/side split
                 if( this.touchEndCallback )
                 {
-                    this._dx = this._t.clientX - this._slot.startX;
-                    this._dy = this._t.clientY - this._slot.startY;
-                    this.touchEndCallback( this._slot, this._dx, this._dy );
+                    dx = this._t.clientX - this._slot.startX;
+                    dy = this._t.clientY - this._slot.startY;
+                    this.touchEndCallback( this._slot, dx, dy );
                 }
                 // Left-side: release any active d-pad directions
                 else if( this._slot.side === 'left' )
@@ -837,9 +837,9 @@ class EventManager
                 // Right-side: delegate to game-specific callback
                 else if( this._slot.side === 'right' && this.rightTouchEndCallback )
                 {
-                    this._dx = this._t.clientX - this._slot.startX;
-                    this._dy = this._t.clientY - this._slot.startY;
-                    this.rightTouchEndCallback( this._slot, this._dx, this._dy, performance.now() - this._slot.startTime );
+                    dx = this._t.clientX - this._slot.startX;
+                    dy = this._t.clientY - this._slot.startY;
+                    this.rightTouchEndCallback( this._slot, dx, dy, performance.now() - this._slot.startTime );
                 }
 
                 // Free the slot
@@ -857,9 +857,9 @@ class EventManager
     //
     _makeMenuMouseEvent( type, x, y, dx, dy )
     {
-        this._mouseEvt = new MouseEvent( type, { button: 0 } );
-        this._applyGameAdjustedPointerData( this._mouseEvt, x, y, dx, dy );
-        return this._mouseEvt;
+        let mouseEvt = new MouseEvent( type, { button: 0 } );
+        this._applyGameAdjustedPointerData( mouseEvt, x, y, dx, dy );
+        return mouseEvt;
     }
 
     //
@@ -874,15 +874,15 @@ class EventManager
 
         this._mt = event.changedTouches[0];
         this._rect = this.canvas.getBoundingClientRect();
-        this._mtX = this._mt.clientX - this._rect.left;
-        this._mtY = this._mt.clientY - this._rect.top;
+        let mtX = this._mt.clientX - this._rect.left;
+        let mtY = this._mt.clientY - this._rect.top;
 
         this.menuTouchId = this._mt.identifier;
-        this.menuTouchLastX = this._mtX;
-        this.menuTouchLastY = this._mtY;
+        this.menuTouchLastX = mtX;
+        this.menuTouchLastY = mtY;
 
-        this.queue.push( this._makeMenuMouseEvent( 'mousemove', this._mtX, this._mtY, 0, 0 ) );
-        this.queue.push( this._makeMenuMouseEvent( 'mousedown', this._mtX, this._mtY, 0, 0 ) );
+        this.queue.push( this._makeMenuMouseEvent( 'mousemove', mtX, mtY, 0, 0 ) );
+        this.queue.push( this._makeMenuMouseEvent( 'mousedown', mtX, mtY, 0, 0 ) );
     }
 
     //
@@ -891,20 +891,22 @@ class EventManager
     //
     _menuTouchMove( event )
     {
+        let mtX, mtY, mtdX, mtdY;
+
         for( let ti = 0; ti < event.changedTouches.length; ++ti )
         {
             this._mt = event.changedTouches[ti];
             if( this._mt.identifier === this.menuTouchId )
             {
                 this._rect = this.canvas.getBoundingClientRect();
-                this._mtX = this._mt.clientX - this._rect.left;
-                this._mtY = this._mt.clientY - this._rect.top;
-                this._mtdX = this._mtX - this.menuTouchLastX;
-                this._mtdY = this._mtY - this.menuTouchLastY;
-                this.menuTouchLastX = this._mtX;
-                this.menuTouchLastY = this._mtY;
+                mtX = this._mt.clientX - this._rect.left;
+                mtY = this._mt.clientY - this._rect.top;
+                mtdX = mtX - this.menuTouchLastX;
+                mtdY = mtY - this.menuTouchLastY;
+                this.menuTouchLastX = mtX;
+                this.menuTouchLastY = mtY;
 
-                this.queue.push( this._makeMenuMouseEvent( 'mousemove', this._mtX, this._mtY, this._mtdX, this._mtdY ) );
+                this.queue.push( this._makeMenuMouseEvent( 'mousemove', mtX, mtY, mtdX, mtdY ) );
                 break;
             }
         }
@@ -916,16 +918,18 @@ class EventManager
     //
     _menuTouchEnd( event )
     {
+        let mtX, mtY;
+
         for( let ti = 0; ti < event.changedTouches.length; ++ti )
         {
             this._mt = event.changedTouches[ti];
             if( this._mt.identifier === this.menuTouchId )
             {
                 this._rect = this.canvas.getBoundingClientRect();
-                this._mtX = this._mt.clientX - this._rect.left;
-                this._mtY = this._mt.clientY - this._rect.top;
+                mtX = this._mt.clientX - this._rect.left;
+                mtY = this._mt.clientY - this._rect.top;
 
-                this.queue.push( this._makeMenuMouseEvent( 'mouseup', this._mtX, this._mtY, 0, 0 ) );
+                this.queue.push( this._makeMenuMouseEvent( 'mouseup', mtX, mtY, 0, 0 ) );
 
                 this.menuTouchId = -1;
                 break;

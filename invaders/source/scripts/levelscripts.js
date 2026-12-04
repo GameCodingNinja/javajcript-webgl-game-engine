@@ -41,14 +41,16 @@ class Explode_animation
     //
     recycle( sprite, projectileSprite, shipSprite, offsetX = 0, offsetY = 0 )
     {
+        let dx;
+
         this.sprite = sprite;
         this.shipSprite = shipSprite
 
         // This resets the animation
         this.explodeAnim.init( 24, false, this.sprite );
 
-        this._xPos = projectileSprite.pos.x;
-        this._yPos = projectileSprite.pos.y
+        let xPos = projectileSprite.pos.x;
+        let yPos = projectileSprite.pos.y
 
         // The ship's position at its last transform, where its collision shape was when the hit was detected.
         // Its pos may already be a frame's move ahead (the enemies update before the player shots, and the
@@ -60,8 +62,8 @@ class Explode_animation
         {
             if(projectileSprite.parentNode.userId == gameDefs.WRECK00_SHIP_ID || projectileSprite.parentNode.userId == gameDefs.PEST00_SHIP_ID)
             {
-                this._xPos += (this._shipPos.x - projectileSprite.pos.x) * 0.3;
-                this._yPos += (this._shipPos.y - projectileSprite.pos.y) * 0.6;
+                xPos += (this._shipPos.x - projectileSprite.pos.x) * 0.3;
+                yPos += (this._shipPos.y - projectileSprite.pos.y) * 0.6;
             }
             else if(projectileSprite.parentNode.userId == gameDefs.MINI_BOSS_00_SHIP_ID ||
                     projectileSprite.parentNode.userId == gameDefs.MINI_BOSS_01_SHIP_ID ||
@@ -69,33 +71,33 @@ class Explode_animation
             {
                 // mini_boss_00, mini_boss_01, boss: center the explosion on the player ship, then shift it
                 // a little toward the enemy, i.e. the side of the collision (X and Y shifted separately)
-                this._dx = genFunc.wrapDelta( projectileSprite.pos.x - this._shipPos.x, gameDefs.GAMEPLAY_LOOPING_WRAP_DIST * 2 );
+                dx = genFunc.wrapDelta( projectileSprite.pos.x - this._shipPos.x, gameDefs.GAMEPLAY_LOOPING_WRAP_DIST * 2 );
 
-                this._xPos = this._shipPos.x + ((this._dx < 0) ? -gameDefs.RAM_EXPLODE_SHIFT_X : gameDefs.RAM_EXPLODE_SHIFT_X);
-                this._yPos = this._shipPos.y + ((projectileSprite.pos.y < this._shipPos.y) ? -gameDefs.RAM_EXPLODE_SHIFT_Y : gameDefs.RAM_EXPLODE_SHIFT_Y);
+                xPos = this._shipPos.x + ((dx < 0) ? -gameDefs.RAM_EXPLODE_SHIFT_X : gameDefs.RAM_EXPLODE_SHIFT_X);
+                yPos = this._shipPos.y + ((projectileSprite.pos.y < this._shipPos.y) ? -gameDefs.RAM_EXPLODE_SHIFT_Y : gameDefs.RAM_EXPLODE_SHIFT_Y);
             }
         }
         else if(projectileSprite.parentNode.userId == gameDefs.PLAYER_SHOT_ID &&
                 (shipSprite.parentNode.userId == gameDefs.WRECK00_SHIP_ID || shipSprite.parentNode.userId == gameDefs.PEST00_SHIP_ID))
         {
-            this._xPos = this._shipPos.x;
+            xPos = this._shipPos.x;
 
             // Offset a bit relitive to where the projectile hit
             if(projectileSprite.rot.y > 1.0)
             {
-                this._xPos += 10;
+                xPos += 10;
             }
             else
             {
-                this._xPos -= 10;
+                xPos -= 10;
             }
         }
 
-        this._xPos += offsetX;
-        this._yPos += offsetY;
+        xPos += offsetX;
+        yPos += offsetY;
 
         // Create an explode graphic node and translate it to the projectile sprite
-        this.explodeAnim.sprite.setPosXYZ( this._xPos, this._yPos );
+        this.explodeAnim.sprite.setPosXYZ( xPos, yPos );
         this.explodeAnim.sprite.transform();
 
         // Its offset from the ship, measured where the hit was detected, so it stays on that spot as the ship moves.
@@ -103,10 +105,6 @@ class Explode_animation
         // Use the NoGC approach that uses a temporary variable
         this.dif.copy( this._shipPos.getDistanceNoGC( this.explodeAnim.sprite.pos ) );
         this.dif.x = genFunc.wrapDelta( this.dif.x, gameDefs.GAMEPLAY_LOOPING_WRAP_DIST * 2 );
-
-        this._yRot = projectileSprite.rot.y;
-        if( projectileSprite.parentNode.name == 'player_ship' )
-            this._yRot = projectileSprite.parentNode.nodeAry[2].object.rot.y;
     }
     
     // 

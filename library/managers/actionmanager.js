@@ -437,7 +437,7 @@ class ActionManager
     //
     wasAction( event, actionStr )
     {
-        this._result = defs.EAP_IDLE;
+        let result = defs.EAP_IDLE;
 
         if( this.allowAction )
         {
@@ -448,11 +448,11 @@ class ActionManager
 
                 if( this.wasActionMap( event.code, actionStr, this.keyboardActionMap ) )
                 {
-                    this._result = defs.EAP_DOWN;
+                    result = defs.EAP_DOWN;
 
                     if( event.type === 'keyup' )
                     {
-                        this._result = defs.EAP_UP;
+                        result = defs.EAP_UP;
                     }
                 }
             }
@@ -465,11 +465,11 @@ class ActionManager
                 {
                     if( this.wasActionMap( event.button, actionStr, this.mouseActionMap ) )
                     {
-                        this._result = defs.EAP_DOWN;
+                        result = defs.EAP_DOWN;
 
                         if( event.type === 'mouseup' )
                         {
-                            this._result = defs.EAP_UP;
+                            result = defs.EAP_UP;
                         }
                     }
                 }
@@ -483,11 +483,11 @@ class ActionManager
                 {
                     if( this.wasActionMap( event.buttonIndex, actionStr, this.gamepadActionMap ) )
                     {
-                        this._result = defs.EAP_DOWN;
+                        result = defs.EAP_DOWN;
 
                         if( event.type === gamepadevent.GAMEPAD_BUTTON_UP )
                         {
-                            this._result = defs.EAP_UP;
+                            result = defs.EAP_UP;
                         }
                     }
                 }
@@ -501,18 +501,18 @@ class ActionManager
                 {
                     if( this.wasActionMap( event.type, actionStr, this.touchActionMap ) )
                     {
-                        this._result = defs.EAP_DOWN;
+                        result = defs.EAP_DOWN;
 
                         if( event.action === touchevent.TOUCH_BUTTON_UP )
                         {
-                            this._result = defs.EAP_UP;
+                            result = defs.EAP_UP;
                         }
                     }
                 }
             }
         }
 
-        return this._result;
+        return result;
     }
     
     // 
@@ -521,11 +521,10 @@ class ActionManager
     wasActionMap( id, actionStr, actionMap )
     {
         // See if the action has already been added
-        this._action = actionMap.get( actionStr );
+        let action = actionMap.get( actionStr );
 
-        // If it's found, see if this is the correct action.
-        // Doesn't use this._result: wasAction() keeps its result there.
-        return (this._action !== undefined) && this._action.wasAction( id );
+        // If it's found, see if this is the correct action
+        return (action !== undefined) && action.wasAction( id );
     }
 
     // 

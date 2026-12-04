@@ -49,12 +49,12 @@ class Wreck00Ship_Shoot
 
         this.playerShipSprite = this.playerShipStrategy.get('player_ship').get();
 
-        this._deltaX = genFunc.wrapDelta( this.playerShipSprite.pos.x - enemySprite.pos.x, gWrapSpan );
+        let deltaX = genFunc.wrapDelta( this.playerShipSprite.pos.x - enemySprite.pos.x, gWrapSpan );
 
-        this._deltaY = this.playerShipSprite.pos.y - enemySprite.pos.y;
-        this._length = Math.sqrt( this._deltaX * this._deltaX + this._deltaY * this._deltaY );
-        this.moveX = this._deltaX / this._length;
-        this.moveY = this._deltaY / this._length;
+        let deltaY = this.playerShipSprite.pos.y - enemySprite.pos.y;
+        let length = Math.sqrt( deltaX * deltaX + deltaY * deltaY );
+        this.moveX = deltaX / length;
+        this.moveY = deltaY / length;
 
         this.projectile_rot_speed = -this.PROJECTILE_ROT_SPEED;
         if( this.moveX < 0.0 )
@@ -70,10 +70,12 @@ class Wreck00Ship_Shoot
     //
     execute()
     {
+        let moveInc;
+
         if( this.camera.inViewY( this.sprite.transPos, this.sprite.parentNode.radius ) )
         {
-            this._moveInc = highResTimer.elapsedTime * this.PROJECTILE_SPEED;
-            this.sprite.incPosXYZ( this.moveX * this._moveInc, this.moveY * this._moveInc );
+            moveInc = highResTimer.elapsedTime * this.PROJECTILE_SPEED;
+            this.sprite.incPosXYZ( this.moveX * moveInc, this.moveY * moveInc );
             this.sprite.incRotXYZ( 0, 0, this.projectile_rot_speed * highResTimer.elapsedTime );
 
             // Wrap the projectile position at the map boundary
@@ -84,7 +86,7 @@ class Wreck00Ship_Shoot
 
             this.sprite.collisionComponent.checkForCollision( this.playerShipStrategy.nodeAry, this.playerShipSprite.shieldOn );
 
-            this.distTraveled += this._moveInc;
+            this.distTraveled += moveInc;
             if( this.distTraveled < settings.deviceRes.w )
                 return false;
         }
@@ -176,9 +178,9 @@ class Wreck00Ship_Die
         // (boss00's targets, wreck00's free building check, the health character spawn)
         sprite.targetBuilding = null;
 
-        this._dest = -(settings.deviceRes_half.h + sprite.parentNode.radius);
-        this._offsetY = Math.abs(sprite.pos.y - this._dest);
-        this.easingY.init( sprite.pos.y, this._dest, this._offsetY / 250, easing.getSineIn(), true );
+        let dest = -(settings.deviceRes_half.h + sprite.parentNode.radius);
+        let offsetY = Math.abs(sprite.pos.y - dest);
+        this.easingY.init( sprite.pos.y, dest, offsetY / 250, easing.getSineIn(), true );
 
         this._dist = this.sprite.pos.getDistanceNoGC( projectileSprite.pos );
 

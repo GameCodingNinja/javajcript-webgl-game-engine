@@ -560,6 +560,8 @@ export class CollisionComponent
     //
     circleToRectCollision( sprite )
     {
+        let edgeX, edgeY, distX, distY;
+
         // Do the broad phase check
         if( this.circleToCircleCheck( sprite ) )
         {
@@ -570,25 +572,23 @@ export class CollisionComponent
             for( let i = 0; i < this._transRectAry.length; ++i )
             {
                 // Find the edge the point is out side of
-                this._edgeX = this._transPos.x;
-                this._edgeY = this._transPos.y;
+                edgeX = this._transPos.x;
+                edgeY = this._transPos.y;
 
                 if( this._transPos.x < this._transRectAry[i].x1 )
-                    this._edgeX = this._transRectAry[i].x1;
+                    edgeX = this._transRectAry[i].x1;
                 else if( this._transPos.x > this._transRectAry[i].x2 )
-                    this._edgeX = this._transRectAry[i].x2;
+                    edgeX = this._transRectAry[i].x2;
 
                 if( this._transPos.y < this._transRectAry[i].y2 )
-                    this._edgeY = this._transRectAry[i].y2;
+                    edgeY = this._transRectAry[i].y2;
                 else if( this._transPos.y > this._transRectAry[i].y1 )
-                    this._edgeY = this._transRectAry[i].y1;
+                    edgeY = this._transRectAry[i].y1;
                 
                 // Get distance from closest edges
-                this._distX = this._transPos.x - this._edgeX;
-                this._distY = this._transPos.y - this._edgeY;
-                this._distance = (this._distX * this._distX) + (this._distY * this._distY);
-
-                if( this._distance <= this.radius )
+                distX = this._transPos.x - edgeX;
+                distY = this._transPos.y - edgeY;
+                if( ((distX * distX) + (distY * distY)) <= this.radius )
                     return true;
             }
         }
@@ -937,9 +937,9 @@ export class CollisionComponent
     //
     circleToCircleCollision( sprite )
     {
-        this._radiusSum = Math.sqrt( this.radius ) + Math.sqrt( sprite.collisionComponent.radius );
+        let radiusSum = Math.sqrt( this.radius ) + Math.sqrt( sprite.collisionComponent.radius );
 
-        return (this.sprite.transPos.calcLengthSquared2D( sprite.transPos ) <= (this._radiusSum * this._radiusSum));
+        return (this.sprite.transPos.calcLengthSquared2D( sprite.transPos ) <= (radiusSum * radiusSum));
     }
 
     // 
@@ -947,7 +947,8 @@ export class CollisionComponent
     //
     pointToPolygonCheck( point, polygon )
     {
-        this._collision = false;
+        let px, py;
+        let inside = false;
 
         for( let ii = 0; ii < polygon.pointAry.length; ++ii )
         {
@@ -959,18 +960,18 @@ export class CollisionComponent
             // Go the current and next point
             this._vc = polygon.pointAry[ii];
             this._vn = polygon.pointAry[next];
-            this._px = point.x;
-            this._py = point.y;
+            px = point.x;
+            py = point.y;
 
             // compare position, flip 'collision' variable back and forth
-            if( ((this._vc.y >= this._py && this._vn.y < this._py) || (this._vc.y < this._py && this._vn.y >= this._py)) &&
-                (this._px < (this._vn.x-this._vc.x)*(this._py-this._vc.y) / (this._vn.y-this._vc.y)+this._vc.x) )
+            if( ((this._vc.y >= py && this._vn.y < py) || (this._vc.y < py && this._vn.y >= py)) &&
+                (px < (this._vn.x-this._vc.x)*(py-this._vc.y) / (this._vn.y-this._vc.y)+this._vc.x) )
             {
-                this._collision = !this._collision;
+                inside = !inside;
             }
         }
 
-        return this._collision;
+        return inside;
     }
 
     // 
@@ -979,24 +980,24 @@ export class CollisionComponent
     lineToCircleCheck( pointPos1, pointPos2, circlePos, radius )
     {
         // Get length of the line (squared)
-        this._distance = pointPos1.calcLengthSquared2D( pointPos2 );
+        let lengthSq = pointPos1.calcLengthSquared2D( pointPos2 );
 
         // Where the point on the line closest to the circle is, as a fraction of the line (0 = pointPos1, 1 = pointPos2)
-        this._dot = 0;
-        if( this._distance > 0 )
-            this._dot = ( ((circlePos.x-pointPos1.x)*(pointPos2.x-pointPos1.x)) + ((circlePos.y-pointPos1.y)*(pointPos2.y-pointPos1.y)) ) / this._distance;
+        let dot = 0;
+        if( lengthSq > 0 )
+            dot = ( ((circlePos.x-pointPos1.x)*(pointPos2.x-pointPos1.x)) + ((circlePos.y-pointPos1.y)*(pointPos2.y-pointPos1.y)) ) / lengthSq;
 
         // Keep it on the line segment. Without this, the test used the endless line through the two points,
         // so a circle anywhere along an edge's extension (ex: straight below the player ship's nose) was a hit.
-        if( this._dot < 0 )
-            this._dot = 0;
-        else if( this._dot > 1 )
-            this._dot = 1;
+        if( dot < 0 )
+            dot = 0;
+        else if( dot > 1 )
+            dot = 1;
 
         // Find the closest point on the line segment
         gPoint.setXYZ(
-            pointPos1.x + (this._dot * (pointPos2.x-pointPos1.x)),
-            pointPos1.y + (this._dot * (pointPos2.y-pointPos1.y)) );
+            pointPos1.x + (dot * (pointPos2.x-pointPos1.x)),
+            pointPos1.y + (dot * (pointPos2.y-pointPos1.y)) );
 
         // Is the circle on the line?
         return this.pointToCircleCheck( gPoint, circlePos, radius );

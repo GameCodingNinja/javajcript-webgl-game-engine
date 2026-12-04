@@ -144,6 +144,8 @@ class AI_MiniBoss01_Seek_and_Destroy extends aiNode
     //
     evaluate()
     {
+        let y_pixel_per_sec, wrapDist, directDiff, directDist, wrappedDist, shouldGoRight;
+
         // Do first time inits
         if( this.state === defs.EAIS_INIT )
         {
@@ -174,33 +176,33 @@ class AI_MiniBoss01_Seek_and_Destroy extends aiNode
 
             if(this.sprite.alive)
             {
-                this._y_pixel_per_sec = gameDefs.pixel_per_sec_200;
+                y_pixel_per_sec = gameDefs.pixel_per_sec_200;
 
                 if( !this.data.camera.inViewX( this.sprite.transPos, this.sprite.parentNode.radius ) )
                 {
-                    this._y_pixel_per_sec = gameDefs.pixel_per_sec_300;
+                    y_pixel_per_sec = gameDefs.pixel_per_sec_300;
 
-                    this._wrapDist = gameDefs.GAMEPLAY_LOOPING_WRAP_DIST * 2;
-                    this._directDiff = this.data.playerShipSprite.pos.x - this.sprite.pos.x;
-                    this._directDist = Math.abs(this._directDiff);
+                    wrapDist = gameDefs.GAMEPLAY_LOOPING_WRAP_DIST * 2;
+                    directDiff = this.data.playerShipSprite.pos.x - this.sprite.pos.x;
+                    directDist = Math.abs(directDiff);
 
-                    if(this._directDist > 800)
+                    if(directDist > 800)
                     {
-                        this._wrappedDist = this._wrapDist - this._directDist;
+                        wrappedDist = wrapDist - directDist;
 
-                        if(this._wrappedDist < this._directDist)
-                            this._shouldGoRight = (this._directDiff < 0);
+                        if(wrappedDist < directDist)
+                            shouldGoRight = (directDiff < 0);
                         else
-                            this._shouldGoRight = (this._directDiff > 0);
+                            shouldGoRight = (directDiff > 0);
 
-                        if(this._shouldGoRight && (this.sprite.rot.y > 1))
+                        if(shouldGoRight && (this.sprite.rot.y > 1))
                         {
                             // Flip the ship facing right
                             this.sprite.setRotXYZ( 0, 0 );
 
                             this.easingX.init( this.easingX.getValue(), gameDefs.X_EASING_SPEED, 2, gLinear );
                         }
-                        else if(!this._shouldGoRight && (this.sprite.rot.y < 1))
+                        else if(!shouldGoRight && (this.sprite.rot.y < 1))
                         {
                             // Flip the ship facing left
                             this.sprite.setRotXYZ( 0, 180 );
@@ -215,7 +217,7 @@ class AI_MiniBoss01_Seek_and_Destroy extends aiNode
                     this.easingY.init(
                         this.easingY.getValue(),
                         this.data.playerShipSprite.pos.y,
-                        Math.abs(this.easingY.getValue() - this.data.playerShipSprite.pos.y) / this._y_pixel_per_sec,
+                        Math.abs(this.easingY.getValue() - this.data.playerShipSprite.pos.y) / y_pixel_per_sec,
                         gLinear );
                 }
             }

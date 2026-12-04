@@ -92,6 +92,8 @@ class CameraManager
     //
     addToTransform( cameraId )
     {
+        let index;
+
         this._cameraIdAry = cameraId;
         if( !(cameraId instanceof Array) )
             this._cameraIdAry = [cameraId];
@@ -101,8 +103,8 @@ class CameraManager
             this._camera = this.cameraMap.get( this._cameraIdAry[i] );
             if( this._camera )
             {
-                this._index = genFunc.indexOf( this.transformAry, this._camera );
-                if( this._index !== -1 )
+                index = genFunc.indexOf( this.transformAry, this._camera );
+                if( index !== -1 )
                     console.warn( `Camera is already being transformed (${this._cameraIdAry[i]})!` );
                 else
                     this.transformAry.push( this._camera );
@@ -117,14 +119,16 @@ class CameraManager
     //
     removeFromTransform( cameraId )
     {
+        let index;
+
         this._camera = this.cameraMap.get( cameraId );
         if( this._camera )
         {
-            this._index = genFunc.indexOf( this.transformAry, this._camera );
-            if( this._index === -1 )
+            index = genFunc.indexOf( this.transformAry, this._camera );
+            if( index === -1 )
                 console.warn( `Camera is not being transformed (${cameraId})!` );
             else
-                this.transformAry.splice(this._index, 1);
+                this.transformAry.splice(index, 1);
         }
         else
             throw new Error( `Camera id is not defined (${cameraId})!` );

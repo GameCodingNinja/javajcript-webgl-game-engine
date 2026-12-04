@@ -72,64 +72,64 @@ export class Sound
     loadFromNode( node )
     {
         // Set the default volume if defined. Same goes for the init volume
-        this._attr = node.getAttribute( 'defaultVolume' );
-        if( this._attr )
+        let attr = node.getAttribute( 'defaultVolume' );
+        if( attr )
         {
-            this.defaultVolume = Number( this._attr );
+            this.defaultVolume = Number( attr );
             this.initVolume = this.defaultVolume;
         }
 
         // The init volume mught be different
-        this._attr = node.getAttribute( 'initVolume' );
-        if( this._attr )
+        attr = node.getAttribute( 'initVolume' );
+        if( attr )
         {
-            this.initVolume = Number( this._attr );
+            this.initVolume = Number( attr );
         }
 
-        this._attr = node.getAttribute( 'type' );
-        if( this._attr )
+        attr = node.getAttribute( 'type' );
+        if( attr )
         {
-            if( this._attr === 'music' )
+            if( attr === 'music' )
                 this.type = defs.ESND_MUSIC;
 
-            else if( this._attr === 'dialog' )
+            else if( attr === 'dialog' )
                 this.type = defs.ESND_DIALOG;
         }
 
-        this._attr = node.getAttribute( 'playOnLoad' );
-        if( this._attr )
-            this.playOnLoad = (this._attr === 'true');
+        attr = node.getAttribute( 'playOnLoad' );
+        if( attr )
+            this.playOnLoad = (attr === 'true');
 
-        this._attr = node.getAttribute( 'loop' );
-        if( this._attr )
-            this.loop = (this._attr === 'true');
+        attr = node.getAttribute( 'loop' );
+        if( attr )
+            this.loop = (attr === 'true');
 
         // How many plays of the sound can overlap
         let maxVoices = 1;
-        this._attr = node.getAttribute( 'maxVoices' );
-        if( this._attr )
+        attr = node.getAttribute( 'maxVoices' );
+        if( attr )
         {
-            maxVoices = Number( this._attr );
+            maxVoices = Number( attr );
             if( !Number.isInteger( maxVoices ) || maxVoices < 1 )
-                throw new Error( `Sound maxVoices must be a whole number of 1 or more (${node.getAttribute( 'id' )}, ${node.getAttribute( 'file' )}, ${this._attr})!` );
+                throw new Error( `Sound maxVoices must be a whole number of 1 or more (${node.getAttribute( 'id' )}, ${node.getAttribute( 'file' )}, ${attr})!` );
         }
 
         // Each play's pitch is random within +/- pitchRange cents (100 cents = 1 semitone)
-        this._attr = node.getAttribute( 'pitchRange' );
-        if( this._attr )
+        attr = node.getAttribute( 'pitchRange' );
+        if( attr )
         {
-            this.pitchRange = Number( this._attr );
+            this.pitchRange = Number( attr );
             if( !(this.pitchRange >= 0) )
-                throw new Error( `Sound pitchRange must be a number of 0 or more (${node.getAttribute( 'id' )}, ${node.getAttribute( 'file' )}, ${this._attr})!` );
+                throw new Error( `Sound pitchRange must be a number of 0 or more (${node.getAttribute( 'id' )}, ${node.getAttribute( 'file' )}, ${attr})!` );
         }
 
         // Each play is quieter by a random fraction of up to volumeRange (0.15 = 85% to 100% of the volume)
-        this._attr = node.getAttribute( 'volumeRange' );
-        if( this._attr )
+        attr = node.getAttribute( 'volumeRange' );
+        if( attr )
         {
-            this.volumeRange = Number( this._attr );
+            this.volumeRange = Number( attr );
             if( !(this.volumeRange >= 0 && this.volumeRange <= 1) )
-                throw new Error( `Sound volumeRange must be a number from 0 to 1 (${node.getAttribute( 'id' )}, ${node.getAttribute( 'file' )}, ${this._attr})!` );
+                throw new Error( `Sound volumeRange must be a number from 0 to 1 (${node.getAttribute( 'id' )}, ${node.getAttribute( 'file' )}, ${attr})!` );
         }
 
         for( let i = 0; i < maxVoices; ++i )
@@ -347,17 +347,17 @@ export class Sound
     //
     setVolume( volume )
     {
-        this._cappedVolume = volume;
+        let cappedVolume = volume;
         
         if( this.gainNode )
         {
-            if( this._cappedVolume < 0 )
-                this._cappedVolume = 0;
+            if( cappedVolume < 0 )
+                cappedVolume = 0;
             
-            else if( this._cappedVolume > 1 )
-                this._cappedVolume = 1;
+            else if( cappedVolume > 1 )
+                cappedVolume = 1;
                 
-            this.gainNode.gain.value = this._cappedVolume;
+            this.gainNode.gain.value = cappedVolume;
         }
     }
     

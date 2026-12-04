@@ -88,11 +88,11 @@ class PlayerShip_ShootLazer
         this._rot = this.playerShipNode.findChild('playerShip_object').get().rot;
 
         // Is the position flipped?
-        this._offsetX = this.sprite.pos.x;
-        this._offsetY = this.sprite.pos.y;
+        let offsetX = this.sprite.pos.x;
+        let offsetY = this.sprite.pos.y;
         if( this._rot.y > 1 )
         {
-            this._offsetX = -this._offsetX;
+            offsetX = -offsetX;
             this.PROJECTILE_SPEED = -this.PROJECTILE_SPEED;
         }
 
@@ -103,7 +103,7 @@ class PlayerShip_ShootLazer
         this.sprite.setPos( this.playerShipNode.get().pos );
 
         // Set the initial offset
-        this.sprite.incPosXYZ( this._offsetX, this._offsetY );
+        this.sprite.incPosXYZ( offsetX, offsetY );
 
         // Will have to do a preemptive transform so that the transPos data is available
         // for camera.inView because that doesn't happen until later in the pipeline.
@@ -115,14 +115,16 @@ class PlayerShip_ShootLazer
     //
     execute()
     {
+        let moveX;
+
         if( this.camera.inViewX( this.sprite.transPos, this.sprite.parentNode.radius ) )
         {
-            this._moveX = (this.PROJECTILE_SPEED * highResTimer.elapsedTime) + (this.shipVelocity * highResTimer.timeScale);
-            this.sprite.incPosXYZ( this._moveX );
+            moveX = (this.PROJECTILE_SPEED * highResTimer.elapsedTime) + (this.shipVelocity * highResTimer.timeScale);
+            this.sprite.incPosXYZ( moveX );
 
             // Checked along the move (a fast shot jumped past the narrow parts of wreck00's polygon between frames: it
             // moves 25 to 100+ px a frame and its two collision points are 36 px apart)
-            this.sprite.collisionComponent.sweepForCollision( this.enemyStrategy.nodeAry, this._moveX, 0, PLAYER_SHOT_SWEEP_STEP );
+            this.sprite.collisionComponent.sweepForCollision( this.enemyStrategy.nodeAry, moveX, 0, PLAYER_SHOT_SWEEP_STEP );
 
             // Do wrapparound collision detection: near either side of the wrap point, also check the enemies across it.
             // The same distance on both sides (the left side used to check only past -(WRAP + 100), so shots near the
@@ -131,13 +133,13 @@ class PlayerShip_ShootLazer
             {
                 // Set the transpos just for the wraparound collision check that will be overwritten on the next translate
                 this.sprite.collisionComponent.offsetTransform( GAMEPLAY_LOOPING_WRAP_DIST * 2 );
-                this.sprite.collisionComponent.sweepForCollision( this.enemyStrategy.nodeAry, this._moveX, 0, PLAYER_SHOT_SWEEP_STEP );
+                this.sprite.collisionComponent.sweepForCollision( this.enemyStrategy.nodeAry, moveX, 0, PLAYER_SHOT_SWEEP_STEP );
             }
             else if( this.sprite.pos.x > (GAMEPLAY_LOOPING_WRAP_DIST - PLAYER_SHOT_WRAP_CHECK) )
             {
                 // Set the transpos just for the wraparound collision check that will be overwritten on the next translate
                 this.sprite.collisionComponent.offsetTransform( -(GAMEPLAY_LOOPING_WRAP_DIST * 2) );
-                this.sprite.collisionComponent.sweepForCollision( this.enemyStrategy.nodeAry, this._moveX, 0, PLAYER_SHOT_SWEEP_STEP );
+                this.sprite.collisionComponent.sweepForCollision( this.enemyStrategy.nodeAry, moveX, 0, PLAYER_SHOT_SWEEP_STEP );
             }
 
             return false;
@@ -173,9 +175,9 @@ class PlayerShip_Die
 
         // Y Rotation
         this._rot = this.sprite.parentNode.findChild('playerShip_object').get().rot;
-        this._dest = -(settings.deviceRes_half.h + this.sprite.parentNode.radius)
-        this._offsetY = Math.abs(this.sprite.pos.y - this._dest);
-        this.easingY.init( this.sprite.pos.y, this._dest, this._offsetY / 250, easing.getSineIn() );
+        let dest = -(settings.deviceRes_half.h + this.sprite.parentNode.radius)
+        let offsetY = Math.abs(this.sprite.pos.y - dest);
+        this.easingY.init( this.sprite.pos.y, dest, offsetY / 250, easing.getSineIn() );
         this.rotateVelocity = -0.00005;
         this.rotate = -0.05;
         if(this._rot.y > 1)

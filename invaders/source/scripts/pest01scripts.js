@@ -63,10 +63,12 @@ class Pest01Shot_Fire
     //
     execute()
     {
+        let moveInc;
+
         if( this.camera.inViewY( this.sprite.transPos, this.sprite.parentNode.radius ) )
         {
-            this._moveInc = highResTimer.elapsedTime * this.speed;
-            this.sprite.incPosXYZ( this.moveX * this._moveInc, this.moveY * this._moveInc );
+            moveInc = highResTimer.elapsedTime * this.speed;
+            this.sprite.incPosXYZ( this.moveX * moveInc, this.moveY * moveInc );
 
             // Wrap the shot position at the map boundary
             if( this.sprite.pos.x < -gameDefs.GAMEPLAY_LOOPING_WRAP_DIST )
@@ -76,7 +78,7 @@ class Pest01Shot_Fire
 
             this.sprite.collisionComponent.checkForCollision( this.playerShipStrategy.nodeAry, this.playerShipSprite.shieldOn );
 
-            this.distTraveled += this._moveInc;
+            this.distTraveled += moveInc;
             if( this.distTraveled < settings.deviceRes.w )
                 return false;
         }
@@ -121,9 +123,9 @@ class Pest01Ship_Die
         // Remove the AI script since the enemy is to die
         sprite.scriptComponent.remove( 'AI_Pest01' );
 
-        this._dest = -(settings.deviceRes_half.h + sprite.parentNode.radius);
-        this._offsetY = Math.abs(sprite.pos.y - this._dest);
-        this.easingY.init( sprite.pos.y, this._dest, this._offsetY / 250, gSineIn, true );
+        let dest = -(settings.deviceRes_half.h + sprite.parentNode.radius);
+        let offsetY = Math.abs(sprite.pos.y - dest);
+        this.easingY.init( sprite.pos.y, dest, offsetY / 250, gSineIn, true );
 
         this._dist = this.sprite.pos.getDistanceNoGC( projectileSprite.pos );
 

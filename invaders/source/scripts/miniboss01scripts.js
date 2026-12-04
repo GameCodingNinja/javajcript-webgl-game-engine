@@ -80,9 +80,9 @@ class MiniBoss01Ship_Die
     {
         this.sprite = sprite;
 
-        this._dest = -(settings.deviceRes_half.h + sprite.parentNode.radius)
-        this._offsetY = Math.abs(sprite.pos.y - this._dest);
-        this.easingY.init( sprite.pos.y, this._dest, this._offsetY / 250, easing.getSineIn(), true );
+        let dest = -(settings.deviceRes_half.h + sprite.parentNode.radius)
+        let offsetY = Math.abs(sprite.pos.y - dest);
+        this.easingY.init( sprite.pos.y, dest, offsetY / 250, easing.getSineIn(), true );
 
         this.rotate = 0.04;
         this.rotateVelocity = 0.00004;

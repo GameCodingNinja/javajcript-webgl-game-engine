@@ -195,10 +195,10 @@ class AI_Wreck00_Descend extends AI_Wreck00_base
         this.sprite.shootTime = genFunc.randomInt( 0, 5000 );
         this.sprite.setPosXYZ( genFunc.randomInt( this.data.minX, this.data.maxX ), settings.deviceRes_half.h + this.sprite.parentNode.radius + genFunc.randomInt( 0, 200 ) );
         this.sprite.setFrame(0);
-        this._offsetY = genFunc.randomInt( -(settings.deviceRes_half.h * 0.15), settings.deviceRes_half.h * 0.5);
+        let offsetY = genFunc.randomInt( -(settings.deviceRes_half.h * 0.15), settings.deviceRes_half.h * 0.5);
 
         // Calculated to move in pixels per second
-        this.easingY.init( this.sprite.pos.y, this._offsetY, Math.abs(this.sprite.pos.y - this._offsetY) / gameDefs.pixel_per_sec_100, gSineOut );
+        this.easingY.init( this.sprite.pos.y, offsetY, Math.abs(this.sprite.pos.y - offsetY) / gameDefs.pixel_per_sec_100, gSineOut );
     }
 
     // 
@@ -280,12 +280,14 @@ class AI_Wreck00_Roam extends AI_Wreck00_base
     //
     startLeg( targetX, speedMin, speedMax )
     {
-        this._deltaX = targetX - this.sprite.pos.x;
-        this._time = Math.abs( this._deltaX ) / (gameDefs.pixel_per_sec_100 * (speedMin + (Math.random() * (speedMax - speedMin))));
+        let offsetY;
+
+        let deltaX = targetX - this.sprite.pos.x;
+        this._time = Math.abs( deltaX ) / (gameDefs.pixel_per_sec_100 * (speedMin + (Math.random() * (speedMax - speedMin))));
 
         this.settleDX = 0;
-        if( Math.abs( this._deltaX ) > gameDefs.WRECK00_OVERSHOOT_MIN_LEG && Math.random() < gameDefs.WRECK00_OVERSHOOT_CHANCE )
-            this.settleDX = -Math.sign( this._deltaX ) * genFunc.randomInt( gameDefs.WRECK00_OVERSHOOT_MIN, gameDefs.WRECK00_OVERSHOOT_MAX );
+        if( Math.abs( deltaX ) > gameDefs.WRECK00_OVERSHOOT_MIN_LEG && Math.random() < gameDefs.WRECK00_OVERSHOOT_CHANCE )
+            this.settleDX = -Math.sign( deltaX ) * genFunc.randomInt( gameDefs.WRECK00_OVERSHOOT_MIN, gameDefs.WRECK00_OVERSHOOT_MAX );
 
         this.easingX.init( this.sprite.pos.x, targetX - this.settleDX, this._time, gSineInOut );
 
@@ -294,12 +296,12 @@ class AI_Wreck00_Roam extends AI_Wreck00_base
         this.pathShape = WRECK00_PATH_STRAIGHT;
 
         // Only set the Y easing if not the same building position as we are now
-        if( Math.abs( this._deltaX ) > 100 )
+        if( Math.abs( deltaX ) > 100 )
         {
             // Generate the Y range in which the enemy will travel
-            this._offsetY = genFunc.randomInt( -(settings.deviceRes_half.h * 0.15), settings.deviceRes_half.h * 0.5 );
-            this.easingY.init( this._baseY, this._offsetY, this._time, gSineInOut );
-            this.pickPathShape( this._baseY, this._offsetY );
+            offsetY = genFunc.randomInt( -(settings.deviceRes_half.h * 0.15), settings.deviceRes_half.h * 0.5 );
+            this.easingY.init( this._baseY, offsetY, this._time, gSineInOut );
+            this.pickPathShape( this._baseY, offsetY );
         }
     }
 
@@ -313,14 +315,14 @@ class AI_Wreck00_Roam extends AI_Wreck00_base
         this.pathShape = genFunc.randomInt( WRECK00_PATH_STRAIGHT, WRECK00_PATH_S );
         this.pathAmp = genFunc.randomInt( gameDefs.WRECK00_PATH_AMP_MIN, gameDefs.WRECK00_PATH_AMP_MAX );
 
-        this._roomDown = Math.min( startY, endY ) - gameDefs.WRECK00_PATH_MIN_Y;
-        this._roomUp = gameDefs.WRECK00_PATH_MAX_Y - Math.max( startY, endY );
+        let roomDown = Math.min( startY, endY ) - gameDefs.WRECK00_PATH_MIN_Y;
+        let roomUp = gameDefs.WRECK00_PATH_MAX_Y - Math.max( startY, endY );
         if( this.pathShape === WRECK00_PATH_DIP )
-            this.pathAmp = Math.min( this.pathAmp, this._roomDown );
+            this.pathAmp = Math.min( this.pathAmp, roomDown );
         else if( this.pathShape === WRECK00_PATH_CLIMB )
-            this.pathAmp = Math.min( this.pathAmp, this._roomUp );
+            this.pathAmp = Math.min( this.pathAmp, roomUp );
         else if( this.pathShape === WRECK00_PATH_S )
-            this.pathAmp = Math.min( this.pathAmp, this._roomDown, this._roomUp );
+            this.pathAmp = Math.min( this.pathAmp, roomDown, roomUp );
 
         // Not enough room for it: straight
         if( this.pathAmp < gameDefs.WRECK00_PATH_AMP_MIN / 2 )
@@ -335,13 +337,13 @@ class AI_Wreck00_Roam extends AI_Wreck00_base
         if( this.pathShape === WRECK00_PATH_STRAIGHT || this.easingX.totalTime <= 0 )
             return 0;
 
-        this._t = Math.min( 1, this.easingX.time / this.easingX.totalTime );
+        let t = Math.min( 1, this.easingX.time / this.easingX.totalTime );
         if( this.pathShape === WRECK00_PATH_DIP )
-            return -Math.sin( this._t * Math.PI ) * this.pathAmp;
+            return -Math.sin( t * Math.PI ) * this.pathAmp;
         else if( this.pathShape === WRECK00_PATH_CLIMB )
-            return Math.sin( this._t * Math.PI ) * this.pathAmp;
+            return Math.sin( t * Math.PI ) * this.pathAmp;
 
-        return Math.sin( this._t * Math.PI * 2 ) * this.pathAmp;
+        return Math.sin( t * Math.PI * 2 ) * this.pathAmp;
     }
 
     // 
@@ -361,6 +363,8 @@ class AI_Wreck00_Roam extends AI_Wreck00_base
     //
     evaluate()
     {
+        let deltaX, index, freeBuildingFound, offsetX;
+
         if( this.state === defs.EAIS_ACTIVE && this.data.buildings.length )
         {
             this.easingY.execute();
@@ -396,21 +400,21 @@ class AI_Wreck00_Roam extends AI_Wreck00_base
                 else if( this.sprite.targetBuilding === null )
                 {
                     // Randmoly pick a building to target
-                    this._index = genFunc.randomInt( 0, this.data.buildings.length-1 );
-                    this._targetBuilding = this.data.buildings[this._index].get();
+                    index = genFunc.randomInt( 0, this.data.buildings.length-1 );
+                    this._targetBuilding = this.data.buildings[index].get();
 
                     // Find a building that's not already targeted
-                    this._freeBuildingFound = true;
+                    freeBuildingFound = true;
                     for( let i = 0; i < this.data.enemy.length; ++i )
                     {
                         if( this.data.enemy[i].get().targetBuilding === this._targetBuilding )
                         {
-                            this._freeBuildingFound = false;
+                            freeBuildingFound = false;
                             break;
                         }
                     }
 
-                    if( (this._targetBuilding.destroyed === undefined) && this._freeBuildingFound )
+                    if( (this._targetBuilding.destroyed === undefined) && freeBuildingFound )
                     {
                         // Should we target lock on a building? Capped, so a crowd of wreck00 doesn't attack the
                         // buildings all at once
@@ -424,29 +428,29 @@ class AI_Wreck00_Roam extends AI_Wreck00_base
                                 this.group.capReached = true;
 
                             // Use shortest path considering map wrapping
-                            this._deltaX = genFunc.wrapDelta( this.sprite.targetBuilding.pos.x - this.sprite.pos.x, gameDefs.GAMEPLAY_LOOPING_WRAP_DIST * 2 );
-                            this.startLeg( this.sprite.pos.x + this._deltaX, gameDefs.WRECK00_LOCK_SPEED_MIN, gameDefs.WRECK00_LOCK_SPEED_MAX );
+                            deltaX = genFunc.wrapDelta( this.sprite.targetBuilding.pos.x - this.sprite.pos.x, gameDefs.GAMEPLAY_LOOPING_WRAP_DIST * 2 );
+                            this.startLeg( this.sprite.pos.x + deltaX, gameDefs.WRECK00_LOCK_SPEED_MIN, gameDefs.WRECK00_LOCK_SPEED_MAX );
                         }
                     }
 
                     // If a building is not targeted, go after the player unless their is more enemies then buildings
                     if( this.sprite.targetBuilding === null )
                     {
-                        this._offsetX = this.data.playerShipSprite.pos.x;
+                        offsetX = this.data.playerShipSprite.pos.x;
 
                         if( this.data.buildings.length >= this.data.enemy.length )
                         {
-                            this._offsetX = genFunc.randomInt( this.data.minX, this.data.maxX );
+                            offsetX = genFunc.randomInt( this.data.minX, this.data.maxX );
                         }
                         else
                         {
                             // Use shortest path considering map wrapping
-                            this._deltaX = genFunc.wrapDelta( this._offsetX - this.sprite.pos.x, gameDefs.GAMEPLAY_LOOPING_WRAP_DIST * 2 );
+                            deltaX = genFunc.wrapDelta( offsetX - this.sprite.pos.x, gameDefs.GAMEPLAY_LOOPING_WRAP_DIST * 2 );
 
-                            this._offsetX = this.sprite.pos.x + this._deltaX;
+                            offsetX = this.sprite.pos.x + deltaX;
                         }
                         
-                        this.startLeg( this._offsetX, gameDefs.WRECK00_LEG_SPEED_MIN, gameDefs.WRECK00_LEG_SPEED_MAX );
+                        this.startLeg( offsetX, gameDefs.WRECK00_LEG_SPEED_MIN, gameDefs.WRECK00_LEG_SPEED_MAX );
                     }
                 }
                 else
@@ -487,15 +491,17 @@ class AI_Wreck00_DescendToBuilding extends AI_Wreck00_base
     //
     evaluate()
     {
+        let offsetY;
+
         if( this.state === defs.EAIS_ACTIVE )
         {
             // First interation, init the easing
             if( !this.easingY.isInitialized() )
             {
-                this._offsetY = this.sprite.targetBuilding.pos.y + (this.sprite.targetBuilding.getSize().h / 2) + (this.sprite.getSize().h / 2) - 20;
-                this._time = Math.abs(this.sprite.pos.y - this._offsetY) / gameDefs.pixel_per_sec_100;
+                offsetY = this.sprite.targetBuilding.pos.y + (this.sprite.targetBuilding.getSize().h / 2) + (this.sprite.getSize().h / 2) - 20;
+                this._time = Math.abs(this.sprite.pos.y - offsetY) / gameDefs.pixel_per_sec_100;
 
-                this.easingY.init( this.sprite.pos.y, this._offsetY, this._time, gSineInOut );
+                this.easingY.init( this.sprite.pos.y, offsetY, this._time, gSineInOut );
             }
 
             this.easingY.execute();
@@ -547,6 +553,8 @@ class AI_Wreck00_DestroyBuilding extends AI_Wreck00_base
     //
     evaluate()
     {
+        let amp;
+
         if( this.state === defs.EAIS_ACTIVE )
         {
             this.shakeTime -= highResTimer.elapsedTime;
@@ -569,10 +577,10 @@ class AI_Wreck00_DestroyBuilding extends AI_Wreck00_base
 
                 // Shake the building with it, at the enemy's current shake level. Only jitter downward - the
                 // building has no graphical height below it, so it can't rise above its resting Y.
-                this._amp = this.offset[1];
+                amp = this.offset[1];
                 this.sprite.targetBuilding.setPosXYZ(
-                    this.sprite.buildingBaseX + genFunc.randomInt( -this._amp, this._amp ),
-                    this.sprite.buildingBaseY + genFunc.randomInt( -this._amp, 0 ) );
+                    this.sprite.buildingBaseX + genFunc.randomInt( -amp, amp ),
+                    this.sprite.buildingBaseY + genFunc.randomInt( -amp, 0 ) );
                 this.indexX = (this.indexX + 1) % this.offset.length;
                 this.indexY = (this.indexY + 1) % this.offset.length;
 

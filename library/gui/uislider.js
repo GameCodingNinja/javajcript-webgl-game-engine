@@ -28,6 +28,9 @@ export class UISlider extends UISubControl
         // Slider travel distance in pixels
         this.travelDistPixels = 0;
 
+        // The value last shown in the label (the label is only rebuilt when it changes)
+        this.lastDisplayValue = null;
+
         // Slider Orientation
         this.orientation = defs.EO_HORIZONTAL;
 
@@ -406,9 +409,9 @@ export class UISlider extends UISubControl
             else
                 displayValue = this.curValue.toFixed(this.displayValueDecimalPlaces);
 
-            if( this._lastDisplayValue !== displayValue )
+            if( this.lastDisplayValue !== displayValue )
             {
-                this._lastDisplayValue = displayValue;
+                this.lastDisplayValue = displayValue;
                 this.createFontString( this.stringAry[this.stringAry.length-1].replace(/%d/i, displayValue) );
             }
         }

@@ -116,22 +116,22 @@ export class KeyBindBtn_event
     //
     bindButtonPress( deviceId, keyCode )
     {
-        this._labelStr = "keyboard";
+        let labelStr = "keyboard";
         if( deviceId == defs.MOUSE )
-            this._labelStr = "mouse";
+            labelStr = "mouse";
         else if( deviceId == defs.GAMEPAD )
-            this._labelStr = "gamepad";
+            labelStr = "gamepad";
 
         // Check for escape/enter to disable key mapping process
         if( !(keyCode === 'Enter' || keyCode === 'Escape') )
         {
-            console.debug(`${this._labelStr} mapped: ${keyCode}`);
+            console.debug(`${labelStr} mapped: ${keyCode}`);
             let [componetIdStr, configurable, unbindActionStr] = actionManager.resetAction( deviceId, this.control.name, keyCode );
 
             if( configurable )
             {
                 // Reset the string Id
-                this._labelCrtl = this.control.findControlByName( this._labelStr );
+                this._labelCrtl = this.control.findControlByName( labelStr );
                 if( this._labelCrtl )
                 {
                     this._labelCrtl.createFontString( componetIdStr );
@@ -148,7 +148,7 @@ export class KeyBindBtn_event
                     {
                         if( each.name === unbindActionStr )
                         {
-                            this._labelCrtl = each.findControlByName( this._labelStr );
+                            this._labelCrtl = each.findControlByName( labelStr );
                             this._labelCrtl.createFontString( actionManager.getDeviceActionStr( deviceId, unbindActionStr )[0] );
                             this._labelCrtl.prepareSpriteScript( 'changed' );
                         }

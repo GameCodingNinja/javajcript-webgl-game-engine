@@ -149,9 +149,9 @@ class AI_Pest01_Group
         sprite.vx = 0;
         sprite.vy = 0;
 
-        this._spawnR = gameDefs.PEST01_FLOCK_RADIUS * Math.sqrt( Math.random() );
-        this._spawnA = Math.random() * gTwoPi;
-        sprite.setPosXYZ( this.x + (Math.cos( this._spawnA ) * this._spawnR), this.y + (Math.sin( this._spawnA ) * this._spawnR) );
+        let spawnR = gameDefs.PEST01_FLOCK_RADIUS * Math.sqrt( Math.random() );
+        let spawnA = Math.random() * gTwoPi;
+        sprite.setPosXYZ( this.x + (Math.cos( spawnA ) * spawnR), this.y + (Math.sin( spawnA ) * spawnR) );
     }
 
     // 
@@ -176,10 +176,12 @@ class AI_Pest01_Group
     //
     pickWaypoint()
     {
+        let dir;
+
         if( this._chased || this.roaming )
         {
-            this._dir = this._chased ? ((this._shipDx < 0) ? 1 : -1) : ((Math.cos( this.heading ) < 0) ? -1 : 1);
-            this.wayX = this.x + (this._dir * genFunc.randomInt( gameDefs.PEST01_ROAM_STEP_MIN, gameDefs.PEST01_ROAM_STEP_MAX ));
+            dir = this._chased ? ((this._shipDx < 0) ? 1 : -1) : ((Math.cos( this.heading ) < 0) ? -1 : 1);
+            this.wayX = this.x + (dir * genFunc.randomInt( gameDefs.PEST01_ROAM_STEP_MIN, gameDefs.PEST01_ROAM_STEP_MAX ));
         }
         else
         {
@@ -197,10 +199,10 @@ class AI_Pest01_Group
     //
     pickRegroupPoint()
     {
-        this._side = (genFunc.wrapDelta( this.x - gAIData.playerShipSprite.pos.x, gWrapSpan ) < 0) ? -1 : 1;
+        let side = (genFunc.wrapDelta( this.x - gAIData.playerShipSprite.pos.x, gWrapSpan ) < 0) ? -1 : 1;
 
         this.x = gAIData.playerShipSprite.pos.x +
-            (this._side * genFunc.randomInt( gameDefs.PEST01_REGROUP_DIST_MIN, gameDefs.PEST01_REGROUP_DIST_MAX ));
+            (side * genFunc.randomInt( gameDefs.PEST01_REGROUP_DIST_MIN, gameDefs.PEST01_REGROUP_DIST_MAX ));
         if( this.x < -gameDefs.GAMEPLAY_LOOPING_WRAP_DIST )
             this.x += gWrapSpan;
         else if( this.x > gameDefs.GAMEPLAY_LOOPING_WRAP_DIST )
@@ -210,7 +212,7 @@ class AI_Pest01_Group
         this.vx = 0;
         this.vy = 0;
         this.descending = false;   // In case it was disturbed while dropping in
-        this.heading = (this._side > 0) ? 0 : Math.PI;   // Heads on away from the player when it starts hunting
+        this.heading = (side > 0) ? 0 : Math.PI;   // Heads on away from the player when it starts hunting
         this.regroupTime = 0;
         this.regroupPicked = true;
     }
@@ -270,8 +272,8 @@ class AI_Pest01_Group
         this._shipDx = genFunc.wrapDelta( gAIData.playerShipSprite.pos.x - this.x, gWrapSpan );
 
         // The player ship's X speed toward the swarm (px/s, wrap-aware)
-        this._shipMoveX = genFunc.wrapDelta( gAIData.playerShipSprite.pos.x - this.lastShipX, gWrapSpan );
-        this._shipToward = ((this._shipDx < 0) ? this._shipMoveX : -this._shipMoveX) * 1000 / Math.max( 1, highResTimer.elapsedTime );
+        let shipMoveX = genFunc.wrapDelta( gAIData.playerShipSprite.pos.x - this.lastShipX, gWrapSpan );
+        let shipToward = ((this._shipDx < 0) ? shipMoveX : -shipMoveX) * 1000 / Math.max( 1, highResTimer.elapsedTime );
         this.lastShipX = gAIData.playerShipSprite.pos.x;
 
         if( this.attackRun )
@@ -306,7 +308,7 @@ class AI_Pest01_Group
         this._turnRate = gWanderTurnRate;
 
         // The player chasing it: within PEST01_CHASE_DIST and flying toward it at PEST01_CHASE_MIN_SPEED or more
-        this._chased = (Math.abs( this._shipDx ) < gameDefs.PEST01_CHASE_DIST && this._shipToward > gameDefs.PEST01_CHASE_MIN_SPEED);
+        this._chased = (Math.abs( this._shipDx ) < gameDefs.PEST01_CHASE_DIST && shipToward > gameDefs.PEST01_CHASE_MIN_SPEED);
         this.chaseTime = this._chased ? (this.chaseTime + highResTimer.elapsedTime) : 0;
 
         // Avoided long enough, chased for a while, or the player caught up with it: attack run. When chased it's an
@@ -474,15 +476,15 @@ class AI_Pest01_Group
         else if( this._turn < -Math.PI )
             this._turn += gTwoPi;
 
-        this._maxTurn = this._turnRate * highResTimer.elapsedTime;
-        this.heading += Math.min( Math.max( this._turn, -this._maxTurn ), this._maxTurn );
+        let maxTurn = this._turnRate * highResTimer.elapsedTime;
+        this.heading += Math.min( Math.max( this._turn, -maxTurn ), maxTurn );
 
         this.vx = Math.cos( this.heading ) * this.speed;
         this.vy = Math.sin( this.heading ) * this.speed;
 
-        this._step = this.speed * highResTimer.elapsedTime / 1000;
-        this.x += Math.cos( this.heading ) * this._step;
-        this.y = Math.min( Math.max( this.y + (Math.sin( this.heading ) * this._step), gCenterMinY ), gCenterMaxY );
+        let step = this.speed * highResTimer.elapsedTime / 1000;
+        this.x += Math.cos( this.heading ) * step;
+        this.y = Math.min( Math.max( this.y + (Math.sin( this.heading ) * step), gCenterMinY ), gCenterMaxY );
 
         if( this.x < -gameDefs.GAMEPLAY_LOOPING_WRAP_DIST )
             this.x += gWrapSpan;
@@ -555,8 +557,8 @@ class AI_Pest01_base extends aiNode
         else if( this._turn < -Math.PI )
             this._turn += gTwoPi;
 
-        this._maxTurn = gTurnRate * highResTimer.elapsedTime;
-        this.sprite.faceAngle += Math.min( Math.max( this._turn, -this._maxTurn ), this._maxTurn );
+        let maxTurn = gTurnRate * highResTimer.elapsedTime;
+        this.sprite.faceAngle += Math.min( Math.max( this._turn, -maxTurn ), maxTurn );
         if( this.sprite.faceAngle > Math.PI )
             this.sprite.faceAngle -= gTwoPi;
         else if( this.sprite.faceAngle < -Math.PI )
@@ -610,20 +612,22 @@ class AI_Pest01_base extends aiNode
     //
     separate( dist, speed )
     {
+        let ox, oy, d, push;
+
         for( let i = 0; i < this.group.members.length; ++i )
         {
             this._member = this.group.members[i];
             if( this._member === null || this._member === this.sprite || !this._member.swarmAlive )
                 continue;
 
-            this._ox = genFunc.wrapDelta( this.sprite.pos.x - this._member.pos.x, gWrapSpan );
-            this._oy = this.sprite.pos.y - this._member.pos.y;
-            this._d = Math.sqrt( (this._ox * this._ox) + (this._oy * this._oy) );
-            if( this._d < dist && this._d > 0.5 )
+            ox = genFunc.wrapDelta( this.sprite.pos.x - this._member.pos.x, gWrapSpan );
+            oy = this.sprite.pos.y - this._member.pos.y;
+            d = Math.sqrt( (ox * ox) + (oy * oy) );
+            if( d < dist && d > 0.5 )
             {
-                this._push = (1 - (this._d / dist)) * speed / this._d;
-                this._wantX += this._ox * this._push;
-                this._wantY += this._oy * this._push;
+                push = (1 - (d / dist)) * speed / d;
+                this._wantX += ox * push;
+                this._wantY += oy * push;
             }
         }
     }
@@ -634,14 +638,16 @@ class AI_Pest01_base extends aiNode
     //
     avoidShip( dist, amount )
     {
-        this._ox = -this.shipDeltaX();
-        this._oy = this.sprite.pos.y - this.data.playerShipSprite.pos.y;
-        this._d = Math.sqrt( (this._ox * this._ox) + (this._oy * this._oy) );
-        if( this._d < dist && this._d > 0.5 )
+        let push;
+
+        let ox = -this.shipDeltaX();
+        let oy = this.sprite.pos.y - this.data.playerShipSprite.pos.y;
+        let d = Math.sqrt( (ox * ox) + (oy * oy) );
+        if( d < dist && d > 0.5 )
         {
-            this._push = (1 - (this._d / dist)) * amount / this._d;
-            this._wantX += this._ox * this._push;
-            this._wantY += this._oy * this._push;
+            push = (1 - (d / dist)) * amount / d;
+            this._wantX += ox * push;
+            this._wantY += oy * push;
         }
     }
 
@@ -650,18 +656,18 @@ class AI_Pest01_base extends aiNode
     //
     steerVelocity( accel )
     {
-        this._dvx = this._wantX - this.sprite.vx;
-        this._dvy = this._wantY - this.sprite.vy;
-        this._dv = Math.sqrt( (this._dvx * this._dvx) + (this._dvy * this._dvy) );
-        this._maxDv = accel * highResTimer.elapsedTime / 1000;
-        if( this._dv > this._maxDv )
+        let dvx = this._wantX - this.sprite.vx;
+        let dvy = this._wantY - this.sprite.vy;
+        let dv = Math.sqrt( (dvx * dvx) + (dvy * dvy) );
+        let maxDv = accel * highResTimer.elapsedTime / 1000;
+        if( dv > maxDv )
         {
-            this._dvx *= this._maxDv / this._dv;
-            this._dvy *= this._maxDv / this._dv;
+            dvx *= maxDv / dv;
+            dvy *= maxDv / dv;
         }
 
-        this.sprite.vx += this._dvx;
-        this.sprite.vy += this._dvy;
+        this.sprite.vx += dvx;
+        this.sprite.vy += dvy;
     }
 
     // 
@@ -670,14 +676,14 @@ class AI_Pest01_base extends aiNode
     //
     arriveAt( dx, dy, speed, arriveRate )
     {
-        this._dist = Math.sqrt( (dx * dx) + (dy * dy) );
+        let dist = Math.sqrt( (dx * dx) + (dy * dy) );
         this._wantX = 0;
         this._wantY = 0;
-        if( this._dist > 1 )
+        if( dist > 1 )
         {
-            this._speed = Math.min( speed, this._dist * arriveRate );
-            this._wantX = dx / this._dist * this._speed;
-            this._wantY = dy / this._dist * this._speed;
+            this._speed = Math.min( speed, dist * arriveRate );
+            this._wantX = dx / dist * this._speed;
+            this._wantY = dy / dist * this._speed;
         }
     }
 
@@ -699,9 +705,9 @@ class AI_Pest01_base extends aiNode
             return;
         }
 
-        this._angle = Math.atan2( this.data.playerShipSprite.pos.y - this.sprite.pos.y, this.shipDeltaX() );
+        let angle = Math.atan2( this.data.playerShipSprite.pos.y - this.sprite.pos.y, this.shipDeltaX() );
         this._shotSprite = this.data.enemyShotStrategy.create('pest01_shot').get();
-        this._shotSprite.scriptComponent.prepare( 'shoot', this._shotSprite, this.sprite, this._angle );
+        this._shotSprite.scriptComponent.prepare( 'shoot', this._shotSprite, this.sprite, angle );
         this.data.groupPlayer.play( 'pest01_shot' );
 
         this.sprite.fireTime = genFunc.randomInt( gameDefs.PEST01_FIRE_INTERVAL_MIN, gameDefs.PEST01_FIRE_INTERVAL_MAX );
@@ -717,33 +723,33 @@ class AI_Pest01_base extends aiNode
     flock()
     {
         // Middle and average velocity of the other members
-        this._n = 0;
-        this._cx = 0;
-        this._cy = 0;
-        this._avx = 0;
-        this._avy = 0;
+        let n = 0;
+        let cx = 0;
+        let cy = 0;
+        let avx = 0;
+        let avy = 0;
         for( let i = 0; i < this.group.members.length; ++i )
         {
             this._member = this.group.members[i];
             if( this._member === null || this._member === this.sprite || !this._member.swarmAlive )
                 continue;
 
-            this._n++;
-            this._cx += genFunc.wrapDelta( this._member.pos.x - this.sprite.pos.x, gWrapSpan );
-            this._cy += this._member.pos.y - this.sprite.pos.y;
-            this._avx += this._member.vx;
-            this._avy += this._member.vy;
+            n++;
+            cx += genFunc.wrapDelta( this._member.pos.x - this.sprite.pos.x, gWrapSpan );
+            cy += this._member.pos.y - this.sprite.pos.y;
+            avx += this._member.vx;
+            avy += this._member.vy;
         }
 
         // Acceleration (px/s/s) in this._wantX/Y
         this._wantX = 0;
         this._wantY = 0;
-        if( this._n > 0 )
+        if( n > 0 )
         {
-            this._wantX += (this._cx / this._n) * gameDefs.PEST01_FLOCK_COHESION;
-            this._wantY += (this._cy / this._n) * gameDefs.PEST01_FLOCK_COHESION;
-            this._wantX += ((this._avx / this._n) - this.sprite.vx) * gameDefs.PEST01_FLOCK_ALIGNMENT;
-            this._wantY += ((this._avy / this._n) - this.sprite.vy) * gameDefs.PEST01_FLOCK_ALIGNMENT;
+            this._wantX += (cx / n) * gameDefs.PEST01_FLOCK_COHESION;
+            this._wantY += (cy / n) * gameDefs.PEST01_FLOCK_COHESION;
+            this._wantX += ((avx / n) - this.sprite.vx) * gameDefs.PEST01_FLOCK_ALIGNMENT;
+            this._wantY += ((avy / n) - this.sprite.vy) * gameDefs.PEST01_FLOCK_ALIGNMENT;
         }
 
         // Follow the swarm center
@@ -775,11 +781,11 @@ class AI_Pest01_base extends aiNode
         this.sprite.vy += this._wantY * highResTimer.elapsedTime / 1000;
 
         this._speed = Math.sqrt( (this.sprite.vx * this.sprite.vx) + (this.sprite.vy * this.sprite.vy) );
-        this._maxSpeed = (this.group.speed > gameDefs.PEST01_WANDER_SPEED) ? gameDefs.PEST01_FAST_FLOCK_MAX_SPEED : gameDefs.PEST01_FLOCK_MAX_SPEED;
-        if( this._speed > this._maxSpeed )
+        let maxSpeed = (this.group.speed > gameDefs.PEST01_WANDER_SPEED) ? gameDefs.PEST01_FAST_FLOCK_MAX_SPEED : gameDefs.PEST01_FLOCK_MAX_SPEED;
+        if( this._speed > maxSpeed )
         {
-            this.sprite.vx *= this._maxSpeed / this._speed;
-            this.sprite.vy *= this._maxSpeed / this._speed;
+            this.sprite.vx *= maxSpeed / this._speed;
+            this.sprite.vy *= maxSpeed / this._speed;
         }
         else if( this._speed < gameDefs.PEST01_FLOCK_MIN_SPEED && this._speed > 0.01 )
         {
@@ -840,7 +846,9 @@ class AI_Pest01_Flock extends AI_Pest01_base
         this.flock();
         this.face();
 
-        return defs.EAIS_ACTIVE;
+        // Stored, so an abort (a parallel or reactive node cutting it short) reaches it
+        this.state = defs.EAIS_ACTIVE;
+        return this.state;
     }
 }
 
@@ -861,6 +869,8 @@ class AI_Pest01_Scatter extends AI_Pest01_base
     //
     evaluate()
     {
+        let angle;
+
         if( this.state === defs.EAIS_INIT )
         {
             this.sprite.setFrame( 1 );   // Angry art
@@ -879,11 +889,11 @@ class AI_Pest01_Scatter extends AI_Pest01_base
             // Out from the swarm center, give or take a bit (any way when it's right at the center)
             this._dx = genFunc.wrapDelta( this.sprite.pos.x - this.group.x, gWrapSpan );
             this._dy = this.sprite.pos.y - this.group.y;
-            this._angle = ((Math.abs( this._dx ) + Math.abs( this._dy )) > 15) ? Math.atan2( this._dy, this._dx ) : Math.random() * gTwoPi;
-            this._angle += (Math.random() - 0.5) * 0.6;
+            angle = ((Math.abs( this._dx ) + Math.abs( this._dy )) > 15) ? Math.atan2( this._dy, this._dx ) : Math.random() * gTwoPi;
+            angle += (Math.random() - 0.5) * 0.6;
 
-            this.sprite.vx = Math.cos( this._angle ) * gameDefs.PEST01_SCATTER_SPEED;
-            this.sprite.vy = Math.sin( this._angle ) * gameDefs.PEST01_SCATTER_SPEED;
+            this.sprite.vx = Math.cos( angle ) * gameDefs.PEST01_SCATTER_SPEED;
+            this.sprite.vy = Math.sin( angle ) * gameDefs.PEST01_SCATTER_SPEED;
             this.state = defs.EAIS_ACTIVE;
         }
 
@@ -970,7 +980,9 @@ class AI_Pest01_Shoot extends AI_Pest01_base
     {
         this.shoot();
 
-        return defs.EAIS_ACTIVE;
+        // Stored, so an abort (a parallel or reactive node cutting it short) reaches it
+        this.state = defs.EAIS_ACTIVE;
+        return this.state;
     }
 }
 

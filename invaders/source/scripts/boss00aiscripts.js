@@ -112,6 +112,8 @@ class AI_Boss00_base extends aiNode
     //
     gatherTargets()
     {
+        let taken;
+
         this._candAry.length = 0;
         for( let i = 0; i < this.data.buildings.length; ++i )
         {
@@ -122,17 +124,17 @@ class AI_Boss00_base extends aiNode
                 continue;
 
             // Skip buildings already targeted by another entity
-            this._taken = false;
+            taken = false;
             for( let j = 0; j < this.data.enemy.length; ++j )
             {
                 if( this.data.enemy[j].get().targetBuilding === this._building )
                 {
-                    this._taken = true;
+                    taken = true;
                     break;
                 }
             }
 
-            if( !this._taken )
+            if( !taken )
                 this._candAry.push( this._building );
         }
 
@@ -145,32 +147,34 @@ class AI_Boss00_base extends aiNode
     //
     selectDescendBuilding()
     {
+        let d;
+
         if( this.gatherTargets() === 0 )
             return null;
 
         // Find the farthest candidate distance from the player
-        this._playerX = this.data.playerShipSprite.pos.x;
-        this._maxDist = 0;
+        let playerX = this.data.playerShipSprite.pos.x;
+        let maxDist = 0;
         for( let i = 0; i < this._candAry.length; ++i )
         {
-            this._d = this.wrapDistX( this._candAry[i].pos.x, this._playerX );
-            if( this._d > this._maxDist )
-                this._maxDist = this._d;
+            d = this.wrapDistX( this._candAry[i].pos.x, playerX );
+            if( d > maxDist )
+                maxDist = d;
         }
 
         // Collect the "far half" (>= half the max distance) by compacting in place
-        this._farCount = 0;
+        let farCount = 0;
         for( let i = 0; i < this._candAry.length; ++i )
         {
-            if( this.wrapDistX( this._candAry[i].pos.x, this._playerX ) >= this._maxDist * 0.5 )
+            if( this.wrapDistX( this._candAry[i].pos.x, playerX ) >= maxDist * 0.5 )
             {
-                this._candAry[this._farCount] = this._candAry[i];
-                ++this._farCount;
+                this._candAry[farCount] = this._candAry[i];
+                ++farCount;
             }
         }
 
         // Randomly pick one of the far candidates
-        return this._candAry[ genFunc.randomInt( 0, this._farCount - 1 ) ];
+        return this._candAry[ genFunc.randomInt( 0, farCount - 1 ) ];
     }
 
     // 
@@ -186,22 +190,22 @@ class AI_Boss00_base extends aiNode
             return null;
 
         // Keep only buildings a good distance from the boss (compacts in place)
-        this._farCount = 0;
+        let farCount = 0;
         for( let i = 0; i < this._candAry.length; ++i )
         {
             if( this.wrapDistX( this._candAry[i].pos.x, this.sprite.pos.x ) >= gameDefs.BOSS00_MIN_TARGET_DIST )
             {
-                this._candAry[this._farCount] = this._candAry[i];
-                ++this._farCount;
+                this._candAry[farCount] = this._candAry[i];
+                ++farCount;
             }
         }
 
         // Only nearby buildings left - pick from all of them (the move goes the long way around)
-        this.onlyNearTargets = (this._farCount === 0);
+        this.onlyNearTargets = (farCount === 0);
         if( this.onlyNearTargets )
-            this._farCount = this._candAry.length;
+            farCount = this._candAry.length;
 
-        return this._candAry[ genFunc.randomInt( 0, this._farCount - 1 ) ];
+        return this._candAry[ genFunc.randomInt( 0, farCount - 1 ) ];
     }
 
     // 
@@ -211,22 +215,24 @@ class AI_Boss00_base extends aiNode
     //
     pickSpotX( fromX )
     {
-        this._spotX = 0;
-        this._farX = null;
+        let x;
+
+        let spotX = 0;
+        let farX = null;
         for( let i = 0; i < gameDefs.BOSS00_SPOT_TRIES; ++i )
         {
-            this._x = genFunc.randomArbitrary( -gameDefs.GAMEPLAY_LOOPING_WRAP_DIST, gameDefs.GAMEPLAY_LOOPING_WRAP_DIST );
-            this._spotX = this._x;
+            x = genFunc.randomArbitrary( -gameDefs.GAMEPLAY_LOOPING_WRAP_DIST, gameDefs.GAMEPLAY_LOOPING_WRAP_DIST );
+            spotX = x;
 
-            if( this.wrapDistX( this._x, fromX ) >= gameDefs.BOSS00_MIN_TARGET_DIST )
+            if( this.wrapDistX( x, fromX ) >= gameDefs.BOSS00_MIN_TARGET_DIST )
             {
-                this._farX = this._x;
-                if( this.isSpotClear( this._x ) )
-                    return this._x;
+                farX = x;
+                if( this.isSpotClear( x ) )
+                    return x;
             }
         }
 
-        return (this._farX !== null) ? this._farX : this._spotX;
+        return (farX !== null) ? farX : spotX;
     }
 
     // 
@@ -300,8 +306,8 @@ class AI_Boss00_Descend extends AI_Boss00_base
             this.sprite.setPosXYZ( this.pickSpotX( this.data.playerShipSprite.pos.x ), this.sprite.pos.y );
 
         // Ease the boss down to its attack height over the building
-        this._time = Math.abs( this.sprite.pos.y - gameDefs.BOSS00_RESTING_Y ) / gameDefs.BOSS00_DESCEND_PIXELS_PER_SEC;
-        this.easingY.init( this.sprite.pos.y, gameDefs.BOSS00_RESTING_Y, this._time, gSineOut );
+        let time = Math.abs( this.sprite.pos.y - gameDefs.BOSS00_RESTING_Y ) / gameDefs.BOSS00_DESCEND_PIXELS_PER_SEC;
+        this.easingY.init( this.sprite.pos.y, gameDefs.BOSS00_RESTING_Y, time, gSineOut );
     }
 
     // 
@@ -375,6 +381,8 @@ class AI_Boss00_PickAndMoveToBuilding extends AI_Boss00_base
     //
     evaluate()
     {
+        let time, destX, moveX, playerDir, targetX;
+
         if( this.state === defs.EAIS_ACTIVE )
         {
             if( !this.selected )
@@ -388,11 +396,11 @@ class AI_Boss00_PickAndMoveToBuilding extends AI_Boss00_base
                 {
                     this.sprite.targetBuilding = null;
                     this.onlyNearTargets = false;
-                    this._destX = this.pickSpotX( this.sprite.pos.x );
+                    destX = this.pickSpotX( this.sprite.pos.x );
                 }
                 else
                 {
-                    this._destX = this.sprite.targetBuilding.pos.x;
+                    destX = this.sprite.targetBuilding.pos.x;
                 }
 
                 // Traveling - not vulnerable to shots (but still collides with player); hide the bars
@@ -402,12 +410,12 @@ class AI_Boss00_PickAndMoveToBuilding extends AI_Boss00_base
 
                 // Fast move to the target building (wrap-aware shortest path)
                 // (_moveX gets its own name: wrapDeltaX() overwrites _deltaX when checking the player's direction)
-                this._moveX = this.wrapDeltaX( this._destX );
+                moveX = this.wrapDeltaX( destX );
 
                 // Only a few buildings are left and they're right next to the boss - always go the long way around
                 if( this.onlyNearTargets )
                 {
-                    this._moveX -= ((this._moveX < 0) ? -1 : 1) * gameDefs.GAMEPLAY_LOOPING_WRAP_DIST * 2;
+                    moveX -= ((moveX < 0) ? -1 : 1) * gameDefs.GAMEPLAY_LOOPING_WRAP_DIST * 2;
                 }
                 // Randomly charge: travel in the direction of the player instead, going the long way around
                 // the map if needed (only if the player is alive and the boss is on screen to see it coming)
@@ -415,14 +423,14 @@ class AI_Boss00_PickAndMoveToBuilding extends AI_Boss00_base
                     (genFunc.randomArbitrary( 0, 1 ) < gameDefs.BOSS00_CHARGE_CHANCE) &&
                     this.data.camera.inViewWrapped( this.sprite.transPos, this.sprite.parentNode.radius, gameDefs.GAMEPLAY_LOOPING_WRAP_DIST * 2 ) )
                 {
-                    this._playerDir = (this.wrapDeltaX( this.data.playerShipSprite.pos.x ) < 0) ? -1 : 1;
-                    if( (this._moveX < 0 ? -1 : 1) !== this._playerDir )
-                        this._moveX += this._playerDir * gameDefs.GAMEPLAY_LOOPING_WRAP_DIST * 2;
+                    playerDir = (this.wrapDeltaX( this.data.playerShipSprite.pos.x ) < 0) ? -1 : 1;
+                    if( (moveX < 0 ? -1 : 1) !== playerDir )
+                        moveX += playerDir * gameDefs.GAMEPLAY_LOOPING_WRAP_DIST * 2;
                 }
 
-                this._targetX = this.sprite.pos.x + this._moveX;
-                this._time = Math.abs( this._moveX ) / gameDefs.BOSS00_MOVE_PIXELS_PER_SEC;
-                this.easingX.init( this.sprite.pos.x, this._targetX, this._time, gSineInOut );
+                targetX = this.sprite.pos.x + moveX;
+                time = Math.abs( moveX ) / gameDefs.BOSS00_MOVE_PIXELS_PER_SEC;
+                this.easingX.init( this.sprite.pos.x, targetX, time, gSineInOut );
 
                 this.selected = true;
             }
@@ -563,28 +571,30 @@ class AI_Boss00_Destroy extends AI_Boss00_base
     //
     shakeBuilding()
     {
+        let interval, amp;
+
         // Wait for the initial delay (while the beam forms) before shaking
-        this._shakeWindow = gameDefs.BOSS00_DESTROY_TIME - gameDefs.BOSS00_SHAKE_DELAY;
-        if( this.destroyTime > this._shakeWindow )
+        let shakeWindow = gameDefs.BOSS00_DESTROY_TIME - gameDefs.BOSS00_SHAKE_DELAY;
+        if( this.destroyTime > shakeWindow )
             return;
 
-        this._progress = (this._shakeWindow - this.destroyTime) / this._shakeWindow;
+        let progress = (shakeWindow - this.destroyTime) / shakeWindow;
 
         this.shakeTime -= highResTimer.elapsedTime;
         if( this.shakeTime <= 0 )
         {
-            this._interval = gameDefs.BOSS00_SHAKE_INTERVAL_START +
-                (gameDefs.BOSS00_SHAKE_INTERVAL_END - gameDefs.BOSS00_SHAKE_INTERVAL_START) * this._progress;
-            this.shakeTime = this._interval;
+            interval = gameDefs.BOSS00_SHAKE_INTERVAL_START +
+                (gameDefs.BOSS00_SHAKE_INTERVAL_END - gameDefs.BOSS00_SHAKE_INTERVAL_START) * progress;
+            this.shakeTime = interval;
 
-            this._amp = Math.round( gameDefs.BOSS00_SHAKE_AMP_START +
-                (gameDefs.BOSS00_SHAKE_AMP_END - gameDefs.BOSS00_SHAKE_AMP_START) * this._progress );
+            amp = Math.round( gameDefs.BOSS00_SHAKE_AMP_START +
+                (gameDefs.BOSS00_SHAKE_AMP_END - gameDefs.BOSS00_SHAKE_AMP_START) * progress );
 
             // Only jitter downward - the building has no graphical height below it, so it
             // can't rise above its resting Y without exposing an empty gap.
             this.sprite.targetBuilding.setPosXYZ(
-                this.sprite.buildingBaseX + genFunc.randomInt( -this._amp, this._amp ),
-                this.sprite.buildingBaseY + genFunc.randomInt( -this._amp, 0 ) );
+                this.sprite.buildingBaseX + genFunc.randomInt( -amp, amp ),
+                this.sprite.buildingBaseY + genFunc.randomInt( -amp, 0 ) );
         }
     }
 
