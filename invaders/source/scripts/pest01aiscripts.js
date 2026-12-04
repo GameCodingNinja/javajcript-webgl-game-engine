@@ -51,7 +51,7 @@ class AI_Pest01_Group
 {
     constructor()
     {
-        this.easingY = new easing.valueTo;
+        this.easingY = new easing.ValueTo;
         this.descending = false;
         this.members = new Array( gameDefs.PEST01_MEMBERS ).fill( null );
         this.x = 0;

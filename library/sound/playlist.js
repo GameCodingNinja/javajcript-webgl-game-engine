@@ -310,7 +310,7 @@ export class PlayList
 
         // Is it time to shuffle?
         if( (this.type === EST_RANDOM) && (this.counter === 0) )
-            genFunc.shuffle( this.soundAry );
+            genFunc.shuffle( this.soundAry, true );
 
         this.current = this.counter;
         this.counter = (this.counter + 1) % this.soundAry.length;
@@ -356,7 +356,7 @@ export class PlayList
         }
 
         if( (this.type === EST_RANDOM) && (this.counter === 0) )
-            genFunc.shuffle( this.soundAry );
+            genFunc.shuffle( this.soundAry, true );
 
         this.current = this.counter;
         this.soundAry[this.current].play( loop, offset, resetVolume );

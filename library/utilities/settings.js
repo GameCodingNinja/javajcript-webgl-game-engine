@@ -187,9 +187,6 @@ class Settings
             {
                 if( obj.device.gamepad.allow )
                     this.allowGamepad = (obj.device.gamepad.allow === 'true');
-
-                if( obj.device.gamepad.stickDeadZone )
-                    this.stickDeadZone = obj.device.gamepad.stickDeadZone;
             }
 
             if( obj.device.touch )
@@ -218,9 +215,6 @@ class Settings
             
             if( obj.game.id )
                 this.gameId = obj.game.id;
-
-            if( obj.game.version )
-                this.gameVersion = obj.game.version;
         }
 
         // Calculate the ratios

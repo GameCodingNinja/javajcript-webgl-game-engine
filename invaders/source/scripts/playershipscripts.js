@@ -158,7 +158,7 @@ class PlayerShip_Die
 {
     constructor( sprite )
     {
-        this.easingY = new easing.valueTo;
+        this.easingY = new easing.ValueTo;
         
         // Continues the init
         this.recycle( sprite );

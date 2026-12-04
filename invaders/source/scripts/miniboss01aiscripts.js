@@ -32,7 +32,7 @@ class AI_MiniBoss01_Descend extends aiNode
         this.data = headNode.data;
         this.sprite = sprite;
         this.state = defs.EAIS_INIT;
-        this.easingY = new easing.valueTo;
+        this.easingY = new easing.ValueTo;
     }
 
     // 
@@ -105,8 +105,8 @@ class AI_MiniBoss01_Seek_and_Destroy extends aiNode
         this.data = headNode.data;
         this.sprite = sprite;
         this.state = defs.EAIS_INIT;
-        this.easingX = new easing.valueTo;
-        this.easingY = new easing.valueTo;
+        this.easingX = new easing.ValueTo;
+        this.easingY = new easing.ValueTo;
     }
 
     // 

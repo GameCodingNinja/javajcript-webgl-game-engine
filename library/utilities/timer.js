@@ -10,8 +10,8 @@ export class Timer
 {
     constructor( interval = 0, startExpired = false )
     {
-        // Expired time
-        this.expiredTime = false;
+        // Time (ms) counted toward the interval
+        this.expiredTime = 0;
 
         // time interval
         this.timeInterval = interval;
@@ -64,7 +64,7 @@ export class Timer
     //
     reset( interval = null )
     {
-        if( interval )
+        if( interval !== null )
             this.timeInterval = interval;
 
         this.expiredTime = 0;
@@ -98,17 +98,17 @@ export class Timer
         if( this.disabled )
             return this.disableValue;
 
-        this._result = false;
+        let result = false;
 
         if( !this.isPaused )
         {
-            this._currentTime = performance.now();
-            this.expiredTime += this._currentTime - this.lastTime;
-            this.lastTime = this._currentTime;
+            let currentTime = performance.now();
+            this.expiredTime += currentTime - this.lastTime;
+            this.lastTime = currentTime;
 
             if( this.expiredTime > this.timeInterval )
             {
-                this._result = true;
+                result = true;
 
                 if( resetOnExpire )
                     this.reset();
@@ -118,7 +118,7 @@ export class Timer
             }
         }
 
-        return this._result;
+        return result;
     }
 
     //
@@ -126,9 +126,9 @@ export class Timer
     //
     getElapsedTime()
     {
-        this._currentTime = performance.now();
-        this.expiredTime += this._currentTime - this.lastTime;
-        this.lastTime = this._currentTime;
+        let currentTime = performance.now();
+        this.expiredTime += currentTime - this.lastTime;
+        this.lastTime = currentTime;
 
         if( this.expiredTime > this.timeInterval )
             return this.timeInterval;

@@ -46,7 +46,7 @@ export class BitMask
     }
     
     // 
-    //  DESC: Check if all of the parameters are set
+    //  DESC: Check if no parameters are set
     //
     isEmpty()
     {
@@ -85,6 +85,3 @@ export class BitMask
         return this.bitmask & ~args;
     }
 }
-    
-
-

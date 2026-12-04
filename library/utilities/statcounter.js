@@ -1,7 +1,7 @@
 
 // 
 //  FILE NAME: statcounter.js
-//  DESC:      high resolution timer class
+//  DESC:      Per-second stats (fps, visual and physics object counts), logged when settings.stats is on
 //
 
 "use strict";

@@ -265,9 +265,9 @@ export class Level1State extends CommonState
         this.playerLevel = 1;
 
         // Player/camera movement
-        this.easingX = new easing.valueTo;
-        this.easingY = new easing.valueTo;
-        this.cameraEasingX = new easing.valueTo;
+        this.easingX = new easing.ValueTo;
+        this.easingY = new easing.ValueTo;
+        this.cameraEasingX = new easing.ValueTo;
         
         // Reset the elapsed time before entering the render loop
         highResTimer.calcElapsedTime();

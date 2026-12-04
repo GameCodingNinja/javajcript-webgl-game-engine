@@ -256,7 +256,7 @@ class AI_Boss00_Descend extends AI_Boss00_base
         super( nodeData, headNode, sprite );
 
         this.state = defs.EAIS_INIT;
-        this.easingY = new easing.valueTo;
+        this.easingY = new easing.ValueTo;
     }
 
     // 
@@ -357,7 +357,7 @@ class AI_Boss00_PickAndMoveToBuilding extends AI_Boss00_base
     {
         super( nodeData, headNode, sprite );
 
-        this.easingX = new easing.valueTo;
+        this.easingX = new easing.ValueTo;
     }
 
     // 
@@ -503,7 +503,7 @@ class AI_Boss00_GrowBeam extends AI_Boss00_base
     {
         super( nodeData, headNode, sprite );
 
-        this.beamEasing = new easing.valueTo;
+        this.beamEasing = new easing.ValueTo;
     }
 
     // 
@@ -662,7 +662,7 @@ class AI_Boss00_RetractBeam extends AI_Boss00_base
     {
         super( nodeData, headNode, sprite );
 
-        this.beamEasing = new easing.valueTo;
+        this.beamEasing = new easing.ValueTo;
     }
 
     // 

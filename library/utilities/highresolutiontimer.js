@@ -26,14 +26,17 @@ class HighResTimer
         // Last recorded time
         this.lastTime = performance.now();
 
-        // Timer time
-        this.timer;
+        // Start time of the simple timer (timerStart()/timerStop())
+        this.timer = 0;
 
-        // The amount of time that has elapsed between frames
-        this.elapsedTime;
+        // The amount of time (ms) that has elapsed between frames
+        this.elapsedTime = 0;
 
         // The frames per second
-        this.fps;
+        this.fps = 0;
+
+        // Time scale factor for frame-rate-independent movement (elapsedTime / targetFrameTime)
+        this.timeScale = 1;
 
         // Calibrated target frame time (ms) - measured from the display refresh rate
         // Defaults to 60fps until calibration completes
@@ -70,10 +73,10 @@ class HighResTimer
     calcElapsedTime()
     {
         // Get the current performance time
-        this._time = performance.now();
+        let time = performance.now();
 
         // Set the elapsed time
-        this.elapsedTime = this._time - this.lastTime;
+        this.elapsedTime = time - this.lastTime;
 
         // Catch any hickups - cap to about 10 fps
         // Elapsed time is not expected to get this 
@@ -92,7 +95,7 @@ class HighResTimer
         this.timeScale = this.elapsedTime * this._inverseTargetFrameTime;
 
         // Reset the last time
-        this.lastTime = this._time;
+        this.lastTime = time;
 
         // Calibrate the target frame time from the first N frames
         if( this._calibSamples < this._calibCount )
@@ -102,10 +105,10 @@ class HighResTimer
 
             if( this._calibSamples === this._calibCount )
             {
-                this._calibAvg = this._calibTotal / this._calibCount;
-                this.targetFrameTime = this._snapToRefreshRate( this._calibAvg );
+                let calibAvg = this._calibTotal / this._calibCount;
+                this.targetFrameTime = this._snapToRefreshRate( calibAvg );
                 this._inverseTargetFrameTime = 1.0 / this.targetFrameTime;
-                console.debug( `Display frame time calibrated: ${this._calibAvg.toFixed(2)}ms -> snapped to ${this.targetFrameTime.toFixed(3)}ms (${Math.round(1000 / this.targetFrameTime)}Hz)` );
+                console.debug( `Display frame time calibrated: ${calibAvg.toFixed(2)}ms -> snapped to ${this.targetFrameTime.toFixed(3)}ms (${Math.round(1000 / this.targetFrameTime)}Hz)` );
             }
         }
     }
@@ -115,22 +118,20 @@ class HighResTimer
     //
     _snapToRefreshRate( measuredMs )
     {
-        // Known hardware refresh rates (Hz) and their frame times (ms)
-        // 60, 75, 90, 100, 120, 144, 165, 240, 360
-        this._bestDiff = Infinity;
-        this._bestTime = measuredMs;
+        let bestDiff = Infinity;
+        let bestTime = measuredMs;
 
-        for( let si = 0; si < KNOWN_FRAME_TIMES.length; ++si )
+        for( let i = 0; i < KNOWN_FRAME_TIMES.length; ++i )
         {
-            this._diff = Math.abs( measuredMs - KNOWN_FRAME_TIMES[si] );
-            if( this._diff < this._bestDiff )
+            let diff = Math.abs( measuredMs - KNOWN_FRAME_TIMES[i] );
+            if( diff < bestDiff )
             {
-                this._bestDiff = this._diff;
-                this._bestTime = KNOWN_FRAME_TIMES[si];
+                bestDiff = diff;
+                bestTime = KNOWN_FRAME_TIMES[i];
             }
         }
 
-        return this._bestTime;
+        return bestTime;
     }
 }
 

@@ -64,7 +64,7 @@ class MiniBoss01Ship_Die
 {
     constructor( sprite )
     {
-        this.easingY = new easing.valueTo;
+        this.easingY = new easing.ValueTo;
 
         // Enemy strategy
         this.enemyStrategy = strategyManager.get('_enemy_');

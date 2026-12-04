@@ -13,32 +13,38 @@ class LocalStorage
 {
     constructor()
     {
-        this.buffer = null;
+        this.buffer = {};
+
+        // The platform storage key (game name and id), set by init()
+        this.key = '';
     }
 
     // 
     //  DESC: Init the storage from the platform's saved data (browser localStorage, CrazyGames or YouTube)
-    //        Call after platform.init()
+    //        Call after platform.init(). Saved data that can't be read starts over empty (and is replaced
+    //        by the next save) instead of blocking every save.
     //
     init()
     {
+        this.key = `${settings.gameName}_${settings.gameId}`;
+        this.buffer = {};
+
         try
         {
-            this.buffer = platform.loadData( `${settings.gameName}_${settings.gameId}` );
-
-            // Check for an empty string then data has never been saved
-            if (this.buffer)
+            // An empty string or null: data has never been saved
+            let data = platform.loadData( this.key );
+            if( data )
             {
-                this.buffer = JSON.parse( this.buffer );
-            }
-            else
-            {
-                this.buffer = {};
+                let buffer = JSON.parse( data );
+                if( (buffer !== null) && (typeof buffer === 'object') && !Array.isArray( buffer ) )
+                    this.buffer = buffer;
+                else
+                    console.warn( `Local storage: saved data isn't an object, starting over (${this.key})` );
             }
         }
         catch (e)
         {
-            console.error( `Local storage error: ${e}` );
+            console.error( `Local storage error, starting over (${this.key}): ${e}` );
         }
     }
 
@@ -47,15 +53,8 @@ class LocalStorage
     //
     set( key, value )
     {
-        try
-        {
-            this.buffer[key] = value;
-            platform.saveData( `${settings.gameName}_${settings.gameId}`, JSON.stringify(this.buffer) );
-        }
-        catch (e)
-        {
-            console.error( `Local storage set error: ${e}` );
-        }
+        this.buffer[key] = value;
+        this.save();
     }
 
     // 
@@ -63,14 +62,7 @@ class LocalStorage
     //
     get( key )
     {
-        try
-        {
-            return this.buffer[key];
-        }
-        catch (e)
-        {
-            console.error( `Local storage get error: ${e}` );
-        }
+        return this.buffer[key];
     }
 
     // 
@@ -78,30 +70,39 @@ class LocalStorage
     //
     free( key )
     {
-        try
-        {
-            delete this.buffer[key];
-            platform.saveData( `${settings.gameName}_${settings.gameId}`, JSON.stringify(this.buffer) );
-        }
-        catch (e)
-        {
-            console.error( `Local storage free error: ${e}` );
-        }
+        delete this.buffer[key];
+        this.save();
     }
 
     // 
-    //  DESC: Free the data from the storage object
+    //  DESC: Free all the data from the storage object
     //
     clear()
     {
+        this.buffer = {};
+
         try
         {
-            this.buffer = {};
-            platform.clearData( `${settings.gameName}_${settings.gameId}` );
+            platform.clearData( this.key );
         }
         catch (e)
         {
             console.error( `Local storage clear error: ${e}` );
+        }
+    }
+
+    // 
+    //  DESC: Write the storage object to the platform's storage (it can throw, ex: storage full)
+    //
+    save()
+    {
+        try
+        {
+            platform.saveData( this.key, JSON.stringify(this.buffer) );
+        }
+        catch (e)
+        {
+            console.error( `Local storage save error: ${e}` );
         }
     }
 }

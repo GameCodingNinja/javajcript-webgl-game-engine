@@ -14,12 +14,6 @@ import { signalManager } from '../managers/signalmanager';
 var gCacheBustNo = (document.currentScript && document.currentScript.src &&
     new URL( document.currentScript.src ).searchParams.get( 'version' )) || Math.random();
 
-// Globals used in functions to avoid garbage collection
-var gLen;
-var gI;
-var gReturn;
-var gKey;
-var gValue;
 var gDOMParser = new DOMParser();
 
 // 
@@ -79,20 +73,26 @@ export function downloadFile( fileType, filePath )
                             // This need to be called before the "resolve" is
                             signalManager.broadcast_loadComplete();
 
-                            if( fileType === 'xml' && this.responseXML )
-                                resolve(this.responseXML.childNodes[0]);
-
+                            // The root element (documentElement, not childNodes[0], which can be a comment).
+                            // A document that isn't well-formed XML comes back as null.
+                            if( fileType === 'xml' )
+                            {
+                                if( this.responseXML && this.responseXML.documentElement )
+                                    resolve(this.responseXML.documentElement);
+                                else
+                                    reject( Error(`XML parse error, the file isn't well-formed XML (${filePath})!`) );
+                            }
                             else if( fileType === 'json' && this.responseText )
                                 resolve(JSON.parse(this.responseText));
 
                             else if( fileType === 'txt' && this.responseText )
                                 resolve(this.responseText);
 
-                            else if( fileType === 'binary' && this.response )
+                            else if( fileType === 'binary' && this.response && this.response.byteLength > 0 )
                                 resolve(this.response);
                                 
                             else
-                                reject( Error(`Error Loading (${filePath}), file type (${fileType}) not defined!`) );
+                                reject( Error(`Empty file (${filePath})!`) );
                         }
                         else
                         {
@@ -163,37 +163,32 @@ export function randomArbitrary( min, max )
 }
 
 // 
-//  DESC: Shuffle array
+//  DESC: Shuffle the array in place (Fisher-Yates). noRepeat: the new first element isn't the old last one,
+//        for a list that's played through and shuffled again (ex: a random playlist doesn't play the same
+//        sound twice in a row across a shuffle; with 2 elements that keeps them alternating).
 //
-export function shuffle( array )
+export function shuffle( array, noRepeat = false )
 {
-    if( array.length > 2 )
+    let len = array.length;
+    if( len < 2 )
+        return;
+
+    let oldLastElement = array[len - 1];
+
+    for( let i = len - 1; i > 0; --i )
     {
-        let currentIndex = array.length, temp, randomIndex;
+        let j = Math.floor( Math.random() * (i + 1) );
+        let temp = array[i];
+        array[i] = array[j];
+        array[j] = temp;
+    }
 
-        // Get the last sound that was just played
-        let oldLastElement = array[array.length-1];
-
-        // While there remain elements to shuffle...
-        while (0 !== currentIndex)
-        {
-            // Pick a remaining element...
-            randomIndex = Math.floor( Math.random() * currentIndex );
-            currentIndex -= 1;
-
-            // And swap it with the current element.
-            temp = array[currentIndex];
-            array[currentIndex] = array[randomIndex];
-            array[randomIndex] = temp;
-        }
-        
-        // Make sure the new first element is not the old last one.
-        if( oldLastElement === array[0] )
-        {
-            randomIndex = Math.trunc(array.length / 2);
-            array[0] = array[randomIndex];
-            array[randomIndex] = oldLastElement;
-        }
+    // Make sure the new first element is not the old last one (swap it with a random other one)
+    if( noRepeat && (oldLastElement === array[0]) )
+    {
+        let j = 1 + Math.floor( Math.random() * (len - 1) );
+        array[0] = array[j];
+        array[j] = oldLastElement;
     }
 }
 
@@ -210,12 +205,11 @@ export function stringLoadXML( stringData )
 //
 export function getKey(map, searchValue)
 {
-    // Handled this way to avoid garbage collection when looping a map
-    for (gKey of map.keys())
+    // Keys and get() rather than entries, which builds a [key, value] array per element
+    for( const key of map.keys() )
     {
-        gValue = map.get(gKey);
-        if( gValue === searchValue )
-            return gKey;
+        if( map.get( key ) === searchValue )
+            return key;
     }
 
     return undefined;
@@ -267,15 +261,15 @@ export function wrapDelta(delta, span)
 //
 export function removeAt(array, index)
 {
-    gLen = array.length;
-    gReturn = array[index];
+    let len = array.length;
+    let value = array[index];
 
-    for( gI = index + 1; gI < gLen; ++gI )
-        array[gI - 1] = array[gI];
+    for( let i = index + 1; i < len; ++i )
+        array[i - 1] = array[i];
 
-    array.length = gLen - 1;
+    array.length = len - 1;
 
-    return gReturn;
+    return value;
 }
 
 // 
@@ -283,9 +277,9 @@ export function removeAt(array, index)
 //
 export function indexOf(array, obj)
 {
-    for( gI = 0; gI < array.length; ++gI )
-        if( array[gI] === obj )
-            return gI;
+    for( let i = 0; i < array.length; ++i )
+        if( array[i] === obj )
+            return i;
 
     return -1;
 }

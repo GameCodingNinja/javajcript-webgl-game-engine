@@ -173,7 +173,7 @@ class AI_Wreck00_Descend extends AI_Wreck00_base
         super( nodeData, headNode, sprite );
 
         this.state = defs.EAIS_INIT;
-        this.easingY = new easing.valueTo;
+        this.easingY = new easing.ValueTo;
     }
 
     // 
@@ -243,8 +243,8 @@ class AI_Wreck00_Roam extends AI_Wreck00_base
     {
         super( nodeData, headNode, sprite );
 
-        this.easingX = new easing.valueTo;
-        this.easingY = new easing.valueTo;
+        this.easingX = new easing.ValueTo;
+        this.easingY = new easing.ValueTo;
     }
 
     // 
@@ -466,7 +466,7 @@ class AI_Wreck00_DescendToBuilding extends AI_Wreck00_base
     {
         super( nodeData, headNode, sprite );
 
-        this.easingY = new easing.valueTo;
+        this.easingY = new easing.ValueTo;
     }
 
     // 

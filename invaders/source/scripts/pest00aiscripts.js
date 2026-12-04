@@ -335,7 +335,7 @@ class AI_Pest00_Descend extends AI_Pest00_base
     {
         super( nodeData, headNode, sprite );
 
-        this.easingY = new easing.valueTo;
+        this.easingY = new easing.ValueTo;
     }
 
     // 
@@ -811,7 +811,7 @@ class AI_Pest00_SpinControl extends AI_Pest00_base
     {
         super( nodeData, headNode, sprite );
 
-        this.spinStopEasing = new easing.valueTo;
+        this.spinStopEasing = new easing.ValueTo;
     }
 
     // 

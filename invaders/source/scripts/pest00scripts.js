@@ -156,7 +156,7 @@ class Pest00Ship_Die
 {
     constructor( sprite, projectileSprite )
     {
-        this.easingY = new easing.valueTo;
+        this.easingY = new easing.ValueTo;
 
         // Get the enemy strategy to recycle the enemy
         this.enemyStrategy = strategyManager.get('_enemy_');

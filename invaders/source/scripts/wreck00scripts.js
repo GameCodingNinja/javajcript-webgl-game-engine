@@ -146,7 +146,7 @@ class Wreck00Ship_Die
 {
     constructor( sprite, projectileSprite )
     {
-        this.easingY = new easing.valueTo;
+        this.easingY = new easing.ValueTo;
 
         // Get the enemy strategy to create the explosion animation
         this.enemyStrategy = strategyManager.get('_enemy_');

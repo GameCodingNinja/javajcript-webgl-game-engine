@@ -255,7 +255,7 @@ class Boss00Ship_Die
 {
     constructor( sprite )
     {
-        this.easingY = new easing.valueTo;
+        this.easingY = new easing.ValueTo;
 
         // Get the enemy strategy to recycle the boss
         this.enemyStrategy = strategyManager.get('_enemy_');

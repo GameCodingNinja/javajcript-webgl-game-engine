@@ -9,7 +9,6 @@
 const NO_ROT = 0;
 const ROT_Z  = 1;
 const ROT_Y  = 2;
-const ROT_X  = 4;
 
 // Global temp matrix to be reused so that an object
 // specific one doesn't have to be created each time
@@ -81,7 +80,7 @@ export class Matrix
     //
     rotate( point )
     {
-        this._flags = NO_ROT;
+        let flags = NO_ROT;
         
         // init the rotation matrix
         this.initIdentityMatrix( gTempMatrix );
@@ -89,23 +88,20 @@ export class Matrix
         // Apply Z rotation
         if( !point.isZEmpty() )
         {
-            this.rotateZRad( gTempMatrix, point.z, this._flags );
-            this._flags |= ROT_Z;
+            this.rotateZRad( gTempMatrix, point.z );
+            flags |= ROT_Z;
         }
 
         // Apply Y rotation
         if( !point.isYEmpty() )
         {
-            this.rotateYRad( gTempMatrix, point.y, this._flags );
-            this._flags |= ROT_Y;
+            this.rotateYRad( gTempMatrix, point.y, flags );
+            flags |= ROT_Y;
         }
 
         // Apply X rotation
         if( !point.isXEmpty() )
-        {
-            this.rotateXRad( gTempMatrix, point.x, this._flags );
-            this._flags |= ROT_X;
-        }
+            this.rotateXRad( gTempMatrix, point.x, flags );
 
         // Merg the rotation into the master matrix
         this.mergeMatrix( gTempMatrix );
@@ -116,13 +112,13 @@ export class Matrix
     //
     rotateZRad( dest, value )
     {
-        this._cos = Math.cos(value);
-        this._sin = Math.sin(value);
+        let cos = Math.cos(value);
+        let sin = Math.sin(value);
 
-        dest[0] = this._cos;
-        dest[1] = this._sin;
-        dest[4] = -this._sin;
-        dest[5] = this._cos;
+        dest[0] = cos;
+        dest[1] = sin;
+        dest[4] = -sin;
+        dest[5] = cos;
     }
  
     //
@@ -130,31 +126,31 @@ export class Matrix
     //
     rotateYRad( dest, value, rotFlags )
     {
-        this._cos = Math.cos(value);
-        this._sin = Math.sin(value);
+        let cos = Math.cos(value);
+        let sin = Math.sin(value);
 
         switch( rotFlags )
         {
             case ROT_Z:
             {
-                this._tmp0 = dest[0] * this._cos;
-                this._tmp1 = dest[1] * this._cos;
-                this._tmp8 = dest[0] * this._sin;
-                this._tmp9 = dest[1] * this._sin;
-                dest[0] = this._tmp0;
-                dest[1] = this._tmp1;
-                dest[2] = -this._sin;
-                dest[8] = this._tmp8;
-                dest[9] = this._tmp9;
-                dest[10] = this._cos;
+                let tmp0 = dest[0] * cos;
+                let tmp1 = dest[1] * cos;
+                let tmp8 = dest[0] * sin;
+                let tmp9 = dest[1] * sin;
+                dest[0] = tmp0;
+                dest[1] = tmp1;
+                dest[2] = -sin;
+                dest[8] = tmp8;
+                dest[9] = tmp9;
+                dest[10] = cos;
                 break;
             }
             case NO_ROT:
             {
-                dest[0]  =  this._cos;
-                dest[2]  = -this._sin;
-                dest[8]  =  this._sin;
-                dest[10] =  this._cos;
+                dest[0]  =  cos;
+                dest[2]  = -sin;
+                dest[8]  =  sin;
+                dest[10] =  cos;
                 break;
             }
         }
@@ -165,64 +161,64 @@ export class Matrix
     //
     rotateXRad( dest, value, rotFlags )
     {
-        this._cos = Math.cos(value);
-        this._sin = Math.sin(value);
+        let cos = Math.cos(value);
+        let sin = Math.sin(value);
 
         switch( rotFlags )
         {
             case ROT_Z:
             {
-                this._tmp4 = dest[4] * this._cos;
-                this._tmp5 = dest[5] * this._cos;
-                this._tmp8 = dest[4] * -this._sin;
-                this._tmp9 = dest[5] * -this._sin;
-                dest[4] =  this._tmp4;
-                dest[5] =  this._tmp5;
-                dest[6] =  this._sin;
-                dest[8] =  this._tmp8;
-                dest[9] =  this._tmp9;
-                dest[10] = this._cos;
+                let tmp4 = dest[4] * cos;
+                let tmp5 = dest[5] * cos;
+                let tmp8 = dest[4] * -sin;
+                let tmp9 = dest[5] * -sin;
+                dest[4] =  tmp4;
+                dest[5] =  tmp5;
+                dest[6] =  sin;
+                dest[8] =  tmp8;
+                dest[9] =  tmp9;
+                dest[10] = cos;
                 break;
             }
 
             case ROT_Y:
             {
-                this._tmp4 = dest[8] * this._sin;
-                this._tmp6 = dest[10] * this._sin;
-                this._tmp8 = dest[8] * this._cos;
-                this._tmp10 = dest[10] * this._cos;
-                dest[4] =  this._tmp4;
-                dest[5] =  this._cos;
-                dest[6] =  this._tmp6;
-                dest[8] =  this._tmp8;
-                dest[9] = -this._sin;
-                dest[10] = this._tmp10;
+                let tmp4 = dest[8] * sin;
+                let tmp6 = dest[10] * sin;
+                let tmp8 = dest[8] * cos;
+                let tmp10 = dest[10] * cos;
+                dest[4] =  tmp4;
+                dest[5] =  cos;
+                dest[6] =  tmp6;
+                dest[8] =  tmp8;
+                dest[9] = -sin;
+                dest[10] = tmp10;
                 break;
             }
 
             case ROT_Z | ROT_Y:
             {
-                this._tmp4 = ( dest[4] * this._cos ) + ( dest[8] * this._sin );
-                this._tmp5 = ( dest[5] * this._cos ) + ( dest[9] * this._sin );
-                this._tmp6 = dest[10] * this._sin;
-                this._tmp8 = ( dest[4] * -this._sin ) + ( dest[8] * this._cos );
-                this._tmp9 = ( dest[5] * -this._sin ) + ( dest[9] * this._cos );
-                this._tmp10 = dest[10] * this._cos;
-                dest[4] =  this._tmp4;
-                dest[5] =  this._tmp5;
-                dest[6] =  this._tmp6;
-                dest[8] =  this._tmp8;
-                dest[9] =  this._tmp9;
-                dest[10] = this._tmp10;
+                let tmp4 = ( dest[4] * cos ) + ( dest[8] * sin );
+                let tmp5 = ( dest[5] * cos ) + ( dest[9] * sin );
+                let tmp6 = dest[10] * sin;
+                let tmp8 = ( dest[4] * -sin ) + ( dest[8] * cos );
+                let tmp9 = ( dest[5] * -sin ) + ( dest[9] * cos );
+                let tmp10 = dest[10] * cos;
+                dest[4] =  tmp4;
+                dest[5] =  tmp5;
+                dest[6] =  tmp6;
+                dest[8] =  tmp8;
+                dest[9] =  tmp9;
+                dest[10] = tmp10;
                 break;
             }
 
             case NO_ROT:
             {
-                dest[5]  =  this._cos;
-                dest[6]  =  this._sin;
-                dest[9]  = -this._sin;
-                dest[10] =  this._cos;
+                dest[5]  =  cos;
+                dest[6]  =  sin;
+                dest[9]  = -sin;
+                dest[10] =  cos;
                 break;
             }
         }
@@ -316,18 +312,16 @@ export class Matrix
     
     setScaleFromSize( size )
     {
-        // Initialize scaling matrix:
+        // Initialize scaling matrix (z unchanged):
         this.matrix[0]  *= size.w;
         this.matrix[5]  *= size.h;
-        this.matrix[10] *= 1.0;
     }
     
     setScaleFromValue( scale )
     {
-        // Initialize scaling matrix:
+        // Initialize scaling matrix (z unchanged):
         this.matrix[0]  *= scale;
         this.matrix[5]  *= scale;
-        this.matrix[10] *= 1.0;
     }
     
     //
@@ -395,11 +389,11 @@ export class Matrix
         //  0        0        zf/(zn-zf)        -1
         //  0        0        zn*zf/(zn-zf)      0
 
-        this._yScale = 1 / Math.tan(fovy/2);
-        this._xScale = this._yScale / aspect;
+        let yScale = 1 / Math.tan(fovy/2);
+        let xScale = yScale / aspect;
 
-        this.matrix[0] = this._xScale;
-        this.matrix[5] = this._yScale;
+        this.matrix[0] = xScale;
+        this.matrix[5] = yScale;
         this.matrix[10] = zf / (zn-zf);
         this.matrix[11] = -1;
         this.matrix[14] = zn * zf / (zn-zf);
@@ -430,7 +424,7 @@ export class Matrix
     }
 
     //
-    //  DESC: Inverse the Z 
+    //  DESC: Multiply the upper 3x3 (rotation) part by the matrix; the rest becomes identity
     //
     multiply3x3( matrix )
     {
