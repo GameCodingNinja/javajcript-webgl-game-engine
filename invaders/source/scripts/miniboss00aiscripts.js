@@ -221,9 +221,6 @@ class AI_MiniBoss00_DropMines extends aiNode
     {
         let targetY;
 
-        if( highResTimer.elapsedTime <= 0 )
-            return this.state;
-
         // Track the player ship's vertical speed (px/s, smoothed)
         this._playerShipSprite = this.data.playerShipSprite;
 

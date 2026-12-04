@@ -81,7 +81,7 @@ export class ScriptComponent
         if( !this.scriptFactoryMap.has(key) )
         {
             // This allocates the script info to the map
-            this.scriptFactoryMap.set( key, new ScriptPrepareFunc(funcName, prepareOnInit, forceUpdate, ai) );
+            this.scriptFactoryMap.set( key, new ScriptPrepareFunc(funcName, forceUpdate, ai) );
 
             if( prepareOnInit )
                 this.prepareOnInitAry.push( key );

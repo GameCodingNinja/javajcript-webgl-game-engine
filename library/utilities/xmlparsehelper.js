@@ -167,9 +167,6 @@ export function loadColor( xmlNode, currentColor = null )
         attr = colorNode.getAttribute('a');
         if( attr )
             color.a = Number(attr);
-
-        // Convert if in RGBA format
-        color.convert();
     }
 
     return color;

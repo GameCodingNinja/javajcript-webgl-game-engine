@@ -2465,41 +2465,6 @@ export class Level1State extends GameState
         }
     }
 
-    // 
-    //  DESC: Clean up after this state ends
-    //
-    cleanUp()
-    {
-        // Can also delete individual strategies
-        strategyManager.clear();
-
-        // Clear out any loaded AI
-        aiManager.clear();
-
-        // Clear out any AI data dictionaries (the AI groups went with the AI)
-        aidata.clearAIData();
-        
-        objectDataManager.freeGroup( ['(level_1)'] );
-
-        // Disconnect to the collision signal
-        signalManager.clear_collisionSignal();
-
-        soundManager.freeGroup( '(level_1)' );
-
-        // Do a delayed stop on all the music except the ambient
-        for( let i = 0; i < this.musicAry.length; ++i )
-        {
-            let gsnd = this.musicAry[i];
-            scriptSingleton.prepare( 'delayed_execution', 500, null, () => gsnd.stop() );
-        }
-
-        let bsnd = soundManager.getSound( '(music)', 'LOOP_City-Showdown' );
-        scriptSingleton.prepare( 'delayed_execution', 500, null, () => bsnd.stop() );
-
-        soundManager.setChannelSound( 'music', null );
-        soundManager.clearChannelMemory( 'music' );
-    }
-
     //
     //  DESC: For Mobile: Left-side per-frame touch callback - continuous Y position tracking
     //
@@ -2559,7 +2524,7 @@ export class Level1State extends GameState
             for( let ti = 0; ti < eventManager.touchPool.length; ++ti )
             {
                 this._slot = eventManager.touchPool[ti];
-                if( this._slot.id !== -1 && !this._slot.ended && this._slot.side === 'right' )
+                if( this._slot.id !== -1 && this._slot.side === 'right' )
                     ++rightTouchCount;
             }
 

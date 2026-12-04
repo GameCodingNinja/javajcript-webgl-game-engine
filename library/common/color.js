@@ -105,24 +105,6 @@ export class Color
     get a() { return this.data[3]; }
     
     // 
-    //  DESC: Convert from integer to decimal
-    //
-    convert()
-    {
-        if( this.r > 1.5 )
-            this.r *= defs.RGB_TO_DEC;
-
-        if( this.g > 1.5 )
-            this.g *= defs.RGB_TO_DEC;
-
-        if( this.b > 1.5 )
-            this.b *= defs.RGB_TO_DEC;
-
-        if( this.a > 1.5 )
-            this.a *= defs.RGB_TO_DEC;
-    }
-    
-    // 
     //  DESC: HSV transformation
     //  
     //  param: type hue - hue shift (in degrees)

@@ -161,8 +161,6 @@ class AI_MiniBoss01_Seek_and_Destroy extends aiNode
 
             if(this.sprite.alive)
                 this.sprite.setPosXYZ( this.sprite.pos.x, this.easingY.getValue() );
-            else
-                this.sprite.setPosXYZ( this.sprite.pos.x, this.sprite.pos.y );
 
             // Loop the player strategy and camera
             if( this.sprite.pos.x < -(gameDefs.GAMEPLAY_LOOPING_WRAP_DIST + 50) )

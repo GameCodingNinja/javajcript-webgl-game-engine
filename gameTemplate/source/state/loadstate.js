@@ -28,6 +28,15 @@ import loadScreenStrategyLoader from 'raw-loader!../../data/objects/strategy/sta
 
 const MIN_LOAD_TIME = 1000;
 
+//
+//  DESC: Show a load error on the page instead of a black screen
+//
+function showLoadError( error )
+{
+    console.error( error );
+    platform.showPageMessage( `The game couldn't load: ${error.message}` );
+}
+
 export class LoadState extends GameState
 {
     constructor( stateMessage, gameLoopCallback )
@@ -73,7 +82,10 @@ export class LoadState extends GameState
             })
 
             // Last thing to do is call the preload complete function
-            .then(() => this.preloadComplete() );
+            .then(() => this.preloadComplete() )
+
+            // Show why instead of a black screen (ex: a load-time data check)
+            .catch( (error) => showLoadError( error ) );
     }
     
     // 
@@ -191,7 +203,10 @@ export class LoadState extends GameState
             .then(() => {return new Promise(resolve => setTimeout(resolve, 500))})
 
             // Last thing to do is to dispatch the event that the load is complete
-            .then( () => eventManager.dispatchEvent( stateDefs.ESE_ASSET_LOAD_COMPLETE ) );
+            .then( () => eventManager.dispatchEvent( stateDefs.ESE_ASSET_LOAD_COMPLETE ) )
+
+            // Show why instead of a black screen (ex: a load-time data check)
+            .catch( (error) => showLoadError( error ) );
     }
     
     // 

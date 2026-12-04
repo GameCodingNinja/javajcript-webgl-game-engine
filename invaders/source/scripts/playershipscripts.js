@@ -15,9 +15,9 @@ import { soundManager } from '../../../library/sound/soundmanager';
 import * as utilScripts from './utilityscripts';
 import * as easing from '../../../library/utilities/easingfunc';
 import * as stateDefs from '../state/statedefs';
+import * as gameDefs from '../state/gamedefs';
 
-const GAMEPLAY_LOOPING_WRAP_DIST = 5600,
-      PLAYER_SHOT_SWEEP_STEP = 10,     // px. The shot's collision is checked along its move each frame in steps of at most this
+const PLAYER_SHOT_SWEEP_STEP = 10,     // px. The shot's collision is checked along its move each frame in steps of at most this
       PLAYER_SHOT_WRAP_CHECK = 500;    // px. Within this of the wrap point the shot also checks the enemies across it (more than the boss's radius, about 389, plus the shot)
 
 //
@@ -129,16 +129,16 @@ class PlayerShip_ShootLazer
             // Do wrapparound collision detection: near either side of the wrap point, also check the enemies across it.
             // The same distance on both sides (the left side used to check only past -(WRAP + 100), so shots near the
             // left edge passed through enemies just across the wrap point).
-            if( this.sprite.pos.x < -(GAMEPLAY_LOOPING_WRAP_DIST - PLAYER_SHOT_WRAP_CHECK) )
+            if( this.sprite.pos.x < -(gameDefs.GAMEPLAY_LOOPING_WRAP_DIST - PLAYER_SHOT_WRAP_CHECK) )
             {
                 // Set the transpos just for the wraparound collision check that will be overwritten on the next translate
-                this.sprite.collisionComponent.offsetTransform( GAMEPLAY_LOOPING_WRAP_DIST * 2 );
+                this.sprite.collisionComponent.offsetTransform( gameDefs.GAMEPLAY_LOOPING_WRAP_DIST * 2 );
                 this.sprite.collisionComponent.sweepForCollision( this.enemyStrategy.nodeAry, moveX, 0, PLAYER_SHOT_SWEEP_STEP );
             }
-            else if( this.sprite.pos.x > (GAMEPLAY_LOOPING_WRAP_DIST - PLAYER_SHOT_WRAP_CHECK) )
+            else if( this.sprite.pos.x > (gameDefs.GAMEPLAY_LOOPING_WRAP_DIST - PLAYER_SHOT_WRAP_CHECK) )
             {
                 // Set the transpos just for the wraparound collision check that will be overwritten on the next translate
-                this.sprite.collisionComponent.offsetTransform( -(GAMEPLAY_LOOPING_WRAP_DIST * 2) );
+                this.sprite.collisionComponent.offsetTransform( -(gameDefs.GAMEPLAY_LOOPING_WRAP_DIST * 2) );
                 this.sprite.collisionComponent.sweepForCollision( this.enemyStrategy.nodeAry, moveX, 0, PLAYER_SHOT_SWEEP_STEP );
             }
 

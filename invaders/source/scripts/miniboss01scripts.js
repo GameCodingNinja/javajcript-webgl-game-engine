@@ -109,9 +109,6 @@ class MiniBoss01Ship_Die
 
         if( this.easingY.isFinished() )
         {
-            // Remove the AI script since the enemy is to die
-            this.sprite.scriptComponent.remove( 'AI_MiniBoss01' );
-
             soundManager.play( '(level_1)', 'mini_boss_01_crash' );
 
             // We are done with this sprite, queue it up to be recycled

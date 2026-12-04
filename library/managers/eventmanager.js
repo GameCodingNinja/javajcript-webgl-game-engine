@@ -69,6 +69,9 @@ class EventManager
 
         document.addEventListener('fullscreenchange', this.onFullScreenChange.bind(this) );
         document.addEventListener("visibilitychange", this.onVisibilityChange.bind(this) );
+
+        // An uncaught exception gives the mouse back (see onUncaughtError)
+        window.addEventListener( 'error', this.onUncaughtError.bind(this) );
         
         // Mouse move relative offset data types
         this.mouseAbsolutePos = new Point;
@@ -78,9 +81,6 @@ class EventManager
 
         // Dictionary for holding all the gamepads
         this.gamePadList = [];
-
-        // Store then initial backgroud color
-        this.backgroundColor = document.body.style.backgroundColor;
 
         // fullscreen change flag
         this.fullscreenChange = false;
@@ -149,6 +149,16 @@ class EventManager
     }
 
     //
+    //  DESC: An uncaught exception (it stops the game loop when it's thrown there): give the mouse back,
+    //        so the player isn't left with a hidden or locked cursor. If the game loop is still running,
+    //        its next setGameplayMouse( true ) hides the cursor again.
+    //
+    onUncaughtError()
+    {
+        this.setGameplayMouse( false );
+    }
+
+    //
     //  DESC: Lock the mouse to the canvas during gameplay (called on a mouse down on the canvas)
     //
     lockGameplayMouse()
@@ -195,7 +205,7 @@ class EventManager
             this.touchPool = [];
             for( let i = 0; i < MAX_TOUCH_POOL; ++i )
                 this.touchPool.push({ id: -1, startX: 0, startY: 0, currentX: 0, currentY: 0, startTime: 0, side: '',
-                    dpadLeft: false, dpadRight: false, dpadUp: false, dpadDown: false, ended: false });
+                    dpadLeft: false, dpadRight: false, dpadUp: false, dpadDown: false });
 
             // Reusable touch event queue
             this.touchEventIndex = 0;
@@ -619,7 +629,7 @@ class EventManager
             for( let ti = 0; ti < MAX_TOUCH_POOL; ++ti )
             {
                 this._slot = this.touchPool[ti];
-                if( this._slot.id === -1 || this._slot.ended )
+                if( this._slot.id === -1 )
                     continue;
 
                 // Process active left-side touches for d-pad
@@ -749,7 +759,6 @@ class EventManager
                 this._slot.dpadRight = false;
                 this._slot.dpadUp = false;
                 this._slot.dpadDown = false;
-                this._slot.ended = false;
             }
         }
     }

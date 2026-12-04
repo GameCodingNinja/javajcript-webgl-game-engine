@@ -60,7 +60,8 @@ export class Hold
 }
 
 //
-//  DESC: Script for playing the frames of an animation
+//  DESC: Script for playing the frames of an animation. A timer and a counter, not a generator,
+//        so starting it doesn't allocate during gameplay
 //
 export class PlayAnim
 {
@@ -72,7 +73,6 @@ export class PlayAnim
         this.fps = 0;
         this.counter = 0;
         this.loop = false;
-        this.iter = null;
     }
     
     // 
@@ -88,55 +88,42 @@ export class PlayAnim
         this.time = 1000.0 / this.fps;
         this.loop = loop;
         this.counter = 0;
-        this.iter = this.iteration();
-    }
-
-    // 
-    //  DESC: Iterate the logic
-    //
-    * iteration()
-    {
-        do
-        {
-            this.time -= highResTimer.elapsedTime;
-
-            if( this.time < 0 )
-            {
-                this.time = 1000.0 / this.fps;
-                this.counter++;
-                
-                if( this.counter < this.frameCount )
-                {
-                    this.sprite.setFrame( this.counter );
-                }
-                else
-                {
-                    if( this.loop )
-                    {
-                        this.counter = 0;
-                        this.sprite.setFrame( this.counter );
-                    }
-                    else
-                        break;
-                }
-            }
-
-            yield;
-        }
-        while(true)
     }
     
     // 
-    //  DESC: Execute the iteration
+    //  DESC: Play the next frame when its time is up. Returns true when a non-looping animation is done.
     //
     execute()
     {
-        return this.iter.next().done;
+        if( this.counter >= this.frameCount )
+            return true;
+
+        this.time -= highResTimer.elapsedTime;
+
+        if( this.time < 0 )
+        {
+            this.time = 1000.0 / this.fps;
+            this.counter++;
+
+            if( this.counter < this.frameCount )
+            {
+                this.sprite.setFrame( this.counter );
+            }
+            else if( this.loop )
+            {
+                this.counter = 0;
+                this.sprite.setFrame( this.counter );
+            }
+            else
+                return true;
+        }
+
+        return false;
     }
 }
 
 //
-//  DESC: Script for fading in the menu
+//  DESC: Fade a value to the final value in time. A timer, not a generator, so starting it doesn't allocate
 //
 export class FadeTo
 {
@@ -146,7 +133,6 @@ export class FadeTo
         this.final = 0;
         this.time = 0;
         this.inc = 0;
-        this.iter = null;
     }
 
     // 
@@ -158,42 +144,29 @@ export class FadeTo
         this.final = final;
         this.time = time;
         this.inc = (final - start) / time;
-        this.iter = this.iteration();
     }
 
     // 
-    //  DESC: Iterate the logic
-    //
-    * iteration()
-    {
-        do
-        {
-            this.time -= highResTimer.elapsedTime;
-
-            if( this.time < 0 )
-            {
-                this.value = this.final;
-                break;
-            }
-
-            this.value += (this.inc * highResTimer.elapsedTime);
-                
-            yield;
-        }
-        while( true );
-    }
-
-    // 
-    //  DESC: Execute the iteration
+    //  DESC: Step the value. Returns true when the time is up (the value is then the final value).
     //
     execute()
     {
-        return this.iter.next().done;
+        this.time -= highResTimer.elapsedTime;
+
+        if( this.time < 0 )
+        {
+            this.value = this.final;
+            return true;
+        }
+
+        this.value += (this.inc * highResTimer.elapsedTime);
+
+        return false;
     }
 }
 
 //
-//  DESC: Color to the final color in time
+//  DESC: Color to the final color in time. A timer, not a generator, so starting it doesn't allocate
 //
 export class ColorTo
 {
@@ -203,7 +176,6 @@ export class ColorTo
         this.inc = new Color;
         this.final = null;
         this.time = 0;
-        this.iter = null;
     }
     
     // 
@@ -217,39 +189,25 @@ export class ColorTo
         
         for( let i = 0; i < 4; ++i )
             this.inc.data[i] = (this.final.data[i] - this.value.data[i]) / this.time;
-
-        this.iter = this.iteration();
-    }
-
-    // 
-    //  DESC: Iterate the logic
-    //
-    * iteration()
-    {
-        do
-        {
-            this.time -= highResTimer.elapsedTime;
-
-            if( this.time < 0 )
-            {
-                this.value.copy( this.final );
-                break;
-            }
-
-            for( let i = 0; i < 4; ++i )
-                this.value.data[i] += this.inc.data[i] * highResTimer.elapsedTime;
-                
-            yield;
-        }
-        while( true );
     }
     
     // 
-    //  DESC: Execute the iteration
+    //  DESC: Step the color. Returns true when the time is up (the color is then the final color).
     //
     execute()
     {
-        return this.iter.next().done;
+        this.time -= highResTimer.elapsedTime;
+
+        if( this.time < 0 )
+        {
+            this.value.copy( this.final );
+            return true;
+        }
+
+        for( let i = 0; i < 4; ++i )
+            this.value.data[i] += this.inc.data[i] * highResTimer.elapsedTime;
+
+        return false;
     }
 }
 
@@ -282,6 +240,8 @@ class ScreenFade
     //
     * iteration()
     {
+        let result;
+
         if( this.fadeTo.inc > 0 )
             eventManager.dispatchEvent( stateDefs.ESE_FADE_IN_START, this.fadeType );
         else
@@ -289,13 +249,13 @@ class ScreenFade
 
         do
         {
-            this._result = this.fadeTo.execute();
+            result = this.fadeTo.execute();
             
             this.floatAry[0] = this.fadeTo.value;
             this.floatAry[1] = this.fadeTo.value;
             this.floatAry[2] = this.fadeTo.value;
 
-            if( this._result )
+            if( result )
             {
                 shaderManager.setAllShaderValue4fv( 'additive', this.floatAry );
 

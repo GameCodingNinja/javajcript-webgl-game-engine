@@ -123,7 +123,7 @@ export class PlayAnim
 }
 
 //
-//  DESC: Script for fading in the menu
+//  DESC: Fade a value to the final value in time. A timer, not a generator, so starting it doesn't allocate
 //
 export class FadeTo
 {
@@ -133,7 +133,6 @@ export class FadeTo
         this.final = 0;
         this.time = 0;
         this.inc = 0;
-        this.iter = null;
     }
 
     // 
@@ -145,42 +144,29 @@ export class FadeTo
         this.final = final;
         this.time = time;
         this.inc = (final - start) / time;
-        this.iter = this.iteration();
     }
 
     // 
-    //  DESC: Iterate the logic
-    //
-    * iteration()
-    {
-        do
-        {
-            this.time -= highResTimer.elapsedTime;
-
-            if( this.time < 0 )
-            {
-                this.value = this.final;
-                break;
-            }
-
-            this.value += (this.inc * highResTimer.elapsedTime);
-                
-            yield;
-        }
-        while( true );
-    }
-
-    // 
-    //  DESC: Execute the iteration
+    //  DESC: Step the value. Returns true when the time is up (the value is then the final value).
     //
     execute()
     {
-        return this.iter.next().done;
+        this.time -= highResTimer.elapsedTime;
+
+        if( this.time < 0 )
+        {
+            this.value = this.final;
+            return true;
+        }
+
+        this.value += (this.inc * highResTimer.elapsedTime);
+
+        return false;
     }
 }
 
 //
-//  DESC: Color to the final color in time
+//  DESC: Color to the final color in time. A timer, not a generator, so starting it doesn't allocate
 //
 export class ColorTo
 {
@@ -190,7 +176,6 @@ export class ColorTo
         this.inc = new Color;
         this.final = null;
         this.time = 0;
-        this.iter = null;
     }
     
     // 
@@ -204,39 +189,25 @@ export class ColorTo
         
         for( let i = 0; i < 4; ++i )
             this.inc.data[i] = (this.final.data[i] - this.value.data[i]) / this.time;
-
-        this.iter = this.iteration();
-    }
-
-    // 
-    //  DESC: Iterate the logic
-    //
-    * iteration()
-    {
-        do
-        {
-            this.time -= highResTimer.elapsedTime;
-
-            if( this.time < 0 )
-            {
-                this.value.copy( this.final );
-                break;
-            }
-
-            for( let i = 0; i < 4; ++i )
-                this.value.data[i] += this.inc.data[i] * highResTimer.elapsedTime;
-                
-            yield;
-        }
-        while( true );
     }
     
     // 
-    //  DESC: Execute the iteration
+    //  DESC: Step the color. Returns true when the time is up (the color is then the final color).
     //
     execute()
     {
-        return this.iter.next().done;
+        this.time -= highResTimer.elapsedTime;
+
+        if( this.time < 0 )
+        {
+            this.value.copy( this.final );
+            return true;
+        }
+
+        for( let i = 0; i < 4; ++i )
+            this.value.data[i] += this.inc.data[i] * highResTimer.elapsedTime;
+
+        return false;
     }
 }
 

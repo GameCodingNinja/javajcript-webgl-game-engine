@@ -48,6 +48,15 @@ const STARTUP_ASSET_COUNT = 59,
       STARTUP_ASSET_COUNT_MOBILE = 50, // The mobile menus don't load the key bindings menu
       MIN_LOAD_TIME = 1500;
 
+//
+//  DESC: Show a load error on the page instead of a black screen
+//
+function showLoadError( error )
+{
+    console.error( error );
+    platform.showPageMessage( `The game couldn't load: ${error.message}` );
+}
+
 export class StartUpState extends GameState
 {
     constructor( gameLoopCallback )
@@ -111,7 +120,10 @@ export class StartUpState extends GameState
         })
 
         // Last thing to do is call the preload complete function
-        .then(() => this.preloadComplete() );
+        .then(() => this.preloadComplete() )
+
+        // Show why instead of a black screen (ex: a load-time data check)
+        .catch( (error) => showLoadError( error ) );
     }
 
     //
@@ -262,6 +274,9 @@ export class StartUpState extends GameState
 
         // Last thing to do is to dispatch the event that the load is complete
         .then( () => eventManager.dispatchEvent( stateDefs.ESE_ASSET_LOAD_COMPLETE ) )
+
+        // Show why instead of a black screen (ex: a load-time data check)
+        .catch( (error) => showLoadError( error ) );
     }
 
     //

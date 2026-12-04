@@ -44,12 +44,6 @@ export class Strategy extends GameObject
         // Array of nodes to be removed from the active vector and added to the pool
         this.recycleAry = [];
 
-        // Clear all array
-        this.clearAllAry = [];
-
-        // Clear all nodes flag
-        this.clearAllNodesFlag = false;
-
         // Pool map for sprite recycle
         this.recycleMap = new Map;
 

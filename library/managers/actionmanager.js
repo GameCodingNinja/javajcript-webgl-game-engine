@@ -65,9 +65,6 @@ class ActionManager
         // Last device used
         this.lastDeviceUsed = defs.DEVICE_NULL;
 
-        // xml node
-        this.mainNode = null;
-
         // action mapping dictionary loaded from json
         this.actionDict = null;
         

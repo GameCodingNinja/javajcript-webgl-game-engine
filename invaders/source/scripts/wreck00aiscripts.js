@@ -493,6 +493,10 @@ class AI_Wreck00_DescendToBuilding extends AI_Wreck00_base
     {
         let offsetY;
 
+        // Shot down: the die script let go of the building, and this AI is removed at the end of the update
+        if( !this.sprite.collisionComponent.enable )
+            return this.state;
+
         if( this.state === defs.EAIS_ACTIVE )
         {
             // First interation, init the easing
@@ -554,6 +558,10 @@ class AI_Wreck00_DestroyBuilding extends AI_Wreck00_base
     evaluate()
     {
         let amp;
+
+        // Shot down: the die script let go of the building, and this AI is removed at the end of the update
+        if( !this.sprite.collisionComponent.enable )
+            return this.state;
 
         if( this.state === defs.EAIS_ACTIVE )
         {
