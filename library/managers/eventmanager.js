@@ -626,17 +626,17 @@ class EventManager
                         // Left
                         this._nowPast = (this._tdx < -settings.user.touchDeadZone);
                         if( !this._slot.dpadLeft && this._nowPast )
-                            this._queueTouchEvent( touchevent.TOUCH_DPAD_LEFT, touchevent.TOUCH_BUTTON_DOWN );
+                            this.queueTouchEvent( touchevent.TOUCH_DPAD_LEFT, touchevent.TOUCH_BUTTON_DOWN );
                         else if( this._slot.dpadLeft && !this._nowPast )
-                            this._queueTouchEvent( touchevent.TOUCH_DPAD_LEFT, touchevent.TOUCH_BUTTON_UP );
+                            this.queueTouchEvent( touchevent.TOUCH_DPAD_LEFT, touchevent.TOUCH_BUTTON_UP );
                         this._slot.dpadLeft = this._nowPast;
 
                         // Right
                         this._nowPast = (this._tdx > settings.user.touchDeadZone);
                         if( !this._slot.dpadRight && this._nowPast )
-                            this._queueTouchEvent( touchevent.TOUCH_DPAD_RIGHT, touchevent.TOUCH_BUTTON_DOWN );
+                            this.queueTouchEvent( touchevent.TOUCH_DPAD_RIGHT, touchevent.TOUCH_BUTTON_DOWN );
                         else if( this._slot.dpadRight && !this._nowPast )
-                            this._queueTouchEvent( touchevent.TOUCH_DPAD_RIGHT, touchevent.TOUCH_BUTTON_UP );
+                            this.queueTouchEvent( touchevent.TOUCH_DPAD_RIGHT, touchevent.TOUCH_BUTTON_UP );
                         this._slot.dpadRight = this._nowPast;
                     }
 
@@ -645,17 +645,17 @@ class EventManager
                         // Up (screen Y is inverted: negative = up)
                         this._nowPast = (this._tdy < -settings.user.touchDeadZone);
                         if( !this._slot.dpadUp && this._nowPast )
-                            this._queueTouchEvent( touchevent.TOUCH_DPAD_UP, touchevent.TOUCH_BUTTON_DOWN );
+                            this.queueTouchEvent( touchevent.TOUCH_DPAD_UP, touchevent.TOUCH_BUTTON_DOWN );
                         else if( this._slot.dpadUp && !this._nowPast )
-                            this._queueTouchEvent( touchevent.TOUCH_DPAD_UP, touchevent.TOUCH_BUTTON_UP );
+                            this.queueTouchEvent( touchevent.TOUCH_DPAD_UP, touchevent.TOUCH_BUTTON_UP );
                         this._slot.dpadUp = this._nowPast;
 
                         // Down (screen Y is inverted: positive = down)
                         this._nowPast = (this._tdy > settings.user.touchDeadZone);
                         if( !this._slot.dpadDown && this._nowPast )
-                            this._queueTouchEvent( touchevent.TOUCH_DPAD_DOWN, touchevent.TOUCH_BUTTON_DOWN );
+                            this.queueTouchEvent( touchevent.TOUCH_DPAD_DOWN, touchevent.TOUCH_BUTTON_DOWN );
                         else if( this._slot.dpadDown && !this._nowPast )
-                            this._queueTouchEvent( touchevent.TOUCH_DPAD_DOWN, touchevent.TOUCH_BUTTON_UP );
+                            this.queueTouchEvent( touchevent.TOUCH_DPAD_DOWN, touchevent.TOUCH_BUTTON_UP );
                         this._slot.dpadDown = this._nowPast;
                     }
 
@@ -804,19 +804,19 @@ class EventManager
                     if( settings.touchDpadLeftRight )
                     {
                         if( this._slot.dpadLeft )
-                            this._queueTouchEvent( touchevent.TOUCH_DPAD_LEFT, touchevent.TOUCH_BUTTON_UP );
+                            this.queueTouchEvent( touchevent.TOUCH_DPAD_LEFT, touchevent.TOUCH_BUTTON_UP );
 
                         if( this._slot.dpadRight )
-                            this._queueTouchEvent( touchevent.TOUCH_DPAD_RIGHT, touchevent.TOUCH_BUTTON_UP );
+                            this.queueTouchEvent( touchevent.TOUCH_DPAD_RIGHT, touchevent.TOUCH_BUTTON_UP );
                     }
 
                     if( settings.touchDpadUpDown )
                     {
                         if( this._slot.dpadUp )
-                            this._queueTouchEvent( touchevent.TOUCH_DPAD_UP, touchevent.TOUCH_BUTTON_UP );
+                            this.queueTouchEvent( touchevent.TOUCH_DPAD_UP, touchevent.TOUCH_BUTTON_UP );
 
                         if( this._slot.dpadDown )
-                            this._queueTouchEvent( touchevent.TOUCH_DPAD_DOWN, touchevent.TOUCH_BUTTON_UP );
+                            this.queueTouchEvent( touchevent.TOUCH_DPAD_DOWN, touchevent.TOUCH_BUTTON_UP );
                     }
 
                     // Delegate to game-specific left-side touch end callback
@@ -923,9 +923,9 @@ class EventManager
     }
 
     //
-    //  DESC: Queue a touch event
+    //  DESC: Queue a touch event (the games queue their own touch gestures, ex: Invaders swipe to pause)
     //
-    _queueTouchEvent( type, action, value )
+    queueTouchEvent( type, action, value )
     {
         this.touchEventQueue[this.touchEventIndex].init( type, action, value );
         this.queue.push( this.touchEventQueue[this.touchEventIndex] );

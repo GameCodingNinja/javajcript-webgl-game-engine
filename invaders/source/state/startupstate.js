@@ -63,7 +63,8 @@ import menuActionJSON from '../../data/objects/2d/menu/menu_action.json';
 import startUpStrategyLoader from 'raw-loader!../../data/objects/strategy/state/startup.loader';
 
 const MIN_LOAD_TIME = 1500;
-var STARTUP_ASSET_COUNT = 142;
+const STARTUP_ASSET_COUNT = 142,
+      STARTUP_ASSET_COUNT_MOBILE = 133;
       
 export class StartUpState extends GameState
 {
@@ -81,7 +82,6 @@ export class StartUpState extends GameState
         // Register game-specific touch key codes for mobile before loading action mappings
         if( isMobile() )
         {
-            STARTUP_ASSET_COUNT = 133;
             actionManager.registerTouchKeyCode( 'TOUCH FIRE',  gameDefs.TOUCH_FIRE );
             actionManager.registerTouchKeyCode( 'TOUCH PAUSE', gameDefs.TOUCH_PAUSE );
             actionManager.registerTouchKeyCode( 'TOUCH BOOST', gameDefs.TOUCH_BOOST );
@@ -163,7 +163,7 @@ export class StartUpState extends GameState
     {
         // Prepare the strategies to run
         this.progressBar = strategyManager.get( '_startup_' ).get( 'UIProgressBar' ).get();
-        this.progressBar.setProgressBarMax( STARTUP_ASSET_COUNT );
+        this.progressBar.setProgressBarMax( isMobile() ? STARTUP_ASSET_COUNT_MOBILE : STARTUP_ASSET_COUNT );
         
         strategyManager.activateStrategy('_startup_');
 

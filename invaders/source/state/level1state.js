@@ -98,8 +98,11 @@ const MOVE_NULL = -1,
       CLOUD_MIN_Y = -150,
       CLOUD_MAX_Y = 300,
       LOOPING_BKG_WRAP_DIST = 1280,
+      // The buildings are also rendered with the wrap around camera once the view is past these
+      BUILDINGS_WRAP_RENDER_MIN = -4900,
+      BUILDINGS_WRAP_RENDER_MAX = 5000,
       // The enemies are also rendered with the wrap around camera once the view is past this (wider than the
-      // buildings' -4900/5000). The boss (about 670px wide, culling radius about 389) can sit right up to the
+      // buildings' BUILDINGS_WRAP_RENDER_MIN/MAX). The boss (about 670px wide, culling radius about 389) can sit right up to the
       // wrap point (5600), so it's visible across it from 5600 - (640 half screen + 389) = 4571.
       ENEMY_WRAP_RENDER_DIST = 4500,
       RADAR_SCALE = 0.1,
@@ -124,20 +127,33 @@ const MOVE_NULL = -1,
 
 var gAdPlayed = false,
     gAdError = false,
-    gAdErrorCode = "";
+    gAdErrorCode = "",
+    gAdPending = false;     // A rewarded ad request is waiting for its result (startAd())
 
-const fadeOutAmbientMusic_cb =
+// Rewarded ad results (platform.requestRewardedAd()). Only the first result of a request counts, so the
+// game restarts once even if the SDK reports an error and its request also rejects.
+const rewardedAdCallbacks =
 {
     adStarted: () => {
     },
     adFinished: () => {
+        if( !gAdPending )
+            return;
+
+        gAdPending = false;
         gAdPlayed = true;
         
         eventManager.dispatchEvent( stateDefs.ESE_GAME_AD_FINISHED, 0 );
     },
     adError: (error) => {
+        if( !gAdPending )
+            return;
+
+        gAdPending = false;
         gAdError = true;
-        gAdErrorCode = error;
+
+        // CrazyGames passes { code, message }, GameMonetize a string ('unfilled', 'error')
+        gAdErrorCode = (error && typeof error === 'object') ? error.code : error;
 
         eventManager.dispatchEvent( stateDefs.ESE_GAME_AD_FINISHED, 0 );
     }
@@ -201,15 +217,15 @@ export class Level1State extends GameState
         this.cloudAry = [];
         for( let i = 0; i < MAX_CLOUDS; ++i )
         {
-            this._sprite = this.bkgStrategy.get(`cloud_${i}`).get();
-            this._sprite.speed = genFunc.randomArbitrary(0.001, 0.02);
-            this._sprite.setPosXYZ(genFunc.randomInt(-640, 640), genFunc.randomInt(CLOUD_MIN_Y, CLOUD_MAX_Y));
-            this._sprite.setScaleXYZ(genFunc.randomInt(2, 4), genFunc.randomInt(2, 4));
+            let sprite = this.bkgStrategy.get(`cloud_${i}`).get();
+            sprite.speed = genFunc.randomArbitrary(0.001, 0.02);
+            sprite.setPosXYZ(genFunc.randomInt(-640, 640), genFunc.randomInt(CLOUD_MIN_Y, CLOUD_MAX_Y));
+            sprite.setScaleXYZ(genFunc.randomInt(2, 4), genFunc.randomInt(2, 4));
             // Flip the sprite?
             if(genFunc.randomInt(0, 1))
-                this._sprite.setRotXYZ(0, 180);
+                sprite.setRotXYZ(0, 180);
 
-            this.cloudAry.push(this._sprite);
+            this.cloudAry.push(sprite);
         }
 
         // Init the hud background colors
@@ -253,6 +269,7 @@ export class Level1State extends GameState
 
         // Move the buildings into the active list so that the AI script tree has access to the sprites
         strategyManager.get("_buildings_").addToActiveList();
+        this.initHealthCharYOffsets();
 
         // Init the player ship
         this.initPlayerShip();
@@ -298,7 +315,10 @@ export class Level1State extends GameState
         // in DevTools to log the running path of the enemies' AI (see the library's "AI" note)
         // window.aiManager = aiManager;
         this.musicCounter = 0;
-        this.musicAry = [0, 1, 2];
+        // The rotation's tracks, in a random order
+        this.musicAry = [];
+        for( let i = 0; i < 3; ++i )
+            this.musicAry.push( soundManager.getSound( '(music)', `LOOP_Techno_in_Space_${i}` ) );
         genFunc.shuffle( this.musicAry );
 
         // The gameplay music starts with the first track of the rotation
@@ -311,6 +331,19 @@ export class Level1State extends GameState
         platform.loadingStop();
         
         requestAnimationFrame( this.callback );
+    }
+
+    // 
+    //  DESC: Store on each building the Y offset the health character stands at (picked by the number at the
+    //        end of the building's node name), so spawning one doesn't parse the name
+    //
+    initHealthCharYOffsets()
+    {
+        for( let i = 0; i < this.buildingsStrategy.nodeAry.length; ++i )
+        {
+            let node = this.buildingsStrategy.nodeAry[i];
+            node.get().healthCharYOffset = this.healthCharYOffsetAry[parseInt( node.name.match( /\d+$/ )[0], 10 ) - 1];
+        }
     }
 
     // 
@@ -464,6 +497,7 @@ export class Level1State extends GameState
 
             // Move the buildings into the active list so that the AI script tree has access to the sprites
             strategyManager.get("_buildings_").addToActiveList();
+            this.initHealthCharYOffsets();
 
             // Reactivate strategies
             this.enemyStrategy = strategyManager.get('_enemy_');
@@ -512,6 +546,12 @@ export class Level1State extends GameState
 
             scriptSingleton.prepare( 'screen_fade', 0, 1, 500, stateDefs.ESE_GAME_RELOAD );
         })
+        .catch( (error) =>
+        {
+            // Show why instead of a black screen
+            console.error( error );
+            platform.showPageMessage( `The game couldn't restart: ${error.message}` );
+        });
     }
 
     // 
@@ -521,18 +561,19 @@ export class Level1State extends GameState
     {
         this.gameReady = false;
 
-        // Preload the strategies
-        Promise.all([
-            platform.requestRewardedAd( fadeOutAmbientMusic_cb )
-        ]);
+        gAdPending = true;
+
+        // A request that throws (ex: the portal SDK fails) is reported like an ad error, so the game restarts
+        platform.requestRewardedAd( rewardedAdCallbacks )
+            .catch( () => rewardedAdCallbacks.adError( 'error' ) );
     }
 
     // 
     //  DESC: Something hit the player ship: the explosion and its sound, or only the impact sound on the shield
     //
-    playerHitEffect( sprite, soundId )
+    playerHitEffect( sprite, soundId, shieldHit )
     {
-        if( this._shieldHit )
+        if( shieldHit )
         {
             this.groupPlayer.play( 'player_impact' );
         }
@@ -544,6 +585,45 @@ export class Level1State extends GameState
     }
 
     // 
+    //  DESC: Damage the player ship (not when the shield took the hit, or in god mode)
+    //
+    damagePlayer( amount, shieldHit )
+    {
+        if( !GOD_MODE && !shieldHit )
+        {
+            this.playerShip.progressBar.incCurrentValue( -amount );
+            this.playerShip.progressBar.setVisible( true );
+        }
+    }
+
+    // 
+    //  DESC: wreck00 was hit by a player shot or rammed by the player ship
+    //
+    wreck00Hit( sprite, hitBySprite )
+    {
+        // Execute the scripts that handle being hit
+        sprite.prepareScript( 'hit', hitBySprite );
+
+        sprite.hitCount++;
+
+        // In passive mode (frame 0), one hit kills
+        if( sprite.visualComponent.frameIndex === 0 )
+        {
+            sprite.collisionComponent.enable = false;
+            sprite.prepareScript( 'die', hitBySprite );
+            this.updateHudProgress( WRECK00_SHIP_HIT_VALUE );
+        }
+        // In aggressive mode (frame 1), takes multiple hits to kill
+        else if( sprite.hitCount == WRECK00_SHIP_HIT_COUNT )
+        {
+            let saveBonus = this.buildingSaveBonus( sprite );   // before the die script lets go of the building
+            sprite.collisionComponent.enable = false;
+            sprite.prepareScript( 'die', hitBySprite );
+            this.updateHudProgress( (WRECK00_SHIP_HIT_VALUE * 2) + saveBonus );
+        }
+    }
+
+    // 
     //  DESC: handle collisions
     //
     collisionCallBack( spriteA, spriteB )
@@ -551,8 +631,8 @@ export class Level1State extends GameState
         // The shield was hit: handled like a hit on the player ship (projectile hit, wreck00 hit/die, score,
         // ram cooldown), except the ship takes no damage and there's no explosion, just the impact sound
         // (the shield is a child of the player ship node, so it has the ship's userId: compare the sprite)
-        this._shieldHit = (spriteB === this.playerShip.shieldSprite);
-        if( this._shieldHit )
+        let shieldHit = (spriteB === this.playerShip.shieldSprite);
+        if( shieldHit )
             spriteB = this.playerShip.sprite;
 
         // Player ship was involved in a collision
@@ -563,27 +643,16 @@ export class Level1State extends GameState
             // Player hit by wreck00 projectile
             if( spriteA.parentNode.userId == WRECK00_SHOT_ID )
             {
-                if( GOD_MODE == false && !this._shieldHit )
-                {
-                    // Was player hit by an aggressive shot? Takes more damage
-                    if(spriteA.visualComponent.frameIndex == 1)
-                        this.playerShip.progressBar.incCurrentValue( -WRECK00_AGGRESSIVE_SHOT_DAMAGE );
-                    else
-                        this.playerShip.progressBar.incCurrentValue( -WRECK00_SHOT_DAMAGE );
-                    this.playerShip.progressBar.setVisible( true );
-                }
-                this.playerHitEffect( spriteA, 'player_hit' );
+                // Was player hit by an aggressive shot? Takes more damage
+                this.damagePlayer( (spriteA.visualComponent.frameIndex == 1) ? WRECK00_AGGRESSIVE_SHOT_DAMAGE : WRECK00_SHOT_DAMAGE, shieldHit );
+                this.playerHitEffect( spriteA, 'player_hit', shieldHit );
                 spriteA.prepareScript( 'hit' );
             }
             // Player hit by a boss00 missile
             else if( spriteA.parentNode.userId == gameDefs.BOSS00_SHOT_ID )
             {
-                if( GOD_MODE == false && !this._shieldHit )
-                {
-                    this.playerShip.progressBar.incCurrentValue( -gameDefs.BOSS00_MISSILE_DAMAGE );
-                    this.playerShip.progressBar.setVisible( true );
-                }
-                this.playerHitEffect( spriteA, 'player_hit' );
+                this.damagePlayer( gameDefs.BOSS00_MISSILE_DAMAGE, shieldHit );
+                this.playerHitEffect( spriteA, 'player_hit', shieldHit );
                 spriteA.prepareScript( 'hit' );
             }
             // Player collides into wreck00
@@ -598,55 +667,23 @@ export class Level1State extends GameState
                 {
                     spriteA.ramTime = performance.now();
 
-                    if( GOD_MODE == false && !this._shieldHit )
-                    {
-                        this.playerShip.progressBar.incCurrentValue( -WRECK00_RAM_DAMAGE );
-                        this.playerShip.progressBar.setVisible( true );
-                    }
-
-                    spriteA.prepareScript( 'hit', spriteB );
-
-                    spriteA.hitCount++;
-
-                    // In passive mode (frame 0), one shot kills
-                    if( spriteA.visualComponent.frameIndex === 0 )
-                    {
-                        spriteA.collisionComponent.enable = false;
-                        spriteA.prepareScript( 'die', spriteB );
-                        this.updateHudProgress( WRECK00_SHIP_HIT_VALUE );
-                    }
-                    // In aggressive mode (frame 1), takes multiple shots to kill
-                    else if( spriteA.hitCount == WRECK00_SHIP_HIT_COUNT )
-                    {
-                        this._saveBonus = this.buildingSaveBonus( spriteA );   // before the die script lets go of the building
-                        spriteA.collisionComponent.enable = false;
-                        spriteA.prepareScript( 'die', spriteB );
-                        this.updateHudProgress( (WRECK00_SHIP_HIT_VALUE * 2) + this._saveBonus );
-                    }
-
-                    this.playerHitEffect( spriteA, 'EXPLOSION_Metllic' );
+                    this.damagePlayer( WRECK00_RAM_DAMAGE, shieldHit );
+                    this.wreck00Hit( spriteA, spriteB );
+                    this.playerHitEffect( spriteA, 'EXPLOSION_Metllic', shieldHit );
                 }
             }
             // Player hit by a mini_boss_00 mine
             else if( spriteA.parentNode.userId == gameDefs.MINI_BOSS_00_MINE_ID )
             {
-                if( GOD_MODE == false && !this._shieldHit )
-                {
-                    this.playerShip.progressBar.incCurrentValue( -gameDefs.MINI_BOSS_00_MINE_DAMAGE );
-                    this.playerShip.progressBar.setVisible( true );
-                }
-                this.playerHitEffect( spriteA, 'player_hit' );
+                this.damagePlayer( gameDefs.MINI_BOSS_00_MINE_DAMAGE, shieldHit );
+                this.playerHitEffect( spriteA, 'player_hit', shieldHit );
                 spriteA.prepareScript( 'hit' );
             }
             // Player hit by a pest00 missile
             else if( spriteA.parentNode.userId == gameDefs.PEST00_SHOT_ID )
             {
-                if( GOD_MODE == false && !this._shieldHit )
-                {
-                    this.playerShip.progressBar.incCurrentValue( -gameDefs.PEST00_MISSILE_DAMAGE );
-                    this.playerShip.progressBar.setVisible( true );
-                }
-                this.playerHitEffect( spriteA, 'player_hit' );
+                this.damagePlayer( gameDefs.PEST00_MISSILE_DAMAGE, shieldHit );
+                this.playerHitEffect( spriteA, 'player_hit', shieldHit );
                 spriteA.prepareScript( 'hit' );
             }
             // Player collides into pest00
@@ -660,37 +697,23 @@ export class Level1State extends GameState
                 {
                     spriteA.ramTime = performance.now();
 
-                    if( GOD_MODE == false && !this._shieldHit )
-                    {
-                        this.playerShip.progressBar.incCurrentValue( -PEST00_RAM_DAMAGE );
-                        this.playerShip.progressBar.setVisible( true );
-                    }
-
                     // A ram only damages the player ship, never pest00
-
-                    this.playerHitEffect( spriteA, 'EXPLOSION_Metllic' );
+                    this.damagePlayer( PEST00_RAM_DAMAGE, shieldHit );
+                    this.playerHitEffect( spriteA, 'EXPLOSION_Metllic', shieldHit );
                 }
             }
             // Player hit by a pest01 shot
             else if( spriteA.parentNode.userId == gameDefs.PEST01_SHOT_ID )
             {
-                if( GOD_MODE == false && !this._shieldHit )
-                {
-                    this.playerShip.progressBar.incCurrentValue( -gameDefs.PEST01_SHOT_DAMAGE );
-                    this.playerShip.progressBar.setVisible( true );
-                }
-                this.playerHitEffect( spriteA, 'player_hit' );
+                this.damagePlayer( gameDefs.PEST01_SHOT_DAMAGE, shieldHit );
+                this.playerHitEffect( spriteA, 'player_hit', shieldHit );
                 spriteA.prepareScript( 'hit' );
             }
             // Player collides into a pest01 swarm member: it disturbs the swarm and the member dies
             else if( spriteA.parentNode.userId == gameDefs.PEST01_SHIP_ID )
             {
-                if( GOD_MODE == false && !this._shieldHit )
-                {
-                    this.playerShip.progressBar.incCurrentValue( -PEST01_RAM_DAMAGE );
-                    this.playerShip.progressBar.setVisible( true );
-                }
-                this.playerHitEffect( spriteA, 'EXPLOSION_Metllic' );
+                this.damagePlayer( PEST01_RAM_DAMAGE, shieldHit );
+                this.playerHitEffect( spriteA, 'EXPLOSION_Metllic', shieldHit );
                 this.pest01Killed( spriteA, spriteB );
             }
             // Player collides into mini_boss_00 or mini_boss_01
@@ -699,12 +722,8 @@ export class Level1State extends GameState
                 spriteA.collisionComponent.enable = true;
                 if(this.playerShip.collisionTimer.expired(true))
                 {
-                    if( GOD_MODE == false && !this._shieldHit )
-                    {
-                        this.playerShip.progressBar.incCurrentValue( -MINI_BOSS_RAM_DAMAGE );
-                        this.playerShip.progressBar.setVisible( true );
-                    }
-                    this.playerHitEffect( spriteA, 'EXPLOSION_Metllic' );
+                    this.damagePlayer( MINI_BOSS_RAM_DAMAGE, shieldHit );
+                    this.playerHitEffect( spriteA, 'EXPLOSION_Metllic', shieldHit );
                 }
             }
             // Player collides into the boss (the boss damages the player when it barrels past)
@@ -714,12 +733,8 @@ export class Level1State extends GameState
                 spriteA.collisionComponent.enable = true;
                 if(this.playerShip.collisionTimer.expired(true))
                 {
-                    if( GOD_MODE == false && !this._shieldHit )
-                    {
-                        this.playerShip.progressBar.incCurrentValue( -BOSS00_RAM_DAMAGE );
-                        this.playerShip.progressBar.setVisible( true );
-                    }
-                    this.playerHitEffect( spriteA, 'EXPLOSION_Metllic' );
+                    this.damagePlayer( BOSS00_RAM_DAMAGE, shieldHit );
+                    this.playerHitEffect( spriteA, 'EXPLOSION_Metllic', shieldHit );
                 }
             }
             // Player collides with health character
@@ -765,26 +780,7 @@ export class Level1State extends GameState
             // Re-enable collision for wreck00 for the aggressive type
             spriteB.collisionComponent.enable = true;
 
-            // Execute the scripts that handle being hit
-            spriteB.prepareScript( 'hit', spriteA );
-
-            spriteB.hitCount++;
-
-            // In passive mode (frame 0), one shot kills
-            if( spriteB.visualComponent.frameIndex === 0 )
-            {
-                spriteB.collisionComponent.enable = false;
-                spriteB.prepareScript( 'die', spriteA );
-                this.updateHudProgress( WRECK00_SHIP_HIT_VALUE );
-            }
-            // In aggressive mode (frame 1), takes multiple shots to kill
-            else if( spriteB.hitCount == WRECK00_SHIP_HIT_COUNT )
-            {
-                this._saveBonus = this.buildingSaveBonus( spriteB );   // before the die script lets go of the building
-                spriteB.collisionComponent.enable = false;
-                spriteB.prepareScript( 'die', spriteA );
-                this.updateHudProgress( (WRECK00_SHIP_HIT_VALUE * 2) + this._saveBonus );
-            }
+            this.wreck00Hit( spriteB, spriteA );
 
             this.groupPlayer.play( 'enemy_explosion' );
         }
@@ -936,7 +932,8 @@ export class Level1State extends GameState
         // Player shot health character
         else if( spriteB.parentNode.userId == HEALTH_CHARACTER )
         {
-            // Stop any more collision detection for the shot
+            // Stop any more collision detection for the shot and the health character
+            spriteA.collisionComponent.enable = false;
             spriteB.collisionComponent.enable = false;
 
             // Release it's lock on the building
@@ -961,8 +958,8 @@ export class Level1State extends GameState
         else
             this._menu = menuManager.getMenu("game_over_menu");
 
-        this._featureIndex = this._menu.getControl("feature_btn_lst").activeIndex;
-        this._battleTimeIndex = this._menu.getControl("battle_time_btn_lst").activeIndex;
+        let featureIndex = this._menu.getControl("feature_btn_lst").activeIndex;
+        let battleTimeIndex = this._menu.getControl("battle_time_btn_lst").activeIndex;
 
         if(GOD_MODE)
             this.unlimitedBoost = true;
@@ -974,33 +971,33 @@ export class Level1State extends GameState
 
         if( gAdPlayed || !platform.hasRewardedAds() )
         {
-            if( this._featureIndex === REWARD_FEATURE_UNLIMITED_BOOST )
+            if( featureIndex === REWARD_FEATURE_UNLIMITED_BOOST )
             {
                 this.unlimitedBoost = true;
             }
-            else if( this._featureIndex === REWARD_FEATURE_DOUBLE_HEALTH )
+            else if( featureIndex === REWARD_FEATURE_DOUBLE_HEALTH )
             {
                 this.playerShip.progressBar.setProgressBarMax( DEFAULT_SHIP_PROGRESS_BAR_VALUE * 2 );
                 this.playerShip.progressBar.setCurrentValue( DEFAULT_SHIP_PROGRESS_BAR_VALUE * 2 );
                 this.playerShip.progressBar.setScaleXYZ( 0.6, 0.5 );
             }
-            else if( this._featureIndex === REWARD_FEATURE_HEAL_OVER_TIME )
+            else if( featureIndex === REWARD_FEATURE_HEAL_OVER_TIME )
             {
                 this.slowHealTimer = new Timer(2000);
             }
-            else if( this._featureIndex === REWARD_FEATURE_RAPID_FIRE )
+            else if( featureIndex === REWARD_FEATURE_RAPID_FIRE )
             {
                 this.rapidFire = true;
             }
             // initPlayerShip() sets the normal shield bar on every restart, so only the reward changes it
-            else if( this._featureIndex === REWARD_FEATURE_SHIELD_OVERDRIVE )
+            else if( featureIndex === REWARD_FEATURE_SHIELD_OVERDRIVE )
             {
                 this.shieldOverdrive = true;
                 this.playerShip.shieldBar.setProgressBarMax( DEFAULT_SHIP_SHIELD_BAR_VALUE * SHIELD_OVERDRIVE_SCALE );
                 this.playerShip.shieldBar.setCurrentValue( DEFAULT_SHIP_SHIELD_BAR_VALUE * SHIELD_OVERDRIVE_SCALE );
             }
 
-            this.setBattleTime( this._battleTimeIndex );
+            this.setBattleTime( battleTimeIndex );
         }
         else
         {
@@ -1142,13 +1139,7 @@ export class Level1State extends GameState
                         this.setShield( false );
                         this.touchShieldHeld = false;
 
-                        this.musicTimer.pause();
-                        this.wreck00SpawnTimer.pause();
-                        this.miniBossSpawnTimer.pause();
-                        this.train.timer.pause();
-                        this.healthSpawnTimer.pause();
-                        this.wreck00MaxTimer.pause();
-                        this.pestSpawnTimer.pause();
+                        this.pauseGameTimers();
 
                         // Pause the looping level sounds (enemy loops, boss alarm, thrust)
                         soundManager.pauseLoopingSounds( '(level_1)' );
@@ -1178,13 +1169,7 @@ export class Level1State extends GameState
                         {
                             this.gameStartStopToggle = !this.gameStartStopToggle;
 
-                            this.musicTimer.resume();
-                            this.wreck00SpawnTimer.resume();
-                            this.miniBossSpawnTimer.resume();
-                            this.train.timer.resume();
-                            this.healthSpawnTimer.resume();
-                            this.wreck00MaxTimer.resume();
-                            this.pestSpawnTimer.resume();
+                            this.resumeGameTimers();
 
                             // Resume the looping sounds the pause menu paused (not the ones stopped since, ex: by a restart)
                             soundManager.resumeLoopingSounds( '(level_1)' );
@@ -1205,33 +1190,19 @@ export class Level1State extends GameState
                 // Crossfade from the game music to the ambient music
                 soundManager.crossfade( soundManager.getChannelSound( 'music' ), soundManager.getSound( '(music)', 'LOOP_Synthetic_Humanity' ), 500, defs.ESND_FADE_PAUSE );
 
-                let gsnd_loop01 = soundManager.getSound( '(level_1)', `mini_boss_00_loop_sound` );
-                if(gsnd_loop01.isPlaying( 'mini_boss_00_loop_sound' ))
+                let gsnd_loop01 = soundManager.getSound( '(level_1)', 'mini_boss_00_loop_sound' );
+                if(gsnd_loop01.isPlaying())
                     gsnd_loop01.fadeTo( 0.0, 2000, defs.ESND_FADE_STOP );
 
-                let gsnd_loop02 = soundManager.getSound( '(level_1)', `mini_boss_01_loop_sound` );
-                if(gsnd_loop02.isPlaying( 'mini_boss_01_loop_sound' ))
+                let gsnd_loop02 = soundManager.getSound( '(level_1)', 'mini_boss_01_loop_sound' );
+                if(gsnd_loop02.isPlaying())
                     gsnd_loop02.fadeTo( 0.0, 2000, defs.ESND_FADE_STOP );
 
                 let gsnd_alarm = soundManager.getSound( '(level_1)', 'boss_alarm' );
                 if(gsnd_alarm.isPlaying())
                     gsnd_alarm.fadeTo( 0.0, 2000, defs.ESND_FADE_STOP );
 
-                if( !this.gameStartStopToggle )
-                {
-                    this.gameStartStopToggle = !this.gameStartStopToggle;
-
-                    this.musicTimer.resume();
-                    this.wreck00SpawnTimer.resume();
-                    this.miniBossSpawnTimer.resume();
-                    this.train.timer.resume();
-                    this.healthSpawnTimer.resume();
-                    this.wreck00MaxTimer.resume();
-                    this.pestSpawnTimer.resume();
-
-                    // Indicate to the game portal the gameplay has stopped
-                    platform.gameplayStop();
-                }
+                // The game over menu's transition in pauses the timers and tells the portal the gameplay stopped
             }
             else if( event.type === uiControlDefs.ECAT_ACTION_EVENT )
             {
@@ -1294,22 +1265,24 @@ export class Level1State extends GameState
             }
             else if( event.type === gameDefs.EGE_BUILDING_DESTROYED )
             {
-                this._allToBeDeleted = true;
+                let allToBeDeleted = true;
                 this._buildingsAry = strategyManager.get('_buildings_').nodeAry;
                 for( let i = 0; i < this._buildingsAry.length; ++i )
                 {
                     if( this._buildingsAry[i].toBeDeleted === undefined )
                     {
-                        this._allToBeDeleted = false;
+                        allToBeDeleted = false;
                         break;
                     }
                 }
 
-                if( this._allToBeDeleted )
+                if( allToBeDeleted )
                     eventManager.dispatchEvent( stateDefs.ESE_SHOW_GAME_OVER_MENU );
             }
         }
-        else
+        // Gameplay input. Not while the game isn't ready: a restart reloads the player ship (playerShip is null
+        // until it's loaded) and a rewarded ad is playing
+        else if( this.gameReady )
         {
             // Fire button released (checked even when a menu is up, so it can't get stuck held)
             if( actionManager.wasActionPress( event, 'shoot', defs.EAP_UP ) )
@@ -1374,6 +1347,34 @@ export class Level1State extends GameState
     }
 
     // 
+    //  DESC: Pause the music change and spawn timers (a menu is up)
+    //
+    pauseGameTimers()
+    {
+        this.musicTimer.pause();
+        this.wreck00SpawnTimer.pause();
+        this.miniBossSpawnTimer.pause();
+        this.train.timer.pause();
+        this.healthSpawnTimer.pause();
+        this.wreck00MaxTimer.pause();
+        this.pestSpawnTimer.pause();
+    }
+
+    // 
+    //  DESC: Resume the music change and spawn timers (the menus closed)
+    //
+    resumeGameTimers()
+    {
+        this.musicTimer.resume();
+        this.wreck00SpawnTimer.resume();
+        this.miniBossSpawnTimer.resume();
+        this.train.timer.resume();
+        this.healthSpawnTimer.resume();
+        this.wreck00MaxTimer.resume();
+        this.pestSpawnTimer.resume();
+    }
+
+    // 
     //  DESC: Raise or drop the player ship shield
     //
     setShield( on )
@@ -1414,12 +1415,7 @@ export class Level1State extends GameState
         this.playerShip.boostButtonPress = defs.EAP_UP;
 
         if( this.lastMoveAction === defs.EAP_DOWN && !this.bossBrake )
-        {
-            if( this.lastMoveDirX === MOVE_LEFT )
-                this.easingX.init( this.easingX.getValue(), -(this.playerShip.speed + this.playerShip.boostSpeed), 2, easing.getLinear() );
-            else
-                this.easingX.init( this.easingX.getValue(), this.playerShip.speed + this.playerShip.boostSpeed, 2, easing.getLinear() );
-        }
+            this.easeToCruiseSpeed();
     }
 
     // 
@@ -1437,10 +1433,7 @@ export class Level1State extends GameState
                 // Shown with unlimited boost too, but then it stays full (it's never drained in update())
                 this.playerShip.boostBar.setVisible( true );
 
-                if( this.lastMoveDirX === MOVE_LEFT )
-                    this.easingX.init( this.easingX.getValue(), -(this.playerShip.speed + this.playerShip.boostSpeed), 2, easing.getLinear() );
-                else
-                    this.easingX.init( this.easingX.getValue(), this.playerShip.speed + this.playerShip.boostSpeed, 2, easing.getLinear() );
+                this.easeToCruiseSpeed();
             }
         }
     }
@@ -1533,7 +1526,7 @@ export class Level1State extends GameState
     //
     getRotationMusic()
     {
-        return soundManager.getSound( '(music)', `LOOP_Techno_in_Space_${this.musicAry[this.musicCounter]}` );
+        return this.musicAry[this.musicCounter];
     }
 
     // 
@@ -1570,148 +1563,94 @@ export class Level1State extends GameState
     //
     handleShipMovement( event )
     {
-        this._dir = -this.levelCamera.pos.x - this.playerShip.sprite.pos.x;
+        let dir = -this.levelCamera.pos.x - this.playerShip.sprite.pos.x;
 
         for( let i = 0; i < this.moveActionAry.length; ++i )
         {
-            this._actionResult = actionManager.wasAction( event, this.moveActionAry[i] );
+            let actionResult = actionManager.wasAction( event, this.moveActionAry[i] );
 
             // While a menu is up only the releases are handled
-            if( this._actionResult === defs.EAP_DOWN && menuManager.active )
+            if( actionResult === defs.EAP_DOWN && menuManager.active )
                 continue;
 
-            if( this._actionResult != defs.EAP_IDLE )
+            if( actionResult != defs.EAP_IDLE )
             {
+                // Left or right
                 if( i < MOVE_LEFT_RIGHT )
                 {
                     // Only act on action press for the last button down
-                    if( this._actionResult === defs.EAP_UP && i !== this.lastMoveDirX )
+                    if( actionResult === defs.EAP_UP && i !== this.lastMoveDirX )
                         continue;
 
+                    // Flip the ship to face the direction (facing right is the default orientation)
                     if( i === MOVE_LEFT )
-                    {
-                        // Flip the ship facing left
                         this.playerShip.object.setRotXYZ( 0, 180 );
-
-                        // The camera easing positions the player ship at then end of the screen facing inwards
-                        if( this._actionResult === defs.EAP_DOWN )
-                        {
-                            this.playerShip.fireTailSprite.setVisible( true );
-                            this.playerShip.fireTailScript.pause = false;
-                            this.groupPlayer.resume( 'player_thrust' );
-
-                            //console.log("Move Left DOWN");
-
-                            // Ignored during the boss slow-down (applied when it finishes, see handleBossScreenLock())
-                            if( !this.bossBrake )
-                            {
-                                this.easingX.init( this.easingX.getValue(), -(this.playerShip.speed + this.playerShip.boostSpeed), 2, easing.getLinear() );
-
-                                // Camera easing has to move slower or faster then the elements on the screen to avoid movement studder
-                                // Don't allow any more camera easing, in this direction, after a certain point
-                                if(this._dir > -CAMERA_EASING_OFFSET)
-                                    this.startCameraEasing( MOVE_LEFT );
-                            }
-                        }
-                        else
-                        {
-                            this.playerShip.fireTailSprite.setVisible( false );
-                            this.playerShip.fireTailScript.pause = true;
-                            this.groupPlayer.pause( 'player_thrust' );
-
-                            // Ignored during the boss slow-down (applied when it finishes, see handleBossScreenLock())
-                            if( !this.bossBrake )
-                            {
-                                this.easingX.init( this.easingX.getValue(), 0, 3, easing.getLinear() );
-                                this.cameraEasingX.init( this.cameraEasingX.getValue(), 0, 1, easing.getLinear() );
-                                this.playerShip.boostSpeed = 0;
-                            }
-                        }
-
-                        this.moveDirX = MOVE_LEFT;
-                    }
-                    else if( i === MOVE_RIGHT )
-                    {
-                        // Flip the ship facing right (default orientation)
+                    else
                         this.playerShip.object.setRotXYZ();
 
-                        // The camera easing positions the player ship at then end of the screen facing inwards
-                        if( this._actionResult === defs.EAP_DOWN )
+                    this.moveDirX = i;
+                    this.lastMoveDirX = i;
+                    this.lastMoveAction = actionResult;
+
+                    // The camera easing positions the player ship at then end of the screen facing inwards
+                    if( actionResult === defs.EAP_DOWN )
+                    {
+                        this.playerShip.fireTailSprite.setVisible( true );
+                        this.playerShip.fireTailScript.pause = false;
+                        this.groupPlayer.resume( 'player_thrust' );
+
+                        // Ignored during the boss slow-down (applied when it finishes, see handleBossScreenLock())
+                        if( !this.bossBrake )
                         {
-                            this.playerShip.fireTailSprite.setVisible( true );
-                            this.playerShip.fireTailScript.pause = false;
-                            this.groupPlayer.resume( 'player_thrust' );
+                            this.easeToCruiseSpeed();
 
-                            //console.log("Move Right DOWN");
-
-                            // Ignored during the boss slow-down (applied when it finishes, see handleBossScreenLock())
-                            if( !this.bossBrake )
-                            {
-                                this.easingX.init( this.easingX.getValue(), this.playerShip.speed + this.playerShip.boostSpeed, 2, easing.getLinear() );
-
-                                // Camera easing has to move slower or faster then the elements on the screen to avoid movement studder
-                                // Don't allow any more camera easing, in this direction, after a certain point
-                                if(this._dir < CAMERA_EASING_OFFSET)
-                                    this.startCameraEasing( MOVE_RIGHT );
-                            }
+                            // Camera easing has to move slower or faster then the elements on the screen to avoid movement studder
+                            // Don't allow any more camera easing, in this direction, after a certain point
+                            if( (i === MOVE_LEFT) ? (dir > -CAMERA_EASING_OFFSET) : (dir < CAMERA_EASING_OFFSET) )
+                                this.startCameraEasing( i );
                         }
-                        else
-                        {
-                            this.playerShip.fireTailSprite.setVisible( false );
-                            this.playerShip.fireTailScript.pause = true;
-                            this.groupPlayer.pause( 'player_thrust' );
-
-                            // Ignored during the boss slow-down (applied when it finishes, see handleBossScreenLock())
-                            if( !this.bossBrake )
-                            {
-                                this.easingX.init( this.easingX.getValue(), 0, 3, easing.getLinear() );
-                                this.cameraEasingX.init( this.cameraEasingX.getValue(), 0, 1, easing.getLinear() );
-                                this.playerShip.boostSpeed = 0;
-                            }
-                        }
-
-                        this.moveDirX = MOVE_RIGHT;
                     }
+                    else
+                    {
+                        this.playerShip.fireTailSprite.setVisible( false );
+                        this.playerShip.fireTailScript.pause = true;
+                        this.groupPlayer.pause( 'player_thrust' );
 
-                    this.lastMoveDirX = this.moveDirX;
-                    this.lastMoveAction = this._actionResult;
+                        // Ignored during the boss slow-down (applied when it finishes, see handleBossScreenLock())
+                        if( !this.bossBrake )
+                        {
+                            this.easingX.init( this.easingX.getValue(), 0, 3, easing.getLinear() );
+                            this.cameraEasingX.init( this.cameraEasingX.getValue(), 0, 1, easing.getLinear() );
+                            this.playerShip.boostSpeed = 0;
+                        }
+                    }
 
                     if(this.playerShip.boostButtonPress === defs.EAP_DOWN && !this.bossBrake)
                         this.handleBoostActivation();
                 }
+                // Up or down
                 else
                 {
-                    if( i === MOVE_UP )
-                    {
-                        if( this._actionResult === defs.EAP_DOWN )
-                        {
-                            this.easingY.init( this.easingY.getValue(), 7, 0.5, easing.getLinear() );
-                        }
-                        else
-                        {
-                            this.easingY.init( this.easingY.getValue(), 0, 0.25, easing.getLinear() );
-                        }
+                    if( actionResult === defs.EAP_DOWN )
+                        this.easingY.init( this.easingY.getValue(), (i === MOVE_UP) ? 7 : -7, 0.5, easing.getLinear() );
+                    else
+                        this.easingY.init( this.easingY.getValue(), 0, 0.25, easing.getLinear() );
 
-                        this.moveDirY = MOVE_UP;
-                    }
-                    else if( i === MOVE_DOWN )
-                    {
-                        if( this._actionResult === defs.EAP_DOWN )
-                        {
-                            this.easingY.init( this.easingY.getValue(), -7, 0.5, easing.getLinear() );
-                        }
-                        else
-                        {
-                            this.easingY.init( this.easingY.getValue(), 0, 0.25, easing.getLinear() );
-                        }
-
-                        this.moveDirY = MOVE_DOWN;
-                    }
+                    this.moveDirY = i;
                 }
 
                 break;
             }
         }
+    }
+
+    // 
+    //  DESC: Ease the player ship to its speed (plus the boost) in the direction it last moved
+    //
+    easeToCruiseSpeed()
+    {
+        this.easingX.init( this.easingX.getValue(),
+            ((this.lastMoveDirX === MOVE_LEFT) ? -1 : 1) * (this.playerShip.speed + this.playerShip.boostSpeed), 2, easing.getLinear() );
     }
 
     // 
@@ -1738,21 +1677,21 @@ export class Level1State extends GameState
             if( (this.playerLevel >= PEST_BATTLE_SPAWN_LEVEL || (!this.bossBattleActive && !this.isMiniBossActive())) &&
                 this.countPests() === 0 )
             {
-                this._pestType = (Math.random() < 0.5) ? 'pest01_ship' : 'pest00_ship';
-                if( (this._pestType === this.lastPestType) && (this.pestStreakCount >= MAX_PEST_STREAK) )
-                    this._pestType = (this._pestType === 'pest01_ship') ? 'pest00_ship' : 'pest01_ship';
+                let pestType = (Math.random() < 0.5) ? 'pest01_ship' : 'pest00_ship';
+                if( (pestType === this.lastPestType) && (this.pestStreakCount >= MAX_PEST_STREAK) )
+                    pestType = (pestType === 'pest01_ship') ? 'pest00_ship' : 'pest01_ship';
 
-                if( this._pestType === this.lastPestType )
+                if( pestType === this.lastPestType )
                 {
                     this.pestStreakCount++;
                 }
                 else
                 {
-                    this.lastPestType = this._pestType;
+                    this.lastPestType = pestType;
                     this.pestStreakCount = 1;
                 }
 
-                if( this._pestType === 'pest01_ship' )
+                if( pestType === 'pest01_ship' )
                 {
                     this.spawnSwarm();
                 }
@@ -1795,44 +1734,41 @@ export class Level1State extends GameState
             }
 
             // Determine which mini-boss to spawn based on level thresholds
+            let miniBossType = 'mini_boss_00_ship';
             if( this.playerLevel >= MINI_BOSS_00_LEVEL_THRESHOLD )
             {
-                this._miniBossType = (genFunc.randomInt( 0, 9 ) < 6) ? 'mini_boss_01_ship' : 'mini_boss_00_ship';
-                if( (this._miniBossType === this.lastMiniBossType) && (this.miniBossStreakCount >= MAX_MINI_BOSS_STREAK) )
+                miniBossType = (genFunc.randomInt( 0, 9 ) < 6) ? 'mini_boss_01_ship' : 'mini_boss_00_ship';
+                if( (miniBossType === this.lastMiniBossType) && (this.miniBossStreakCount >= MAX_MINI_BOSS_STREAK) )
                 {
-                    if( this._miniBossType === 'mini_boss_01_ship' )
-                        this._miniBossType = 'mini_boss_00_ship';
+                    if( miniBossType === 'mini_boss_01_ship' )
+                        miniBossType = 'mini_boss_00_ship';
                     else
-                        this._miniBossType = 'mini_boss_01_ship';
+                        miniBossType = 'mini_boss_01_ship';
                 }
-            }
-            else
-            {
-                this._miniBossType = 'mini_boss_00_ship';
             }
             
             // Track which mini-bosses the player has fought since the last boss battle
-            if( this._miniBossType === 'mini_boss_00_ship' )
+            if( miniBossType === 'mini_boss_00_ship' )
                 this.foughtMiniBoss00 = true;
             else
                 this.foughtMiniBoss01 = true;
 
-            if( this._miniBossType === this.lastMiniBossType )
+            if( miniBossType === this.lastMiniBossType )
             {
                 this.miniBossStreakCount++;
             }
             else
             {
-                this.lastMiniBossType = this._miniBossType;
+                this.lastMiniBossType = miniBossType;
                 this.miniBossStreakCount = 1;
             }
 
-            this._spawnX = this.playerShip.sprite.pos.x + gameDefs.GAMEPLAY_LOOPING_WRAP_DIST;
-            if( this._spawnX > gameDefs.GAMEPLAY_LOOPING_WRAP_DIST )
-                this._spawnX -= gameDefs.GAMEPLAY_LOOPING_WRAP_DIST * 2;
+            let spawnX = this.playerShip.sprite.pos.x + gameDefs.GAMEPLAY_LOOPING_WRAP_DIST;
+            if( spawnX > gameDefs.GAMEPLAY_LOOPING_WRAP_DIST )
+                spawnX -= gameDefs.GAMEPLAY_LOOPING_WRAP_DIST * 2;
 
-            this._node = this.enemyStrategy.create(this._miniBossType);
-            this._node.get().setPosXYZ(this._spawnX, settings.deviceRes.h + (this._node.radius / 2));
+            this._node = this.enemyStrategy.create(miniBossType);
+            this._node.get().setPosXYZ(spawnX, settings.deviceRes.h + (this._node.radius / 2));
             this._node.get().setRotXYZ();
 
             if( genFunc.randomInt( 0, 1 ) === 0 )
@@ -1844,19 +1780,19 @@ export class Level1State extends GameState
             this._buildings = this.buildingsStrategy.nodeAry;
 
             // Pick a random building out of the free ones (not targeted, not destroyed)
-            this._freeCount = 0;
+            let freeCount = 0;
             for( let j = 0; j < this._buildings.length; ++j )
                 if( this.isBuildingFree( this._buildings[j].get() ) )
-                    this._freeCount++;
+                    freeCount++;
 
             // If none are free, we'll try again next time
-            if( this._freeCount > 0 )
+            if( freeCount > 0 )
             {
-                this._index = genFunc.randomInt( 0, this._freeCount-1 );
+                let index = genFunc.randomInt( 0, freeCount-1 );
                 for( let j = 0; j < this._buildings.length; ++j )
                 {
                     this._targetBuilding = this._buildings[j].get();
-                    if( this.isBuildingFree( this._targetBuilding ) && (this._index-- === 0) )
+                    if( this.isBuildingFree( this._targetBuilding ) && (index-- === 0) )
                         break;
                 }
 
@@ -1867,10 +1803,8 @@ export class Level1State extends GameState
                 this._healthSprite.targetBuilding = this._targetBuilding;
                 this.healthSpawnTimer.disable();
 
-                // Parce the additive Y offset for the health character to stand on the building
-                this._yOffsetValueHealth = parseInt(this._targetBuilding.parentNode.name.match(/\d+$/)[0], 10) - 1;
-
-                this._healthSprite.setPosXYZ(this._targetBuilding.pos.x, this._targetBuilding.pos.y + this.healthCharYOffsetAry[this._yOffsetValueHealth]);
+                // Stand on the building (its Y offset is set by initHealthCharYOffsets())
+                this._healthSprite.setPosXYZ(this._targetBuilding.pos.x, this._targetBuilding.pos.y + this._targetBuilding.healthCharYOffset);
                 this._helpSprite.setPosXYZ(this._healthSprite.pos.x, this._healthSprite.pos.y + 90);
             }
         }
@@ -1898,17 +1832,17 @@ export class Level1State extends GameState
     //
     countPests()
     {
-        this._pestCount = 0;
+        let pestCount = 0;
         for( let pi = 0; pi < this.enemyStrategy.nodeAry.length; ++pi )
         {
             // Not counting one that's dying (falling off the screen)
             if( (this.enemyStrategy.nodeAry[pi].userId === gameDefs.PEST00_SHIP_ID ||
                  this.enemyStrategy.nodeAry[pi].userId === gameDefs.PEST01_SHIP_ID) &&
                 this.enemyStrategy.nodeAry[pi].get().collisionComponent.enable )
-                this._pestCount++;
+                pestCount++;
         }
 
-        return this._pestCount;
+        return pestCount;
     }
 
     // 
@@ -1916,16 +1850,16 @@ export class Level1State extends GameState
     //
     countPest01()
     {
-        this._pestCount = 0;
+        let pestCount = 0;
         for( let pi = 0; pi < this.enemyStrategy.nodeAry.length; ++pi )
         {
             // Not counting one that's dying (falling off the screen)
             if( this.enemyStrategy.nodeAry[pi].userId === gameDefs.PEST01_SHIP_ID &&
                 this.enemyStrategy.nodeAry[pi].get().collisionComponent.enable )
-                this._pestCount++;
+                pestCount++;
         }
 
-        return this._pestCount;
+        return pestCount;
     }
 
     // 
@@ -1935,12 +1869,12 @@ export class Level1State extends GameState
     spawnSwarm()
     {
         // Away from the player, either side, off the screen (like pest00)
-        this._x = genFunc.wrapDelta( this.playerShip.sprite.pos.x +
+        let x = genFunc.wrapDelta( this.playerShip.sprite.pos.x +
             (((Math.random() < 0.5) ? -1 : 1) * genFunc.randomInt( gameDefs.PEST01_SPAWN_DIST_MIN, gameDefs.PEST01_SPAWN_DIST_MAX )),
             gameDefs.GAMEPLAY_LOOPING_WRAP_DIST * 2 );
 
         this._swarm = aiManager.getGroup( 'AI_Pest01' );
-        this._swarm.startSwarm( this._x );
+        this._swarm.startSwarm( x );
 
         for( let i = 0; i < gameDefs.PEST01_MEMBERS; ++i )
             this._swarm.addMember( i, this.enemyStrategy.create('pest01_ship').get() );
@@ -1998,37 +1932,37 @@ export class Level1State extends GameState
     //
     startCameraEasing( moveDir )
     {
-        this._fastCameraEasing = false;
+        let fastCameraEasing = false;
 
         if( this.bossBattleActive && this.bossSprite )
         {
             // Wrap-aware screen distance from the ship to the boss
-            this._bossDeltaX = (this.bossSprite.pos.x + this.buildingsCamera.pos.x) -
+            let bossDeltaX = (this.bossSprite.pos.x + this.buildingsCamera.pos.x) -
                 (this.playerShip.sprite.pos.x + this.levelCamera.pos.x);
-            this._bossDeltaX = genFunc.wrapDelta( this._bossDeltaX, gameDefs.GAMEPLAY_LOOPING_WRAP_DIST * 2 );
+            bossDeltaX = genFunc.wrapDelta( bossDeltaX, gameDefs.GAMEPLAY_LOOPING_WRAP_DIST * 2 );
 
-            this._fastCameraEasing = ((moveDir === MOVE_RIGHT) === (this._bossDeltaX > 0));
+            fastCameraEasing = ((moveDir === MOVE_RIGHT) === (bossDeltaX > 0));
         }
 
-        this._cameraEasingSpeed = this._fastCameraEasing ? gameDefs.BOSS00_CAMERA_EASING_SPEED : CAMERA_EASING_SPEED;
+        let cameraEasingSpeed = fastCameraEasing ? gameDefs.BOSS00_CAMERA_EASING_SPEED : CAMERA_EASING_SPEED;
 
         this.cameraEasingX.init( this.cameraEasingX.getValue(),
-            (moveDir === MOVE_LEFT) ? -this._cameraEasingSpeed : this._cameraEasingSpeed,
-            this._fastCameraEasing ? gameDefs.BOSS00_CAMERA_EASING_RAMP_SEC : 1, easing.getLinear() );
+            (moveDir === MOVE_LEFT) ? -cameraEasingSpeed : cameraEasingSpeed,
+            fastCameraEasing ? gameDefs.BOSS00_CAMERA_EASING_RAMP_SEC : 1, easing.getLinear() );
     }
 
     // 
     //  DESC: Boss battle screen lock. Once the boss is in view (body on the screen), the screen stops
     //        scrolling and only the player ship moves, until the boss flies off the screen or dies.
-    //        Must be called after _easingVal is set (it zeroes it while locked).
+    //        Returns true while the screen is locked (the cameras don't move).
     //
     handleBossScreenLock()
     {
         if( this.bossBattleActive && this.bossSprite )
         {
             // Boss X on the screen (camera pos is the negated camera position), wrapped to the nearest copy
-            this._bossScreenX = this.bossSprite.pos.x + this.buildingsCamera.pos.x;
-            this._bossScreenX = genFunc.wrapDelta( this._bossScreenX, gameDefs.GAMEPLAY_LOOPING_WRAP_DIST * 2 );
+            let bossScreenX = this.bossSprite.pos.x + this.buildingsCamera.pos.x;
+            bossScreenX = genFunc.wrapDelta( bossScreenX, gameDefs.GAMEPLAY_LOOPING_WRAP_DIST * 2 );
 
             // Coming into view of the boss: slow the ship down once, before the lock, so it stops in time.
             // Only while the boss is over its building attacking (vulnerable), not while it travels, so chasing
@@ -2036,14 +1970,14 @@ export class Level1State extends GameState
             if( !this.bossBrakeDone )
             {
                 if( this.bossSprite.vulnerable &&
-                    (Math.abs( this._bossScreenX ) < gameDefs.BOSS00_BRAKE_START_DIST) &&
+                    (Math.abs( bossScreenX ) < gameDefs.BOSS00_BRAKE_START_DIST) &&
                     this.buildingsCamera.inViewY( this.bossSprite.transPos, this.bossSprite.parentNode.radius ) )
                 {
                     this.bossBrakeDone = true;
-                    this.startBossBrake();
+                    this.startBossBrake( bossScreenX );
                 }
             }
-            else if( Math.abs( this._bossScreenX ) > (settings.deviceRes_half.w + gameDefs.BOSS00_SCREEN_LOCK_INSET) )
+            else if( Math.abs( bossScreenX ) > (settings.deviceRes_half.w + gameDefs.BOSS00_SCREEN_LOCK_INSET) )
             {
                 this.bossBrakeDone = false;
             }
@@ -2054,11 +1988,11 @@ export class Level1State extends GameState
             if( !this.bossScreenLock )
             {
                 this.bossScreenLock = this.bossSprite.vulnerable &&
-                    (Math.abs( this._bossScreenX ) < (settings.deviceRes_half.w - gameDefs.BOSS00_SCREEN_LOCK_INSET)) &&
+                    (Math.abs( bossScreenX ) < (settings.deviceRes_half.w - gameDefs.BOSS00_SCREEN_LOCK_INSET)) &&
                     this.buildingsCamera.inViewY( this.bossSprite.transPos, this.bossSprite.parentNode.radius );
             }
             else if( !this.bossSprite.vulnerable ||
-                (Math.abs( this._bossScreenX ) > (settings.deviceRes_half.w + gameDefs.BOSS00_SCREEN_LOCK_INSET)) )
+                (Math.abs( bossScreenX ) > (settings.deviceRes_half.w + gameDefs.BOSS00_SCREEN_LOCK_INSET)) )
             {
                 this.endBossScreenLock();
             }
@@ -2071,10 +2005,6 @@ export class Level1State extends GameState
                 this.endBossScreenLock();
         }
 
-        // Locked: the cameras don't move
-        if( this.bossScreenLock )
-            this._easingVal = 0;
-
         // The slow-down finished (left/right/boost input was ignored during it): give the control back.
         // If a direction is held, speed up in it like a thrust press does, else let the camera easing settle.
         if( this.bossBrake && this.easingX.isFinished() )
@@ -2083,11 +2013,10 @@ export class Level1State extends GameState
 
             if( this.lastMoveAction === defs.EAP_DOWN )
             {
-                this.easingX.init( this.easingX.getValue(),
-                    ((this.lastMoveDirX === MOVE_LEFT) ? -1 : 1) * (this.playerShip.speed + this.playerShip.boostSpeed), 2, easing.getLinear() );
+                this.easeToCruiseSpeed();
 
-                this._dir = -this.levelCamera.pos.x - this.playerShip.sprite.pos.x;
-                if( (this.lastMoveDirX === MOVE_LEFT) ? (this._dir > -CAMERA_EASING_OFFSET) : (this._dir < CAMERA_EASING_OFFSET) )
+                let dir = -this.levelCamera.pos.x - this.playerShip.sprite.pos.x;
+                if( (this.lastMoveDirX === MOVE_LEFT) ? (dir > -CAMERA_EASING_OFFSET) : (dir < CAMERA_EASING_OFFSET) )
                     this.startCameraEasing( this.lastMoveDirX );
             }
             else
@@ -2095,17 +2024,20 @@ export class Level1State extends GameState
                 this.cameraEasingX.init( this.cameraEasingX.getValue(), 0, 1, easing.getLinear() );
             }
         }
+
+        return this.bossScreenLock;
     }
 
     // 
     //  DESC: The boss is coming into view. If the ship is flying toward the boss, slow it down
     //        fast (once) so it doesn't run into the boss. The player has the control again right after.
+    //        bossScreenX is the boss's X on the screen.
     //
-    startBossBrake()
+    startBossBrake( bossScreenX )
     {
-        this._shipScreenX = this.playerShip.sprite.pos.x + this.levelCamera.pos.x;
+        let shipScreenX = this.playerShip.sprite.pos.x + this.levelCamera.pos.x;
 
-        if( (this.easingX.getValue() !== 0) && ((this.easingX.getValue() > 0) === (this._bossScreenX > this._shipScreenX)) )
+        if( (this.easingX.getValue() !== 0) && ((this.easingX.getValue() > 0) === (bossScreenX > shipScreenX)) )
         {
             this.playerShip.boostSpeed = 0;
             this.easingX.init( this.easingX.getValue(), 0, gameDefs.BOSS00_LOCK_BRAKE_SEC, easing.getLinear() );
@@ -2122,14 +2054,14 @@ export class Level1State extends GameState
         this.bossScreenLock = false;
         this.cameraEasingX.clear();
 
-        this._shipScreenX = this.playerShip.sprite.pos.x + this.levelCamera.pos.x;
+        let shipScreenX = this.playerShip.sprite.pos.x + this.levelCamera.pos.x;
 
-        if( this.lastMoveDirX === MOVE_LEFT && this.easingX.getValue() < 0 && this._shipScreenX < CAMERA_EASING_OFFSET )
+        if( this.lastMoveDirX === MOVE_LEFT && this.easingX.getValue() < 0 && shipScreenX < CAMERA_EASING_OFFSET )
         {
             this.moveDirX = MOVE_LEFT;
             this.startCameraEasing( MOVE_LEFT );
         }
-        else if( this.lastMoveDirX === MOVE_RIGHT && this.easingX.getValue() > 0 && this._shipScreenX > -CAMERA_EASING_OFFSET )
+        else if( this.lastMoveDirX === MOVE_RIGHT && this.easingX.getValue() > 0 && shipScreenX > -CAMERA_EASING_OFFSET )
         {
             this.moveDirX = MOVE_RIGHT;
             this.startCameraEasing( MOVE_RIGHT );
@@ -2243,14 +2175,15 @@ export class Level1State extends GameState
             this.easingY.execute();
             this.cameraEasingX.execute();
 
-            this._easingVal = this.easingX.getValue() + this.cameraEasingX.getValue();
+            let easingVal = this.easingX.getValue() + this.cameraEasingX.getValue();
 
             // Normalize movement to elapsed time so varying frame durations
             // don't cause visible speed-ups / slow-downs (especially on mobile touch)
-            this._easingVal *= highResTimer.timeScale;
+            easingVal *= highResTimer.timeScale;
 
             // Boss battle: lock the screen while the boss is in view (only the player ship moves)
-            this.handleBossScreenLock();
+            if( this.handleBossScreenLock() )
+                easingVal = 0;
 
             // Handle the enemy spawn
             this.handleEnemySpawn();
@@ -2267,13 +2200,13 @@ export class Level1State extends GameState
             }
 
             // Handle the train spawn
-            this.handleTrainSpawn( this._easingVal );
+            this.handleTrainSpawn( easingVal );
 
             // Handle the cloud movement
             this.handleCloudMovement();
 
             // Handle the radar movement
-            this.handleRadarMovement( this._easingVal );
+            this.handleRadarMovement( easingVal );
 
             // Handle changing the music every 5 minutes
             this.handleMusicChange();
@@ -2299,10 +2232,7 @@ export class Level1State extends GameState
                     {
                         this.playerShip.waitForFullBoostCharge = true;
                         this.playerShip.boostSpeed = 0;
-                        if( this.lastMoveDirX === MOVE_LEFT )
-                            this.easingX.init( this.easingX.getValue(), -(this.playerShip.speed + this.playerShip.boostSpeed), 2, easing.getLinear() );
-                        else
-                            this.easingX.init( this.easingX.getValue(), this.playerShip.speed + this.playerShip.boostSpeed, 2, easing.getLinear() );
+                        this.easeToCruiseSpeed();
                     }
                 }
                 else if(this.playerShip.boostButtonPress === defs.EAP_UP)
@@ -2347,11 +2277,11 @@ export class Level1State extends GameState
                 }
             }
 
-            this.levelCamera.incPosXYZ( this._easingVal );
-            this.forgroundCamera.incPosXYZ( this._easingVal );
-            this.buildingsCamera.incPosXYZ( this._easingVal );
-            this.buildingsbackCamera.incPosXYZ( this._easingVal * 0.25 );
-            this.buildingsfrontCamera.incPosXYZ( this._easingVal * 0.5 );
+            this.levelCamera.incPosXYZ( easingVal );
+            this.forgroundCamera.incPosXYZ( easingVal );
+            this.buildingsCamera.incPosXYZ( easingVal );
+            this.buildingsbackCamera.incPosXYZ( easingVal * 0.25 );
+            this.buildingsfrontCamera.incPosXYZ( easingVal * 0.5 );
 
             // Loop the static backgrounds
             if( this.buildingsbackCamera.pos.x < -LOOPING_BKG_WRAP_DIST )
@@ -2394,36 +2324,19 @@ export class Level1State extends GameState
             // The camera easing positions the player ship at then end of the screen facing inwards
             if( this.moveDirX > MOVE_NULL )
             {
-                this._dir = -this.levelCamera.transPos.x - this.playerShip.sprite.transPos.x;
+                // Ship distance from the screen center in the direction it's moving (positive toward the edge it faces)
+                let dir = (-this.levelCamera.transPos.x - this.playerShip.sprite.transPos.x) * ((this.moveDirX === MOVE_LEFT) ? -1 : 1);
 
-                if( (this.moveDirX === MOVE_LEFT && this._dir < -(settings.deviceRes_half.w - CAMERA_EASING_OFFSET)) )
+                if( dir > (settings.deviceRes_half.w - CAMERA_EASING_OFFSET) )
                 {
                     this.moveDirX = MOVE_NULL;
-                    this._time = CAMERA_EASING_DIVISOR / Math.abs(this.cameraEasingX.getValue());
+                    let time = CAMERA_EASING_DIVISOR / Math.abs(this.cameraEasingX.getValue());
 
                     // Don't allow any more camera easing, in this direction, after a certain point
                     // We enter this if when the player holds down thrust
-                    if( this._time < CAMERA_EASING_DIVISOR && this._dir > -CAMERA_EASING_OFFSET )
+                    if( time < CAMERA_EASING_DIVISOR && dir < CAMERA_EASING_OFFSET )
                     {
-                        this.cameraEasingX.init( this.cameraEasingX.getValue(), 0, this._time, easing.getLinear() );
-                    }
-                    // Bring the camera easing to a stop once we've reached our limit
-                    // We enter this eles if the player is constantly thrusting
-                    else
-                    {
-                        this.cameraEasingX.init( this.cameraEasingX.getValue(), 0, 0.25, easing.getLinear() );
-                    }
-                }
-                else if( (this.moveDirX === MOVE_RIGHT && this._dir > (settings.deviceRes_half.w - CAMERA_EASING_OFFSET)) )
-                {
-                    this.moveDirX = MOVE_NULL;
-                    this._time = CAMERA_EASING_DIVISOR / Math.abs(this.cameraEasingX.getValue());
-
-                    // Don't allow any more camera easing, in this direction, after a certain point
-                    // We enter this if when the player holds down thrust
-                    if( this._time < CAMERA_EASING_DIVISOR && this._dir < CAMERA_EASING_OFFSET )
-                    {
-                        this.cameraEasingX.init( this.cameraEasingX.getValue(), 0, this._time, easing.getLinear() );
+                        this.cameraEasingX.init( this.cameraEasingX.getValue(), 0, time, easing.getLinear() );
                     }
                     // Bring the camera easing to a stop once we've reached our limit
                     // We enter this eles if the player is constantly thrusting
@@ -2439,13 +2352,13 @@ export class Level1State extends GameState
             // Screen locked for the boss: keep the ship on the screen
             if( this.bossScreenLock )
             {
-                this._shipScreenX = this.playerShip.sprite.pos.x + this.levelCamera.pos.x;
-                this._shipLimitX = settings.deviceRes_half.w - gameDefs.BOSS00_SCREEN_LOCK_EDGE;
+                let shipScreenX = this.playerShip.sprite.pos.x + this.levelCamera.pos.x;
+                let shipLimitX = settings.deviceRes_half.w - gameDefs.BOSS00_SCREEN_LOCK_EDGE;
 
-                if( this._shipScreenX > this._shipLimitX )
-                    this.playerShip.sprite.incPosXYZ( this._shipLimitX - this._shipScreenX );
-                else if( this._shipScreenX < -this._shipLimitX )
-                    this.playerShip.sprite.incPosXYZ( -this._shipLimitX - this._shipScreenX );
+                if( shipScreenX > shipLimitX )
+                    this.playerShip.sprite.incPosXYZ( shipLimitX - shipScreenX );
+                else if( shipScreenX < -shipLimitX )
+                    this.playerShip.sprite.incPosXYZ( -shipLimitX - shipScreenX );
             }
 
             // Loop the player strategy and camera
@@ -2505,7 +2418,7 @@ export class Level1State extends GameState
             strategyManager.render();
 
             // Render with the wrap around camera when we exceed the range of the buildings
-            if( this.buildingsCamera.pos.x < -4900 || this.buildingsCamera.pos.x > 5000 )
+            if( this.buildingsCamera.pos.x < BUILDINGS_WRAP_RENDER_MIN || this.buildingsCamera.pos.x > BUILDINGS_WRAP_RENDER_MAX )
             {
                 this.buildingsStrategy.render( this.wrapAroundCamera );
                 this.forgroundStrategy.render( this.forgroundCamera );
@@ -2563,14 +2476,12 @@ export class Level1State extends GameState
         // Disconnect to the collision signal
         signalManager.clear_collisionSignal();
 
-        this.groupPlayer = soundManager.createGroupPlayer( '(level_1)' );
-
         soundManager.freeGroup( '(level_1)' );
 
         // Do a delayed stop on all the music except the ambient
         for( let i = 0; i < this.musicAry.length; ++i )
         {
-            let gsnd = soundManager.getSound( '(music)', `LOOP_Techno_in_Space_${this.musicAry[i]}` );
+            let gsnd = this.musicAry[i];
             scriptSingleton.prepare( 'delayed_execution', 500, null, () => gsnd.stop() );
         }
 
@@ -2586,24 +2497,25 @@ export class Level1State extends GameState
     //
     onLeftTouch( slot )
     {
-        if( !menuManager.active && this.playerShip.sprite.collisionComponent.enable )
+        // Not while the game isn't ready (a restart reloads the player ship)
+        if( !menuManager.active && this.gameReady && this.playerShip.sprite.collisionComponent.enable )
         {
-            this._gameY = settings.deviceRes_half.h - (slot.currentY / device.canvas.clientHeight) * settings.deviceRes.h;
+            let gameY = settings.deviceRes_half.h - (slot.currentY / device.canvas.clientHeight) * settings.deviceRes.h;
 
             // Clamp to the existing bounds
-            if( this._gameY < -(settings.deviceRes_half.h * 0.92) )
-                this._gameY = -(settings.deviceRes_half.h * 0.92);
-            else if( this._gameY > (settings.deviceRes_half.h * 0.73) )
-                this._gameY = (settings.deviceRes_half.h * 0.73);
+            if( gameY < -(settings.deviceRes_half.h * 0.92) )
+                gameY = -(settings.deviceRes_half.h * 0.92);
+            else if( gameY > (settings.deviceRes_half.h * 0.73) )
+                gameY = (settings.deviceRes_half.h * 0.73);
 
-            this._diffY = this._gameY - this.playerShip.sprite.pos.y;
+            let diffY = gameY - this.playerShip.sprite.pos.y;
 
-            if( this._diffY > settings.user.touchDeadZone )
+            if( diffY > settings.user.touchDeadZone )
             {
                 this.easingY.init( this.easingY.getValue(), 7, 0.5, easing.getLinear() );
                 this.moveDirY = MOVE_UP;
             }
-            else if( this._diffY < -settings.user.touchDeadZone )
+            else if( diffY < -settings.user.touchDeadZone )
             {
                 this.easingY.init( this.easingY.getValue(), -7, 0.5, easing.getLinear() );
                 this.moveDirY = MOVE_DOWN;
@@ -2635,20 +2547,20 @@ export class Level1State extends GameState
         if( !slot.shieldHold )
         {
             // Two fingers on the right side → shield until either is lifted. Cancels this finger's boost or fire.
-            this._rightTouchCount = 0;
+            let rightTouchCount = 0;
             for( let ti = 0; ti < eventManager.touchPool.length; ++ti )
             {
                 this._slot = eventManager.touchPool[ti];
                 if( this._slot.id !== -1 && !this._slot.ended && this._slot.side === 'right' )
-                    ++this._rightTouchCount;
+                    ++rightTouchCount;
             }
 
-            if( this._rightTouchCount > 1 )
+            if( rightTouchCount > 1 )
             {
                 if( slot.boostHold )
-                    eventManager._queueTouchEvent( gameDefs.TOUCH_BOOST, touchevent.TOUCH_BUTTON_UP );
+                    eventManager.queueTouchEvent( gameDefs.TOUCH_BOOST, touchevent.TOUCH_BUTTON_UP );
                 else if( slot.fireHold )
-                    eventManager._queueTouchEvent( gameDefs.TOUCH_FIRE, touchevent.TOUCH_BUTTON_UP );
+                    eventManager.queueTouchEvent( gameDefs.TOUCH_FIRE, touchevent.TOUCH_BUTTON_UP );
 
                 slot.boostHold = false;
                 slot.fireHold = false;
@@ -2657,26 +2569,26 @@ export class Level1State extends GameState
                 if( !this.touchShieldHeld )
                 {
                     this.touchShieldHeld = true;
-                    eventManager._queueTouchEvent( gameDefs.TOUCH_SHIELD, touchevent.TOUCH_BUTTON_DOWN );
+                    eventManager.queueTouchEvent( gameDefs.TOUCH_SHIELD, touchevent.TOUCH_BUTTON_DOWN );
                 }
             }
             else if( !slot.boostHold && !slot.fireHold )
             {
-                this._tdx = slot.currentX - slot.startX;
-                this._tdy = slot.currentY - slot.startY;
-                this._holdTime = performance.now() - slot.startTime;
+                let tdx = slot.currentX - slot.startX;
+                let tdy = slot.currentY - slot.startY;
+                let holdTime = performance.now() - slot.startTime;
 
                 // Quick swipe up → boost until the finger is lifted (dy is negative going up)
-                if( this._holdTime < TOUCH_HOLD_TIME && -this._tdy > TOUCH_BOOST_SWIPE_DIST && -this._tdy > Math.abs( this._tdx ) )
+                if( holdTime < TOUCH_HOLD_TIME && -tdy > TOUCH_BOOST_SWIPE_DIST && -tdy > Math.abs( tdx ) )
                 {
                     slot.boostHold = true;
-                    eventManager._queueTouchEvent( gameDefs.TOUCH_BOOST, touchevent.TOUCH_BUTTON_DOWN );
+                    eventManager.queueTouchEvent( gameDefs.TOUCH_BOOST, touchevent.TOUCH_BUTTON_DOWN );
                 }
                 // Small movement held long enough → fire (with the Rapid Fire reward, it keeps firing until lifted)
-                else if( this._holdTime >= TOUCH_HOLD_TIME && (this._tdx * this._tdx + this._tdy * this._tdy) < 400 )
+                else if( holdTime >= TOUCH_HOLD_TIME && (tdx * tdx + tdy * tdy) < 400 )
                 {
                     slot.fireHold = true;
-                    eventManager._queueTouchEvent( gameDefs.TOUCH_FIRE, touchevent.TOUCH_BUTTON_DOWN );
+                    eventManager.queueTouchEvent( gameDefs.TOUCH_FIRE, touchevent.TOUCH_BUTTON_DOWN );
                 }
             }
         }
@@ -2689,7 +2601,7 @@ export class Level1State extends GameState
     {
         // dx is in CSS pixels (clientX delta), so compare against the CSS width
         // (clientWidth), not the DPR-scaled backing store (canvas.width).
-        this._swipeDist = device.canvas.clientWidth * 0.6;
+        let swipeDist = device.canvas.clientWidth * 0.6;
 
         // A shield finger lifted → drop the shield (not a tap, swipe or pause)
         if( slot.shieldHold )
@@ -2697,29 +2609,29 @@ export class Level1State extends GameState
             if( this.touchShieldHeld )
             {
                 this.touchShieldHeld = false;
-                eventManager._queueTouchEvent( gameDefs.TOUCH_SHIELD, touchevent.TOUCH_BUTTON_UP );
+                eventManager.queueTouchEvent( gameDefs.TOUCH_SHIELD, touchevent.TOUCH_BUTTON_UP );
             }
         }
         // Boost swipe lifted → stop boosting
         else if( slot.boostHold )
-            eventManager._queueTouchEvent( gameDefs.TOUCH_BOOST, touchevent.TOUCH_BUTTON_UP );
+            eventManager.queueTouchEvent( gameDefs.TOUCH_BOOST, touchevent.TOUCH_BUTTON_UP );
 
         // Fire hold lifted → stop firing
         else if( slot.fireHold )
-            eventManager._queueTouchEvent( gameDefs.TOUCH_FIRE, touchevent.TOUCH_BUTTON_UP );
+            eventManager.queueTouchEvent( gameDefs.TOUCH_FIRE, touchevent.TOUCH_BUTTON_UP );
 
         // Swipe across 60%+ of screen width, away from the action thumb, → toggle pause.
         // Right-handed: action thumb is on the right, so swipe right-to-left (dx negative).
         // Left-handed: action thumb is on the left, so swipe left-to-right (dx positive).
-        else if( (eventManager.leftHandedTouch && dx > this._swipeDist) ||
-            (!eventManager.leftHandedTouch && dx < -this._swipeDist) )
-            eventManager._queueTouchEvent( gameDefs.TOUCH_PAUSE, touchevent.TOUCH_BUTTON_DOWN );
+        else if( (eventManager.leftHandedTouch && dx > swipeDist) ||
+            (!eventManager.leftHandedTouch && dx < -swipeDist) )
+            eventManager.queueTouchEvent( gameDefs.TOUCH_PAUSE, touchevent.TOUCH_BUTTON_DOWN );
 
         // Quick tap → fire one shot
         else if( !menuManager.active && (dx * dx + dy * dy) < 400 )
         {
-            eventManager._queueTouchEvent( gameDefs.TOUCH_FIRE, touchevent.TOUCH_BUTTON_DOWN );
-            eventManager._queueTouchEvent( gameDefs.TOUCH_FIRE, touchevent.TOUCH_BUTTON_UP );
+            eventManager.queueTouchEvent( gameDefs.TOUCH_FIRE, touchevent.TOUCH_BUTTON_DOWN );
+            eventManager.queueTouchEvent( gameDefs.TOUCH_FIRE, touchevent.TOUCH_BUTTON_UP );
         }
 
         // Reset the hold states for the next touch

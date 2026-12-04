@@ -113,7 +113,7 @@ export const EGE_BUILDING_DESTROYED     = 2000,
              PEST00_MISSILE_LOCK_ALIGN = 10,
              PEST00_MISSILE_LIFETIME = 8000,
              PEST00_MISSILE_DAMAGE = 5,
-             // pest01, the swarm (plan in pest01_attack_plan.md). It flies in the pest00 cruise band (PEST00_MIN_Y/MAX_Y, PEST00_VIEW_TOP).
+             // pest01, the swarm. It flies in the pest00 cruise band (PEST00_MIN_Y/MAX_Y, PEST00_VIEW_TOP).
              PEST01_MEMBERS = 6,
              PEST01_DESCEND_SPEED = 250,     // px/s. The swarm spawns above the screen and drops into the cruise band...
              PEST01_SPAWN_DIST_MIN = 1500,   // ...this far to either side of the player (X), off the screen, like pest00...
@@ -267,5 +267,4 @@ export const EGE_BUILDING_DESTROYED     = 2000,
 export const TOUCH_FIRE        = 100,
              TOUCH_PAUSE       = 101,
              TOUCH_BOOST       = 102,
-             TOUCH_DPAD_Y_MOVE = 103,
              TOUCH_SHIELD      = 104;
