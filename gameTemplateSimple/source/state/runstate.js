@@ -10,7 +10,6 @@ import { GameState } from './gamestate';
 import { eventManager } from '../../../library/managers/eventmanager';
 import { actionManager } from '../../../library/managers/actionmanager';
 import { menuManager } from '../../../library/gui/menumanager';
-import { highResTimer } from '../../../library/utilities/highresolutiontimer';
 import { scriptSingleton } from '../../../library/script/scriptcomponent';
 import { objectDataManager } from '../../../library/objectdatamanager/objectdatamanager';
 import { strategyManager } from '../../../library/strategy/strategymanager';
@@ -56,9 +55,6 @@ export class RunState extends GameState
         // The gameplay starts when the pause menu closes.
         platform.loadingStop();
         this.gameplayActive = false;
-
-        // Reset the elapsed time before entering the render loop
-        highResTimer.calcElapsedTime();
         
         requestAnimationFrame( this.callback );
     }

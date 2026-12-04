@@ -20,6 +20,9 @@ class Platform
         // The CrazyGames SDK is loaded and usable, set by init()
         this.crazyGames = false;
 
+        // The sitelock replaced the page with its message (init() rejected), set by init()
+        this.sitelocked = false;
+
         // Pending GameMonetize rewarded ad request (its callbacks, null when none), a GameMonetize ad is playing,
         // and the timeout for the ad to start
         this.gmCallbacks = null;
@@ -99,8 +102,8 @@ class Platform
         {
             if( !this.isCrazyGamesHost() )
             {
-                document.body.style.backgroundColor = 'black';
-                document.body.innerHTML = '<p style="color: white; font: 24px sans-serif; text-align: center; margin-top: 40vh;">Available only on CrazyGames</p>';
+                this.sitelocked = true;
+                this.showPageMessage( 'Available only on CrazyGames' );
                 throw new Error( 'Sitelock: this game is available only on CrazyGames' );
             }
 
@@ -110,6 +113,19 @@ class Platform
 
         if( this.isYouTubePlayables() )
             this.youTubeData = await window.ytgame.game.loadData();
+    }
+
+    // 
+    //  DESC: Replace the page with a message (the sitelock, a game that can't start)
+    //
+    showPageMessage( text )
+    {
+        let msg = document.createElement( 'p' );
+        msg.style.cssText = 'color: white; font: 24px sans-serif; text-align: center; margin-top: 40vh; padding: 0 1em;';
+        msg.textContent = text;
+
+        document.body.style.backgroundColor = 'black';
+        document.body.replaceChildren( msg );
     }
 
     // 

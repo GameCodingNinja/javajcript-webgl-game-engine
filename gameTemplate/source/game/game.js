@@ -1,7 +1,7 @@
 
 // 
 //  FILE NAME: game.js
-//  DESC:      CGame class
+//  DESC:      Game class: init and the game loop
 //
 
 "use strict";
@@ -30,7 +30,10 @@ export class Game
     constructor()
     {
         this.gameLoopFunc = this.gameLoop.bind(this);
-        this.clearBufferMask = 0;
+
+        // Restart the frame timing on the next frame: the first frame and the first one after a state
+        // change come after an asset load, which would count as one long frame
+        this.restartTimer = true;
     }
     
     // 
@@ -57,73 +60,20 @@ export class Game
             // Apply the saved left-handed touch setting (swaps the touch sides)
             eventManager.leftHandedTouch = (settings.user.leftHandedTouch === 1);
 
-            // Create the OpenGL context (disable antialias for pixel-art style)
-            let gl = device.create('game-surface', { antialias: false });
-            if (!gl) throw new Error('Failed to create WebGL context');
-
-            // Do we add stencil buffer
-            if( settings.createStencilBuffer )
-                gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
-
-            // Depth testing is off by default. Enable it?
-            if( settings.enableDepthBuffer )
-                gl.enable(gl.DEPTH_TEST);
-
-            // Init the clear color
-            gl.clearColor(0.0, 0.0, 0.0, 1.0);
-
-            // Init the stencil clear mask based on the bit size of the mask
-            // Stencil buffer can only be 1 or 8 bits per pixel
-            if( settings.stencilBufferBitSize === 1 )
-            {
-                gl.stencilFunc(gl.ALWAYS, 1, 0x1);
-                gl.stencilMask(0x1);
-            }
-            else if( settings.stencilBufferBitSize === 8 )
-            {
-                gl.stencilFunc(gl.ALWAYS, 1, 0xFF);
-                gl.stencilMask(0xff);
-            }
-
-            // Identify the front face winding orientation 
-            if( settings.cullFrontFace === 'CCW' )
-                gl.frontFace(gl.CCW);
-            else if( settings.cullFrontFace === 'CW' )
-                gl.frontFace(gl.CW);
-
-            // Specify whether or not front- and/or back-facing polygons can be culled
-            if( settings.cullFace === 'BACK' )
-                gl.cullFace(gl.BACK);
-            else if( settings.cullFace === 'FRONT' )
-                gl.cullFace(gl.FRONT);
-            else if( settings.cullFace === 'FRONT_AND_BACK' )
-                gl.cullFace(gl.FRONT_AND_BACK);
-
-            // Enable culling. Disabled by default
-            if( settings.cullEnable )
-                gl.enable(gl.CULL_FACE);
-
-            // Enable alpha blending
-            gl.enable(gl.BLEND);
-            gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-
-            // Make the zero texture the active texture
-            gl.activeTexture(gl.TEXTURE0);
-
-            // Init the clear buffer mask
-            if( settings.clearTargetBuffer )
-                this.clearBufferMask |= gl.COLOR_BUFFER_BIT;
-
-            if( settings.enableDepthBuffer )
-                this.clearBufferMask |= gl.DEPTH_BUFFER_BIT;
-
-            if( settings.clearStencilBuffer )
-                this.clearBufferMask |= gl.STENCIL_BUFFER_BIT;
-
-            gl.clear( this.clearBufferMask );
+            // Create the OpenGL context (disable antialias for pixel-art style) and set its state from the settings
+            device.create('game-surface', { antialias: false });
+            device.initGLState();
 
             // Create the startup state
             this.gameState = new StartUpState( this.gameLoopFunc );
+        })
+        .catch( (error) =>
+        {
+            console.error( error );
+
+            // Show why the game didn't start instead of a blank page (the sitelock shows its own message)
+            if( !platform.sitelocked )
+                platform.showPageMessage( `The game couldn't start: ${error.message}` );
         });
     }
     
@@ -135,6 +85,7 @@ export class Game
         if( this.gameState.doStateChange() )
         {
             this.gameState.cleanUp();
+            this.restartTimer = true;
             
             if( this.gameState.nextState === stateDefs.EGS_TITLE_SCREEN )
                 this.gameState = new TitleScreenState( this.gameLoopFunc );
@@ -187,7 +138,13 @@ export class Game
         // Poll the events
         this.pollEvents();
         
-        // Get our elapsed time
+        // Get our elapsed time (after a load, one frame's worth)
+        if( this.restartTimer )
+        {
+            highResTimer.restart();
+            this.restartTimer = false;
+        }
+
         highResTimer.calcElapsedTime();
         
         // Handle the physics
@@ -200,12 +157,13 @@ export class Game
         this.gameState.transform();
 
         // Clear the back buffer
-        device.gl.clear( this.clearBufferMask );
+        device.clear();
         
         // Do the rendering
         this.gameState.render();
         
-        // Apparently it's a good practice to do this at the end of a render cycle
+        // End the frame with nothing bound and the managers' bind caches cleared,
+        // so the next frame starts from a known GL state
         shaderManager.unbind();
         textureManager.unbind();
         vertexBufferManager.unbind();

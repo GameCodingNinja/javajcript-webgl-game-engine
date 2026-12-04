@@ -13,7 +13,6 @@ import { menuManager } from '../../../library/gui/menumanager';
 import { strategyManager } from '../../../library/strategy/strategymanager';
 import { strategyLoader } from '../../../library/strategy/strategyloader';
 import { scriptSingleton } from '../../../library/script/scriptcomponent';
-import { highResTimer } from '../../../library/utilities/highresolutiontimer';
 import { assetHolder } from '../../../library/utilities/assetholder';
 import { GenericEvent } from '../../../library/common/genericevent';
 import * as genFunc from '../../../library/utilities/genfunc';
@@ -47,9 +46,6 @@ export class TitleScreenState extends CommonState
         
         // Indicate to the game portal the end of the loading
         platform.loadingStop();
-
-        // Reset the elapsed time before entering the render loop
-        highResTimer.calcElapsedTime();
         
         // Start the game loop
         requestAnimationFrame( this.callback );

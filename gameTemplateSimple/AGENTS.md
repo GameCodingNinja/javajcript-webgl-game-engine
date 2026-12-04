@@ -45,12 +45,13 @@ There are no 3D assets or 3D shaders: the 3D will be redone later. `gameTemplate
 ## Architecture
 
 ### Startup (game.js)
-`platform.init()` → `settings.loadFromObj()` → `localStorage.init()` → `settings.loadUserSettingsFromObj()` → `device.create('game-surface', { antialias: false })` → GL state from settings → `new StartUpState()`. Keep this order: user settings and local storage depend on the platform save store being ready.
+`platform.init()` → `settings.loadFromObj()` → `localStorage.init()` → `settings.loadUserSettingsFromObj()` → `device.create('game-surface', { antialias: false })` → `device.initGLState()` (GL state from settings) → `new StartUpState()`, with a `.catch()` that shows the error on the page (`platform.showPageMessage()`). Keep this order: user settings and local storage depend on the platform save store being ready.
 
 ### Game Loop (game.js)
 ```
-doStateChange() → pollEvents() → highResTimer.calcElapsedTime() → physics() → update() → transform() → clear → render() → unbind managers → requestAnimationFrame()
+doStateChange() → pollEvents() → highResTimer.calcElapsedTime() → physics() → update() → transform() → device.clear() → render() → unbind managers → requestAnimationFrame()
 ```
+The first frame and the first one after a state change call `highResTimer.restart()` first (`restartTimer`), so the asset load before them doesn't count as one long frame; states don't reset the timer themselves.
 When `StartUpState` finishes, `doStateChange()` calls its `cleanUp()`, creates `RunState` and returns without calling `requestAnimationFrame`. `RunState` restarts the loop itself (`requestAnimationFrame( this.callback )`). It is the only state change.
 
 ### States

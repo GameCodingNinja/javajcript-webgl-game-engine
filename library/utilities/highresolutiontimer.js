@@ -6,6 +6,9 @@
 
 "use strict";
 
+// Number of frames measured to calibrate the display's frame time
+const CALIB_COUNT = 60;
+
 // Known hardware refresh rates and their frame times (ms)
 const KNOWN_FRAME_TIMES = [
     1000 / 360,  // 2.778ms - 360Hz
@@ -43,10 +46,19 @@ class HighResTimer
         this.targetFrameTime = 16.667;
         this._inverseTargetFrameTime = 1.0 / 16.667;
 
-        // Calibration state
+        // Calibration: the first CALIB_COUNT frame times. The median is used, so frames that hitched
+        // while assets loaded don't pull the result to a lower refresh rate.
+        this._calibAry = new Float32Array( CALIB_COUNT );
         this._calibSamples = 0;
-        this._calibTotal = 0;
-        this._calibCount = 60;
+    }
+
+    //
+    //  DESC: Restart the frame timing after a pause in the frames (ex: a state's asset load),
+    //        so the next frame measures one frame instead of the whole pause
+    //
+    restart()
+    {
+        this.lastTime = performance.now() - this.targetFrameTime;
     }
     
     //
@@ -97,18 +109,18 @@ class HighResTimer
         // Reset the last time
         this.lastTime = time;
 
-        // Calibrate the target frame time from the first N frames
-        if( this._calibSamples < this._calibCount )
+        // Calibrate the target frame time from the median of the first frames
+        if( this._calibSamples < CALIB_COUNT )
         {
-            this._calibTotal += this.elapsedTime;
-            this._calibSamples++;
+            this._calibAry[this._calibSamples++] = this.elapsedTime;
 
-            if( this._calibSamples === this._calibCount )
+            if( this._calibSamples === CALIB_COUNT )
             {
-                let calibAvg = this._calibTotal / this._calibCount;
-                this.targetFrameTime = this._snapToRefreshRate( calibAvg );
+                this._calibAry.sort();
+                let calibMedian = (this._calibAry[CALIB_COUNT / 2 - 1] + this._calibAry[CALIB_COUNT / 2]) / 2;
+                this.targetFrameTime = this._snapToRefreshRate( calibMedian );
                 this._inverseTargetFrameTime = 1.0 / this.targetFrameTime;
-                console.debug( `Display frame time calibrated: ${calibAvg.toFixed(2)}ms -> snapped to ${this.targetFrameTime.toFixed(3)}ms (${Math.round(1000 / this.targetFrameTime)}Hz)` );
+                console.debug( `Display frame time calibrated: ${calibMedian.toFixed(2)}ms -> snapped to ${this.targetFrameTime.toFixed(3)}ms (${Math.round(1000 / this.targetFrameTime)}Hz)` );
             }
         }
     }

@@ -44,12 +44,13 @@ Starter project for new games on the WebGL engine in `../library/`. It wires up 
 ## Architecture
 
 ### Startup (game.js)
-`platform.init()` → `settings.loadFromObj()` → `localStorage.init()` → `settings.loadUserSettingsFromObj()` → `device.create('game-surface', { antialias: false })` → GL state from settings → `new StartUpState()`. Keep this order: user settings and local storage depend on the platform save store being ready.
+`platform.init()` → `settings.loadFromObj()` → `localStorage.init()` → `settings.loadUserSettingsFromObj()` → `device.create('game-surface', { antialias: false })` → `device.initGLState()` (GL state from settings) → `new StartUpState()`, with a `.catch()` that shows the error on the page (`platform.showPageMessage()`). Keep this order: user settings and local storage depend on the platform save store being ready.
 
 ### Game Loop (game.js)
 ```
-doStateChange() → pollEvents() → highResTimer.calcElapsedTime() → physics() → update() → transform() → clear → render() → unbind managers → requestAnimationFrame()
+doStateChange() → pollEvents() → highResTimer.calcElapsedTime() → physics() → update() → transform() → device.clear() → render() → unbind managers → requestAnimationFrame()
 ```
+The first frame and the first one after a state change call `highResTimer.restart()` first (`restartTimer`), so the asset load before them doesn't count as one long frame; states don't reset the timer themselves.
 When a state change happens the loop returns without calling `requestAnimationFrame`; the new state restarts the loop itself once its assets are ready (`requestAnimationFrame( this.callback )`).
 
 ### State Machine

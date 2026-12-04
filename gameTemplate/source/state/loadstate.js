@@ -86,9 +86,6 @@ export class LoadState extends GameState
         strategy.get( 'loadAnim' ).get().setPosXYZ( settings.deviceRes_half.w - 100, -(settings.deviceRes_half.h - 100), 0 );
         this.loadFont = strategy.get( 'load_font' ).get();
         this.loadFont.setPosXYZ( settings.deviceRes_half.w - 100, -(settings.deviceRes_half.h - 100), 0 );
-        
-        // Reset the elapsed time before entering the render loop
-        highResTimer.calcElapsedTime();
 
         // Start the game loop
         requestAnimationFrame( this.callback );

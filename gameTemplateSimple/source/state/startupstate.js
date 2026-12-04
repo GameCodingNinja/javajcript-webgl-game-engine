@@ -125,9 +125,6 @@ export class StartUpState extends GameState
         
         strategyManager.activateStrategy('_startup_');
 
-        // Reset the elapsed time before entering the render loop
-        highResTimer.calcElapsedTime();
-
         // CrazyGames mute setting. It takes priority over the in-game sound settings (they don't resume the audio).
         if( platform.isCrazyGames() )
         {

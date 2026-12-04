@@ -29,6 +29,9 @@ class Device
         this.glContext = null;
         this.isWebGL2 = false;
         this.pixelRatio = 1; // Backing-store scale applied to the canvas (DPR, capped)
+
+        // Buffers cleared each frame by clear() (settings: target, depth and stencil), set by initGLState()
+        this.clearBufferMask = 0;
     }
     
     // 
@@ -76,6 +79,86 @@ class Device
         this._installContextLossHandlers();
 
         return this.glContext;
+    }
+
+    //
+    //  DESC: Set the baseline GL state from the settings (stencil, depth, winding, culling, blending)
+    //        and the buffers clear() clears. Call after create() and settings.loadFromObj().
+    //
+    initGLState()
+    {
+        let gl = this.glContext;
+
+        // Do we add stencil buffer
+        if( settings.createStencilBuffer )
+            gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
+
+        // Depth testing is off by default. Enable it?
+        if( settings.enableDepthBuffer )
+            gl.enable(gl.DEPTH_TEST);
+
+        // Init the clear color
+        gl.clearColor(0.0, 0.0, 0.0, 1.0);
+
+        // Init the stencil clear mask based on the bit size of the mask
+        // Stencil buffer can only be 1 or 8 bits per pixel
+        if( settings.stencilBufferBitSize === 1 )
+        {
+            gl.stencilFunc(gl.ALWAYS, 1, 0x1);
+            gl.stencilMask(0x1);
+        }
+        else if( settings.stencilBufferBitSize === 8 )
+        {
+            gl.stencilFunc(gl.ALWAYS, 1, 0xFF);
+            gl.stencilMask(0xff);
+        }
+
+        // Identify the front face winding orientation
+        if( settings.cullFrontFace === 'CCW' )
+            gl.frontFace(gl.CCW);
+        else if( settings.cullFrontFace === 'CW' )
+            gl.frontFace(gl.CW);
+
+        // Specify whether or not front- and/or back-facing polygons can be culled
+        if( settings.cullFace === 'BACK' )
+            gl.cullFace(gl.BACK);
+        else if( settings.cullFace === 'FRONT' )
+            gl.cullFace(gl.FRONT);
+        else if( settings.cullFace === 'FRONT_AND_BACK' )
+            gl.cullFace(gl.FRONT_AND_BACK);
+
+        // Enable culling. Disabled by default
+        if( settings.cullEnable )
+            gl.enable(gl.CULL_FACE);
+
+        // Enable alpha blending
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+        // Make the zero texture the active texture
+        gl.activeTexture(gl.TEXTURE0);
+
+        // The buffers to clear each frame
+        this.clearBufferMask = 0;
+
+        if( settings.clearTargetBuffer )
+            this.clearBufferMask |= gl.COLOR_BUFFER_BIT;
+
+        if( settings.enableDepthBuffer )
+            this.clearBufferMask |= gl.DEPTH_BUFFER_BIT;
+
+        if( settings.clearStencilBuffer )
+            this.clearBufferMask |= gl.STENCIL_BUFFER_BIT;
+
+        this.clear();
+    }
+
+    //
+    //  DESC: Clear the buffers set by initGLState() (start of each frame's render)
+    //
+    clear()
+    {
+        this.glContext.clear( this.clearBufferMask );
     }
 
     //

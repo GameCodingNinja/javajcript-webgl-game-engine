@@ -17,7 +17,7 @@ import { objectDataManager } from '../../../library/objectdatamanager/objectdata
 import { strategyManager } from '../../../library/strategy/strategymanager';
 import { strategyLoader } from '../../../library/strategy/strategyloader';
 import { aiManager } from '../../../library/managers/aimanager';
-import { CommonState } from './commonstate';
+import { GameState } from './gamestate';
 import { soundManager } from '../../../library/sound/soundmanager';
 import { assetHolder } from '../../../library/utilities/assetholder';
 import { GenericEvent } from '../../../library/common/genericevent';
@@ -144,11 +144,11 @@ const fadeOutAmbientMusic_cb =
 };
 
 
-export class Level1State extends CommonState
+export class Level1State extends GameState
 {
-    constructor( gameLoopCallback = null )
+    constructor( gameLoopCallback )
     {
-        super( stateDefs.EGS_LEVEL_1, stateDefs.EGS_GAME_LOAD, gameLoopCallback );
+        super( gameLoopCallback );
 
         // Set the collision callback signal
         signalManager.connect_collisionSignal( this.collisionCallBack.bind(this) );
@@ -268,9 +268,6 @@ export class Level1State extends CommonState
         this.easingX = new easing.ValueTo;
         this.easingY = new easing.ValueTo;
         this.cameraEasingX = new easing.ValueTo;
-        
-        // Reset the elapsed time before entering the render loop
-        highResTimer.calcElapsedTime();
 
         this.moveActionAry = ['left','right','up','down'];
         this.moveDirX = MOVE_NULL;
@@ -1097,17 +1094,12 @@ export class Level1State extends CommonState
     //
     handleEvent( event )
     {
-        super.handleEvent( event );
+        // Have the menu manager handle events
+        menuManager.handleEvent( event );
         
         if( event instanceof GenericEvent )
         {
-            // Check for the "game change state" message
-            if( event.type === menuDefs.EME_MENU_GAME_STATE_CHANGE )
-            {
-                if( event.arg[0] === menuDefs.ETC_BEGIN )
-                    scriptSingleton.prepare( 'screen_fade', 1, 0, 500, stateDefs.ESE_FADE_GAME_STATE_CHANGE );
-            }
-            else if( event.type === stateDefs.ESE_FADE_IN_START )
+            if( event.type === stateDefs.ESE_FADE_IN_START )
             {
                 // Force an update on the start of the fade in so that the game elements are drawn
                 if( event.arg[0] === stateDefs.ESE_FADE_GAME_STATE_CHANGE )
@@ -1269,10 +1261,6 @@ export class Level1State extends CommonState
                 {
                     this.getGameOverTree().transitionMenu();
                     this.startAd();
-                }
-                else if( event.arg[0] === stateDefs.ESE_FADE_GAME_STATE_CHANGE )
-                {
-                    this.gameReady = false;
                 }
             }
             else if( event.type === stateDefs.ESE_GAME_AD_FINISHED )
@@ -2243,6 +2231,9 @@ export class Level1State extends CommonState
     {
         super.update();
 
+        // Update the menus
+        menuManager.update();
+
         // Hide the cursor and let a click lock the mouse while playing; show and release it when a menu is up
         eventManager.setGameplayMouse( !menuManager.active && this.gameReady );
         
@@ -2487,7 +2478,9 @@ export class Level1State extends CommonState
     //
     transform()
     {
-        super.transform();
+        // Transform the menus and the cameras
+        menuManager.transform();
+        cameraManager.transform();
 
         if( this.gameReady )
         {

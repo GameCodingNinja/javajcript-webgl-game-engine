@@ -8,7 +8,6 @@
 
 import { eventManager } from '../../../library/managers/eventmanager';
 import { menuManager } from '../../../library/gui/menumanager';
-import { highResTimer } from '../../../library/utilities/highresolutiontimer';
 import { scriptSingleton } from '../../../library/script/scriptcomponent';
 import { physicsWorldManager } from '../../../library/physics/physicsworldmanager';
 import { objectDataManager } from '../../../library/objectdatamanager/objectdatamanager';
@@ -54,9 +53,6 @@ export class Level1State extends CommonState
         platform.loadingStop();
         platform.gameplayStart();
         this.gameplayActive = true;
-
-        // Reset the elapsed time before entering the render loop
-        highResTimer.calcElapsedTime();
         
         requestAnimationFrame( this.callback );
     }

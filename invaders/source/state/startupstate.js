@@ -69,7 +69,7 @@ export class StartUpState extends GameState
 {
     constructor( gameLoopCallback )
     {
-        super( stateDefs.EGS_STARTUP, stateDefs.EGS_LEVEL_1, gameLoopCallback );
+        super( gameLoopCallback );
 
         // Load the list tables
         cameraManager.loadFromNode( genFunc.stringLoadXML( cameraListTable ) ); // Must be loaded first
@@ -166,9 +166,6 @@ export class StartUpState extends GameState
         this.progressBar.setProgressBarMax( STARTUP_ASSET_COUNT );
         
         strategyManager.activateStrategy('_startup_');
-
-        // Reset the elapsed time before entering the render loop
-        highResTimer.calcElapsedTime();
 
         // GameMonetize requires the game to be paused and muted while an ad plays
         if( platform.isGameMonetize() )

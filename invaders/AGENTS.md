@@ -96,16 +96,16 @@ Imports singleton managers from `../library/`:
 
 ### State Machine
 ```
-GameState (base) → CommonState → Level1State
-                ↘ StartUpState
+GameState (base) → StartUpState, Level1State
 ```
-- `StartUpState`: Loads assets, transitions to Level1
-- `Level1State`: Main gameplay
+- `StartUpState`: Loads assets, transitions to Level1. It's the only state change (`Game.doStateChange()` always creates `Level1State`); menus can't change state.
+- `Level1State`: Main gameplay. It handles the menu manager calls itself (events, update, transform, render); there is no CommonState. A restart resets the game inside `Level1State`.
 
 ### Game Loop (game.js)
 ```
-pollEvents() → physics() → update() → transform() → render() → requestAnimationFrame()
+doStateChange() → pollEvents() → highResTimer.calcElapsedTime() → physics() → update() → transform() → device.clear() → render() → unbind managers → requestAnimationFrame()
 ```
+`init()`: `platform.init()` → settings → `localStorage.init()` → user settings → `eventManager.initTouchEventListeners()` → `device.create()` → `device.initGLState()` → `new StartUpState()`, with a `.catch()` that shows the error on the page (`platform.showPageMessage()`). The first frame and the first one after the state change call `highResTimer.restart()` (`restartTimer`), so the load before them doesn't count as one long frame.
 
 ### Script Registration
 Behavior classes registered with `scriptManager.set( 'Name', factory )` (in each script file's `loadScripts()`) for:
@@ -221,8 +221,8 @@ How the boss fight was bot-played so the user could watch (all temporary, clean 
 
 ### Naming
 - **Classes**: PascalCase (`PlayerShip`, `Level1State`)
-- **Files**: lowercase (`statedefs.js`, `commonstate.js`)
-- **Constants**: SCREAMING_SNAKE_CASE (`ESE_GAME_RELOAD`, `EGS_LEVEL_1`)
+- **Files**: lowercase (`statedefs.js`, `level1state.js`)
+- **Constants**: SCREAMING_SNAKE_CASE (`ESE_GAME_RELOAD`, `TOUCH_FIRE`)
 - **Private vars**: Underscore prefix (`this._event`) - assumed to be pre-allocated cache variables to avoid GC, does not need to be defined in the constructor
 - **Loop counters**: local `let` (`for( let i = 0; ... )`), not `this._i`, like the library (see its "Loop counters" note). Numbers in locals never allocate; only objects need pre-allocating. When the code after a loop reads the counter, declare it before the loop (`let i, j;`, see `randomPointOnShip()` in `miniboss00scripts.js`).
 
@@ -245,7 +245,7 @@ export const exampleManager = new ExampleManager();
 ```
 
 ### Patterns
-- **State Machine**: Game states extend CommonState/GameState
+- **State Machine**: Game states extend GameState
 - **Signal-based Events**: `signalManager.connect_collisionSignal()` for callbacks
 - **Action-based Input**: `actionManager` abstracts keyboard/gamepad
 - **Data-driven Config**: JSON/XML files loaded at runtime
