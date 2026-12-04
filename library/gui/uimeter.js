@@ -11,6 +11,7 @@ import { highResTimer } from '../utilities/highresolutiontimer';
 import { Size } from '../common/size';
 import { UIControl } from './uicontrol';
 import * as uiControlDefs from '../gui/uicontroldefs';
+import * as parseHelper from '../utilities/xmlparsehelper';
 
 // EBangType
 const EBT_RAMP_UP = 0,
@@ -104,8 +105,12 @@ export class UIMeter extends UIControl
         let bangRangeNode = node.querySelector( ':scope > bangRange' );
         if( bangRangeNode )
         {
-            // Get the fast bang time
-            this.fastBangTime = Number(bangRangeNode.getAttribute( 'fastBangTime' ));
+            let desc = `Meter (${this.name})`;
+
+            // Get the fast bang time. The fast bang divides by it.
+            this.fastBangTime = parseHelper.loadNumber( bangRangeNode, 'fastBangTime', desc );
+            if( !(this.fastBangTime > 0) )
+                throw new Error( `Meter <bangRange> fastBangTime must be above 0! (${this.name})` );
 
             // Set the scale type - How the font is scaled to fit within the meter
             let attr = bangRangeNode.getAttribute( 'scaleType' );
@@ -129,12 +134,17 @@ export class UIMeter extends UIControl
                 else if( attr && (attr !== 'rampUp') )
                     console.warn( `Unknown meter bangUpType: "${attr}" in control "${this.name}"` );
 
+                // The bang-ups divide by the estimated time
+                let estimatedTime = parseHelper.loadNumber( rangeNode[i], 'estimatedTime', desc );
+                if( !(estimatedTime > 0) )
+                    throw new Error( `Meter <range> estimatedTime must be above 0! (${this.name})` );
+
                 this.bangRangeAry.push( new BangRange(
-                    Number(rangeNode[i].getAttribute( 'target' )),
+                    parseHelper.loadNumber( rangeNode[i], 'target', desc ),
                     bangType,
-                    Number(rangeNode[i].getAttribute( 'velocity' )),
-                    Number(rangeNode[i].getAttribute( 'estimatedTime' )),
-                    Number(rangeNode[i].getAttribute( 'slowStartTime' )) ) );
+                    parseHelper.loadNumber( rangeNode[i], 'velocity', desc ),
+                    estimatedTime,
+                    parseHelper.loadNumber( rangeNode[i], 'slowStartTime', desc ) ) );
             }
         }
 
@@ -143,7 +153,9 @@ export class UIMeter extends UIControl
         let sizeNode = node.querySelector( ':scope > size' );
         if( sizeNode )
         {
-            this.maxFontStrSize = new Size( Number(sizeNode.getAttribute( 'width' )), Number(sizeNode.getAttribute( 'height' )) );
+            this.maxFontStrSize = new Size(
+                parseHelper.loadNumber( sizeNode, 'width', `Meter (${this.name})` ),
+                parseHelper.loadNumber( sizeNode, 'height', `Meter (${this.name})` ) );
 
             if( !(this.maxFontStrSize.w > 0) || !(this.maxFontStrSize.h > 0) )
                 throw new Error( `Meter <size> width and height must be above 0! (${this.name})` );

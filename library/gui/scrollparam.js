@@ -5,6 +5,7 @@
 
 "use strict";
 import * as menuDefs from '../gui/menudefs';
+import * as parseHelper from '../utilities/xmlparsehelper';
 
 export class ScrollParam
 {
@@ -33,23 +34,24 @@ export class ScrollParam
         {
             this.scrollTypesMap = new Map;
             
-            this.startDelay = Number(node.getAttribute( 'startDelay' ));
-            this.scrollDelay = Number(node.getAttribute( 'scrollDelay' ));
+            let desc = `Scroll (${ownerName})`;
+            this.startDelay = parseHelper.loadNumber( node, 'startDelay', desc );
+            this.scrollDelay = parseHelper.loadNumber( node, 'scrollDelay', desc );
 
             // A missing delay would be 0, a timer that floods the event queue while a key is held
             if( !(this.startDelay > 0) || !(this.scrollDelay > 0) )
                 throw new Error( `Scroll needs a startDelay and scrollDelay greater than 0! (${ownerName})` );
             
-            if( node.getAttribute( 'up' ) === 'true' )
+            if( parseHelper.loadBool( node, 'up', desc ) )
                 this.scrollTypesMap.set( menuDefs.EME_MENU_UP_ACTION, menuDefs.EME_MENU_SCROLL_UP );
 
-            if( node.getAttribute( 'down' ) === 'true' )
+            if( parseHelper.loadBool( node, 'down', desc ) )
                 this.scrollTypesMap.set( menuDefs.EME_MENU_DOWN_ACTION, menuDefs.EME_MENU_SCROLL_DOWN );
 
-            if( node.getAttribute( 'left' ) === 'true' )
+            if( parseHelper.loadBool( node, 'left', desc ) )
                 this.scrollTypesMap.set( menuDefs.EME_MENU_LEFT_ACTION, menuDefs.EME_MENU_SCROLL_LEFT );
 
-            if( node.getAttribute( 'right' ) === 'true' )
+            if( parseHelper.loadBool( node, 'right', desc ) )
                 this.scrollTypesMap.set( menuDefs.EME_MENU_RIGHT_ACTION, menuDefs.EME_MENU_SCROLL_RIGHT );
         }
     }

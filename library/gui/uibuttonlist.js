@@ -11,6 +11,7 @@ import { eventManager } from '../managers/eventmanager';
 import * as uiControlDefs from '../gui/uicontroldefs';
 import * as menuDefs from '../gui/menudefs';
 import * as defs from '../common/defs';
+import * as parseHelper from '../utilities/xmlparsehelper';
 
 export class UIButtonList extends UISubControl
 {
@@ -46,16 +47,18 @@ export class UIButtonList extends UISubControl
         if( actionResponseNode.length === 0 )
             throw new Error( `Button list needs an <actionResponse> node! (${this.name})` );
 
-        if( actionResponseNode[0].getAttribute( 'up' ) === 'true' )
+        let desc = `Button list (${this.name})`;
+
+        if( parseHelper.loadBool( actionResponseNode[0], 'up', desc ) )
             this.actionMask.add( uiControlDefs.EAR_UP );
 
-        if( actionResponseNode[0].getAttribute( 'down' ) === 'true' )
+        if( parseHelper.loadBool( actionResponseNode[0], 'down', desc ) )
             this.actionMask.add( uiControlDefs.EAR_DOWN );
 
-        if( actionResponseNode[0].getAttribute( 'left' ) === 'true' )
+        if( parseHelper.loadBool( actionResponseNode[0], 'left', desc ) )
             this.actionMask.add( uiControlDefs.EAR_LEFT );
 
-        if( actionResponseNode[0].getAttribute( 'right' ) === 'true' )
+        if( parseHelper.loadBool( actionResponseNode[0], 'right', desc ) )
             this.actionMask.add( uiControlDefs.EAR_RIGHT );
     }
 

@@ -69,20 +69,11 @@ export class UIProgressBar extends UIControl
         let rangeNode = xmlNode.querySelector( ':scope > range' );
         if( rangeNode )
         {
-            let attr = rangeNode.getAttribute( 'cur' );
-            if( attr )
-            {
-                this.curValue = Number( attr );
-                this.totalValue = this.curValue;
-            }
-
-            attr = rangeNode.getAttribute( 'min' );
-            if( attr )
-                this.minValue = Number( attr );
-
-            attr = rangeNode.getAttribute( 'max' );
-            if( attr )
-                this.maxValue = Number( attr );
+            let desc = `Progress bar (${this.name})`;
+            this.curValue = parseHelper.loadNumber( rangeNode, 'cur', desc, this.curValue );
+            this.totalValue = this.curValue;
+            this.minValue = parseHelper.loadNumber( rangeNode, 'min', desc, this.minValue );
+            this.maxValue = parseHelper.loadNumber( rangeNode, 'max', desc, this.maxValue );
 
             if( !(this.maxValue > this.minValue) )
                 throw new Error( `Progress bar <range> max must be above min! (${this.name})` );

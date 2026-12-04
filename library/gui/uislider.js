@@ -14,6 +14,10 @@ import { Matrix } from '../utilities/matrix';
 import * as uiControlDefs from '../gui/uicontroldefs';
 import * as menuDefs from '../gui/menudefs';
 import * as defs from '../common/defs';
+import * as parseHelper from '../utilities/xmlparsehelper';
+
+// The <settings> orientation attribute's values
+const SLIDER_ORIENTATION_MAP = new Map( [['HORZ', defs.EO_HORIZONTAL], ['VERT', defs.EO_VERTICAL]] );
 
 var gTempMatrix = new Matrix;
 
@@ -77,32 +81,14 @@ export class UISlider extends UISubControl
         let settingsNode = node.querySelectorAll( ':scope > settings' );
         if( settingsNode.length )
         {
-            let attr = settingsNode[0].getAttribute( 'orientation' );
-            if( attr === 'VERT' )
-                this.orientation = defs.EO_VERTICAL;
-
-            attr = settingsNode[0].getAttribute( 'minValue' );
-            if( attr )
-                this.minValue = Number(attr);
-
-            attr = settingsNode[0].getAttribute( 'maxValue' );
-            if( attr )
-                this.maxValue = Number(attr);
-
-            attr = settingsNode[0].getAttribute( 'incValue' );
-            if( attr )
-                this.incValue = Number(attr);
-
-            attr = settingsNode[0].getAttribute( 'defValue' );
-            if( attr )
-                this.curValue = Number(attr);
-
-            if( settingsNode[0].getAttribute( 'displayValueAsInt' ) === 'true' )
-                this.displayValueAsInt = true;
-
-            attr = settingsNode[0].getAttribute( 'displayValueDecimalPlaces' );
-            if( attr )
-                this.displayValueDecimalPlaces = Number(attr);
+            let desc = `Slider (${this.name})`;
+            this.orientation = parseHelper.loadEnum( settingsNode[0], 'orientation', SLIDER_ORIENTATION_MAP, desc, this.orientation );
+            this.minValue = parseHelper.loadNumber( settingsNode[0], 'minValue', desc, this.minValue );
+            this.maxValue = parseHelper.loadNumber( settingsNode[0], 'maxValue', desc, this.maxValue );
+            this.incValue = parseHelper.loadNumber( settingsNode[0], 'incValue', desc, this.incValue );
+            this.curValue = parseHelper.loadNumber( settingsNode[0], 'defValue', desc, this.curValue );
+            this.displayValueAsInt = parseHelper.loadBool( settingsNode[0], 'displayValueAsInt', desc, this.displayValueAsInt );
+            this.displayValueDecimalPlaces = parseHelper.loadNumber( settingsNode[0], 'displayValueDecimalPlaces', desc, this.displayValueDecimalPlaces );
         }
     }
 
@@ -125,9 +111,7 @@ export class UISlider extends UISubControl
         let settingsNode = node.querySelectorAll( ':scope > settings' );
         if( settingsNode.length )
         {
-            let attr = settingsNode[0].getAttribute( 'maxTravelDistPixels' );
-            if( attr )
-                this.travelDistPixels = Number(attr);
+            this.travelDistPixels = parseHelper.loadNumber( settingsNode[0], 'maxTravelDistPixels', `Slider (${this.name})`, this.travelDistPixels );
         }
 
         // Positioning the button and dragging it both divide by the travel distance

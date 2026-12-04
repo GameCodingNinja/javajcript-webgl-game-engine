@@ -16,6 +16,7 @@ import * as UIControlFactory from './uicontrolfactory';
 import * as uiControlDefs from '../gui/uicontroldefs';
 import * as menuDefs from '../gui/menudefs';
 import * as defs from '../common/defs';
+import * as parseHelper from '../utilities/xmlparsehelper';
 
 const IN_VIEWABLE_AREA = 1;
 const NEW_ACTIVE_CTRL = 2;
@@ -108,13 +109,12 @@ export class UIScrollBox extends UISubControl
         let scrollNode = node.querySelector( ':scope > scroll' );
         if( scrollNode )
         {
-            let attr = scrollNode.getAttribute( 'scrollSpeed' );
-            if( attr )
-                this.scrollSpeed = Number( attr );
+            this.scrollSpeed = parseHelper.loadNumber( scrollNode, 'scrollSpeed', `Scroll box (${this.name})`, this.scrollSpeed );
+            this.pageSpeed = parseHelper.loadNumber( scrollNode, 'pageSpeed', `Scroll box (${this.name})`, this.pageSpeed );
 
-            attr = scrollNode.getAttribute( 'pageSpeed' );
-            if( attr )
-                this.pageSpeed = Number( attr );
+            // A speed of 0 would never reach the next row or page
+            if( !(this.scrollSpeed > 0) || !(this.pageSpeed > 0) )
+                throw new Error( `Scroll box <scroll> scrollSpeed and pageSpeed must be above 0! (${this.name})` );
         }
 
         // Calc the start and end positions of what should
@@ -137,19 +137,15 @@ export class UIScrollBox extends UISubControl
         // Get the initial offset of the first control in the scroll box
         let positionNode = scrollListNode.querySelector( ':scope > position' );
         if( positionNode )
-        {
-            this.initialOffset.x = Number( positionNode.getAttribute( 'x' ) );
-            this.initialOffset.y = Number( positionNode.getAttribute( 'y' ) );
-            this.initialOffset.z = Number( positionNode.getAttribute( 'z' ) );
-        }
+            parseHelper.loadPoint( positionNode, this.initialOffset );
 
         // Get the scroll box info node
         let controlInfoNode = scrollListNode.querySelector( ':scope > controlInfo' );
         if( controlInfoNode === null )
             throw new Error( `Scroll box needs a <controlInfo> node! (${this.name})` );
 
-        this.controlHeight = Number( controlInfoNode.getAttribute( "height" ) );
-        this.visibleCount = Number( controlInfoNode.getAttribute( "visibleInScrollBox" ) );
+        this.controlHeight = parseHelper.loadNumber( controlInfoNode, 'height', `Scroll box (${this.name})` );
+        this.visibleCount = parseHelper.loadNumber( controlInfoNode, 'visibleInScrollBox', `Scroll box (${this.name})` );
 
         if( !(this.controlHeight > 0) )
             throw new Error( `Scroll box <controlInfo> height must be above 0! (${this.name})` );

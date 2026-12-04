@@ -8,6 +8,10 @@
 
 import { settings } from '../utilities/settings';
 import * as defs from '../common/defs';
+import * as parseHelper from '../utilities/xmlparsehelper';
+
+// The type attribute's values
+const SOUND_TYPE_MAP = new Map( [['effect', defs.ESND_EFFECT], ['music', defs.ESND_MUSIC], ['dialog', defs.ESND_DIALOG]] );
 
 export class Sound
 {
@@ -71,66 +75,33 @@ export class Sound
     //
     loadFromNode( node )
     {
-        // Set the default volume if defined. Same goes for the init volume
-        let attr = node.getAttribute( 'defaultVolume' );
-        if( attr )
-        {
-            this.defaultVolume = Number( attr );
-            this.initVolume = this.defaultVolume;
-        }
+        let desc = `Sound (${node.getAttribute( 'id' )}, ${node.getAttribute( 'file' )})`;
 
-        // The init volume mught be different
-        attr = node.getAttribute( 'initVolume' );
-        if( attr )
-        {
-            this.initVolume = Number( attr );
-        }
+        // Set the default volume if defined. The init volume starts the same but might be different
+        this.defaultVolume = parseHelper.loadNumber( node, 'defaultVolume', desc, this.defaultVolume );
+        this.initVolume = parseHelper.loadNumber( node, 'initVolume', desc, this.defaultVolume );
 
-        attr = node.getAttribute( 'type' );
-        if( attr )
-        {
-            if( attr === 'music' )
-                this.type = defs.ESND_MUSIC;
+        if( !(this.defaultVolume >= 0 && this.defaultVolume <= 1) || !(this.initVolume >= 0 && this.initVolume <= 1) )
+            throw new Error( `${desc}: defaultVolume and initVolume must be from 0 to 1!` );
 
-            else if( attr === 'dialog' )
-                this.type = defs.ESND_DIALOG;
-        }
-
-        attr = node.getAttribute( 'playOnLoad' );
-        if( attr )
-            this.playOnLoad = (attr === 'true');
-
-        attr = node.getAttribute( 'loop' );
-        if( attr )
-            this.loop = (attr === 'true');
+        this.type = parseHelper.loadEnum( node, 'type', SOUND_TYPE_MAP, desc, defs.ESND_EFFECT );
+        this.playOnLoad = parseHelper.loadBool( node, 'playOnLoad', desc );
+        this.loop = parseHelper.loadBool( node, 'loop', desc );
 
         // How many plays of the sound can overlap
-        let maxVoices = 1;
-        attr = node.getAttribute( 'maxVoices' );
-        if( attr )
-        {
-            maxVoices = Number( attr );
-            if( !Number.isInteger( maxVoices ) || maxVoices < 1 )
-                throw new Error( `Sound maxVoices must be a whole number of 1 or more (${node.getAttribute( 'id' )}, ${node.getAttribute( 'file' )}, ${attr})!` );
-        }
+        let maxVoices = parseHelper.loadNumber( node, 'maxVoices', desc, 1 );
+        if( !Number.isInteger( maxVoices ) || maxVoices < 1 )
+            throw new Error( `${desc}: maxVoices must be a whole number of 1 or more!` );
 
         // Each play's pitch is random within +/- pitchRange cents (100 cents = 1 semitone)
-        attr = node.getAttribute( 'pitchRange' );
-        if( attr )
-        {
-            this.pitchRange = Number( attr );
-            if( !(this.pitchRange >= 0) )
-                throw new Error( `Sound pitchRange must be a number of 0 or more (${node.getAttribute( 'id' )}, ${node.getAttribute( 'file' )}, ${attr})!` );
-        }
+        this.pitchRange = parseHelper.loadNumber( node, 'pitchRange', desc );
+        if( this.pitchRange < 0 )
+            throw new Error( `${desc}: pitchRange must be 0 or more!` );
 
         // Each play is quieter by a random fraction of up to volumeRange (0.15 = 85% to 100% of the volume)
-        attr = node.getAttribute( 'volumeRange' );
-        if( attr )
-        {
-            this.volumeRange = Number( attr );
-            if( !(this.volumeRange >= 0 && this.volumeRange <= 1) )
-                throw new Error( `Sound volumeRange must be a number from 0 to 1 (${node.getAttribute( 'id' )}, ${node.getAttribute( 'file' )}, ${attr})!` );
-        }
+        this.volumeRange = parseHelper.loadNumber( node, 'volumeRange', desc );
+        if( this.volumeRange < 0 || this.volumeRange > 1 )
+            throw new Error( `${desc}: volumeRange must be from 0 to 1!` );
 
         for( let i = 0; i < maxVoices; ++i )
         {

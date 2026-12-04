@@ -18,6 +18,7 @@ import { GamepadEvent } from '../common/gamepadevent';
 import * as genFunc from '../utilities/genfunc';
 import * as menuDefs from '../gui/menudefs';
 import * as defs from '../common/defs';
+import * as parseHelper from '../utilities/xmlparsehelper';
 
 class MenuManager extends ManagerBase
 {
@@ -242,7 +243,7 @@ class MenuManager extends ManagerBase
             let defaultMenu = treeNode[i].getAttribute( 'default' ) || '';
 
             // Is this menu an interface menu?
-            let interfaceMenu = (treeNode[i].getAttribute( 'interfaceMenu' ) === 'true');
+            let interfaceMenu = parseHelper.loadBool( treeNode[i], 'interfaceMenu', `Menu tree (${name})` );
 
             // Tree names are unique across all the groups, so a tree can be found by its name alone
             for( let [treeGroup, groupMap] of this.menuTreeMapMap )

@@ -86,7 +86,7 @@ export class UIControl extends ControlBase
             this.setDefaultState( attr );
 
         // Set if mouse selection is the down message
-        if( xmlNode.getAttribute( 'mouseSelectDown' ) === 'true' )
+        if( parseHelper.loadBool( xmlNode, 'mouseSelectDown', `Control (${this.name})` ) )
             this.mouseSelectType = defs.EAP_DOWN;
 
         // Setup the action. Only the control's own, not one from its sub controls.

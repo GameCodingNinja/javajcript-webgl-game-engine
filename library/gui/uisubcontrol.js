@@ -13,6 +13,7 @@ import * as UIControlFactory from './uicontrolfactory';
 import * as uiControlDefs from '../gui/uicontroldefs';
 import * as menuDefs from '../gui/menudefs';
 import * as defs from '../common/defs';
+import * as parseHelper from '../utilities/xmlparsehelper';
 
 export class UISubControl extends UIControl
 {
@@ -51,9 +52,7 @@ export class UISubControl extends UIControl
         if( subControlSettingsNode.length )
         {
             // Does this sub control respond to select? The default is false.
-            let attr = subControlSettingsNode[0].getAttribute( 'respondsToSelectMsg' );
-            if( attr === 'true' )
-                this.respondsToSelectMsg = true;
+            this.respondsToSelectMsg = parseHelper.loadBool( subControlSettingsNode[0], 'respondsToSelectMsg', `Control (${this.name})`, this.respondsToSelectMsg );
         }
 
         // Get the sub controls node
