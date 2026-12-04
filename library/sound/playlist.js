@@ -588,7 +588,7 @@ export class PlayList
 
     // 
     //  DESC: Pause the sound. A script freezes: its clock stops, and the sounds it's holding (see isHeld)
-    //        that are playing pause and hold their fades
+    //        that are playing pause and hold their fades (except those fading out to a pause or stop)
     //
     pause()
     {
@@ -601,7 +601,11 @@ export class PlayList
                 for( let i = 0; i < this.stepAry.length; ++i )
                 {
                     this._step = this.stepAry[i];
-                    if( this.isHeld( this._step ) && this._step.target.isPlaying() )
+
+                    // Not a sound already fading out to a pause or stop (ex: the game crossfading the music
+                    // channel to the menu music): pausing it now would cut it instead of fading it
+                    if( this.isHeld( this._step ) && this._step.target.isPlaying() &&
+                        !(this._step.target.fading && (this._step.target.fadeEndAction !== defs.ESND_FADE_NONE)) )
                     {
                         this._step.target.pause();
                         this._step.target.fadeHold = true;

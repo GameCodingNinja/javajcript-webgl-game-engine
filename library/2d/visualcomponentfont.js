@@ -368,7 +368,8 @@ export class VisualComponentFont extends VisualComponentQuad
                  (fontString !== this.fontData.fontString) &&
                  (this.vbo !== null) )
         {
-            this.fontData.fontString = '';
+            // The VBO already holds this string (built before a setFontString() changed fontString)
+            this.fontData.fontString = fontString;
         }
     }
 

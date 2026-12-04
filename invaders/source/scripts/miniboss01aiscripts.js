@@ -77,7 +77,9 @@ class AI_MiniBoss01_Descend extends aiNode
             gsnd.fadeTo( 1.0, 4000 );
         }
 
-        if( this.state === defs.EAIS_ACTIVE )
+        // Killed during the descent: the die script moves it now (it runs before this leaf, which would put
+        // the mini-boss back on its descent)
+        if( (this.state === defs.EAIS_ACTIVE) && this.sprite.collisionComponent.enable )
         {
             this.easingY.execute();
             this.sprite.setPosXYZ( this.sprite.pos.x, this.easingY.getValue() );
@@ -123,7 +125,7 @@ class AI_MiniBoss01_Seek_and_Destroy extends aiNode
         this.easingY.init(
             this.sprite.pos.y,
             this.data.playerShipSprite.pos.y,
-            (Math.abs(this.sprite.pos.y - this.data.playerShipSprite.pos.y) / gameDefs.pixel_per_sec_100) * highResTimer.timeScale,
+            Math.abs(this.sprite.pos.y - this.data.playerShipSprite.pos.y) / gameDefs.pixel_per_sec_100,
             gLinear );
     }
 

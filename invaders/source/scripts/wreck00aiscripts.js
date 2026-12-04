@@ -25,6 +25,10 @@ const WRECK00_PATH_STRAIGHT = 0,
       WRECK00_PATH_CLIMB = 2,
       WRECK00_PATH_S = 3;
 
+// Added to each building attack shake step's time (shakeTimeout, 40 down to -10 ms). Matches the step timing
+// the attack had at 60 fps when it was timed by frames (about 10 s for the whole attack)
+const WRECK00_SHAKE_STEP_EXTRA_MS = 25;
+
 
 //
 //  DESC: The wreck00 group (one for every wreck00, aiManager runs update() once a frame): the building lock cap.
@@ -556,10 +560,11 @@ class AI_Wreck00_DestroyBuilding extends AI_Wreck00_base
                 this.sprite.buildingBaseY = this.sprite.targetBuilding.pos.y;
             }
 
-            // Shake a the enemy to simulate it attacking the building
-            if( this.shakeTime < 0 )
+            // Shake a the enemy to simulate it attacking the building. The steps are timed by the clock, not
+            // by frames, so the attack takes the same time at any frame rate (a slow frame can run several)
+            while( (this.state === defs.EAIS_ACTIVE) && (this.shakeTime < 0) )
             {
-                this.shakeTime = highResTimer.elapsedTime + this.shakeTimeout;
+                this.shakeTime += this.shakeTimeout + WRECK00_SHAKE_STEP_EXTRA_MS;
                 this.sprite.incPosXYZ( this.offset[this.indexX], this.offset[this.indexY] );
 
                 // Shake the building with it, at the enemy's current shake level. Only jitter downward - the

@@ -333,8 +333,12 @@ class EventManager
         {
             //console.log('onKeyDown');
             // The whole page goes fullscreen, not the canvas, so page overlays such as portal ads stay visible
+            // (iPhone Safari has no requestFullscreen; a refused request, ex: a portal iframe without fullscreen, is ignored)
             if (!document.fullscreenElement)
-                document.documentElement.requestFullscreen();
+            {
+                if (document.documentElement.requestFullscreen)
+                    document.documentElement.requestFullscreen().catch(() => {});
+            }
 
             else if (document.exitFullscreen)
                 document.exitFullscreen();
@@ -704,7 +708,8 @@ class EventManager
     onTouchStart( event )
     {
         // Request fullscreen on first touch if not already fullscreen (the whole page, see onKeyUp())
-        if( !document.fullscreenElement )
+        // (iPhone Safari has no requestFullscreen, so check for it or every touch would throw)
+        if( !document.fullscreenElement && document.documentElement.requestFullscreen )
             document.documentElement.requestFullscreen().catch(() => {});
 
         // While a menu is active, route the touch into the menu system as synthetic
@@ -772,17 +777,18 @@ class EventManager
     }
 
     //
-    //  DESC: Handle onTouchEnd and onTouchCancel events - state only, no event queuing
+    //  DESC: Handle onTouchEnd and onTouchCancel events
     //
     onTouchEnd( event )
     {
         // Release the menu-captured touch (always, even if the menu has since
         // closed) so the synthetic mouseup fires and the control state is reset.
+        // Then free the gameplay touches that ended with it (the menu touch has no slot),
+        // ex: a d-pad finger lifted while a menu finger is still down
         if( this.menuTouchId !== -1 )
         {
             event.preventDefault();
             this._menuTouchEnd( event );
-            return;
         }
 
         for( let ti = 0; ti < event.changedTouches.length; ++ti )

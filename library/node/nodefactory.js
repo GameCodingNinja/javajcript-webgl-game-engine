@@ -65,6 +65,9 @@ function loadSprite( node, nodeData )
     // Load from sprite data
     node.sprite.load( nodeData.xmlNode );
 
+    // What a recycled sprite goes back to when it's taken from the pool
+    node.sprite.saveResetTrans( nodeData.xmlNode );
+
     // Mainly for font sprites
     node.sprite.init();
 

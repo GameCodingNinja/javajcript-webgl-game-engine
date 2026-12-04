@@ -370,6 +370,9 @@ export class Matrix
         //  0    0    1/(zn-zf)   0
         //  0    0    zn/(zn-zf)  1
 
+        // Start from identity so nothing is left from a perspective matrix
+        this.initilizeMatrix();
+
         this.matrix[0] = 2 / w;
         this.matrix[5] = 2 / h;
         this.matrix[10] = 1 / (zn-zf);
@@ -392,11 +395,15 @@ export class Matrix
         let yScale = 1 / Math.tan(fovy/2);
         let xScale = yScale / aspect;
 
+        // Start from identity, then clear the bottom right (clip w = -z, not -z + 1)
+        this.initilizeMatrix();
+
         this.matrix[0] = xScale;
         this.matrix[5] = yScale;
         this.matrix[10] = zf / (zn-zf);
         this.matrix[11] = -1;
         this.matrix[14] = zn * zf / (zn-zf);
+        this.matrix[15] = 0;
     }
     
     //

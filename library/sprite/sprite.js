@@ -15,6 +15,7 @@ import { VisualComponent3D } from '../3d/visualcomponent3d';
 import { NullVisualComponent } from '../common/nullvisualcomponent';
 import { CollisionComponent } from '../collision/collisioncomponent';
 import { Matrix } from '../utilities/matrix';
+import { Point } from '../common/point';
 import * as defs from '../common/defs';
 
 // The 2D physics component class. Set by the physics world manager, so only the games that
@@ -46,6 +47,10 @@ export class Sprite extends GameObject
 
         // Collision part of the sprite.
         this.collisionComponent = null;
+
+        // The node a pooled sprite was last reset from and its parsed transform (see reset())
+        this.resetXmlNode = null;
+        this.resetTrans = null;
         
         // Allocate the sprite specific objects
         if( objData.is2D() )
@@ -156,13 +161,51 @@ export class Sprite extends GameObject
         if( this.physicsComponent )
             this.physicsComponent.setActive( true );
 
-        // Reload from XML node
-        this.reload( xmlNode );
+        // Copy back the transform saved when the sprite was loaded from this node (saveResetTrans()), so
+        // taking a sprite from the pool doesn't parse XML or allocate during gameplay. Another node is parsed.
+        if( this.resetXmlNode !== xmlNode )
+        {
+            this.reload( xmlNode );
+            this.saveResetTrans( xmlNode );
+        }
+        else
+        {
+            this.parameters.bitmask = this.resetTrans.parameters;
+            this.pos.copy( this.resetTrans.pos );
+            this.rot.copy( this.resetTrans.rot );
+            this.scale.copy( this.resetTrans.scale );
+            this.transPos.copy( this.pos );
+            this.setFrame( this.resetTrans.frameIndex );
+
+            if( this.visualComponent.isFontSprite() )
+                this.visualComponent.loadFontPropFromNode( xmlNode );
+
+            this.init();
+
+            if( this.physicsComponent )
+                this.physicsComponent.setTransform( this.pos.x, this.pos.y, this.rot.z, true );
+        }
 
         // Prepare any script functions that are flagged to prepareOnInit
         this.prepareScriptOnInit();
     }
     
+    // 
+    //  DESC: Save the transform, visibility and frame just loaded from the node, for reset() to copy back
+    //
+    saveResetTrans( xmlNode )
+    {
+        if( this.resetTrans === null )
+            this.resetTrans = { pos: new Point, rot: new Point, scale: new Point, parameters: 0, frameIndex: 0 };
+
+        this.resetTrans.pos.copy( this.pos );
+        this.resetTrans.rot.copy( this.rot );
+        this.resetTrans.scale.copy( this.scale );
+        this.resetTrans.parameters = this.parameters.bitmask;
+        this.resetTrans.frameIndex = this.visualComponent.frameIndex;
+        this.resetXmlNode = xmlNode;
+    }
+
     // 
     //  DESC: Init the sprite
     //

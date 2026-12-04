@@ -66,6 +66,15 @@ const MIN_LOAD_TIME = 1500;
 const STARTUP_ASSET_COUNT = 142,
       STARTUP_ASSET_COUNT_MOBILE = 133;
       
+//
+//  DESC: Show a load error on the page instead of a black screen
+//
+function showLoadError( error )
+{
+    console.error( error );
+    platform.showPageMessage( `The game couldn't load: ${error.message}` );
+}
+
 export class StartUpState extends GameState
 {
     constructor( gameLoopCallback )
@@ -153,7 +162,10 @@ export class StartUpState extends GameState
         })
 
         // Last thing to do is call the preload complete function
-        .then(() => this.preloadComplete() );
+        .then(() => this.preloadComplete() )
+
+        // Show why instead of a black screen (ex: a load-time data check)
+        .catch( (error) => showLoadError( error ) );
     }
 
     //
@@ -201,10 +213,8 @@ export class StartUpState extends GameState
 
             platform.onPause(() =>
             {
-                if( menuManager.initialized && !menuManager.active)
-                {
-                    eventManager.dispatchEvent( menuDefs.EME_MENU_ESCAPE_ACTION, 'pause_tree' );
-                }
+                // Pause like a focus loss: Level1State opens the pause menu only while a game is being played
+                eventManager.dispatchEvent( menuDefs.EME_USER_FOCUS_LOST );
 
                 //console.log('Suspend game');
             });
@@ -344,6 +354,9 @@ export class StartUpState extends GameState
 
         // Last thing to do is to dispatch the event that the load is complete
         .then( () => eventManager.dispatchEvent( stateDefs.ESE_ASSET_LOAD_COMPLETE ) )
+
+        // Show why instead of a black screen (ex: a load-time data check)
+        .catch( (error) => showLoadError( error ) );
     }
 
     //

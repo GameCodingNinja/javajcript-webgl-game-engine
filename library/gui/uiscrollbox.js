@@ -447,9 +447,16 @@ export class UIScrollBox extends UISubControl
     //
     activateFirstInactiveControl()
     {
+        // Not a stale index from the last time the menu was open
+        this.activeScrollCtrl = defs.NO_ACTIVE_CONTROL;
+
         if( super.baseActivateFirstInactiveControl() )
         {
-            for( let i = 0; i < this.scrollControlAry.length; ++i )
+            // Only the rows in view: the box keeps its scroll position when the menu is opened again,
+            // and a row out of view isn't updated, rendered or selectable
+            let end = Math.min( this.firstScrollCtrlIndex + this.visibleCount, this.scrollControlAry.length );
+
+            for( let i = this.firstScrollCtrlIndex; i < end; ++i )
             {
                 if( this.scrollControlAry[i].activateFirstInactiveControl() )
                 {
@@ -965,6 +972,22 @@ export class UIScrollBox extends UISubControl
         // Update the bounds and the slider to the aligned position
         this.setStartEndPos();
         this.subControlAry[0].setSlider( this.scrollCurPos );
+    }
+
+    // 
+    //  DESC: Reset the control. A scroll still running (ex: Down held while the menu closes, so its key up
+    //        is never handled) is ended at the aligned position, or it would keep going when reopened.
+    //
+    reset( complete )
+    {
+        super.reset( complete );
+
+        if( this.scrollVector )
+        {
+            this.alignScrollPosition();
+            this.repositionScrollControls();
+            this.scrollVector = 0;
+        }
     }
 
     // 

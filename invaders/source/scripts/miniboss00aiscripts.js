@@ -85,7 +85,9 @@ class AI_MiniBoss00_Descend extends aiNode
             gsnd.fadeTo( 0.3, 1250 );
         }
 
-        if( this.state === defs.EAIS_ACTIVE )
+        // Killed during the descent: the die script moves it now (it runs before this leaf, which would put
+        // the mini-boss back on its descent, and mini_boss_00 would start its loop sound after the kill)
+        if( (this.state === defs.EAIS_ACTIVE) && this.sprite.collisionComponent.enable )
         {
             this.easingY.execute();
             this.sprite.setPosXYZ( this.sprite.pos.x, this.easingY.getValue() );

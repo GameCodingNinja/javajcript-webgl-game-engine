@@ -60,7 +60,8 @@ export class Hold
 }
 
 //
-//  DESC: Script for playing the frames of an animation
+//  DESC: Script for playing the frames of an animation. A timer and a counter, not a generator,
+//        so starting it (ex: every explosion) doesn't allocate during gameplay
 //
 export class PlayAnim
 {
@@ -72,7 +73,6 @@ export class PlayAnim
         this.fps = 0;
         this.counter = 0;
         this.loop = false;
-        this.iter = null;
     }
     
     // 
@@ -88,119 +88,39 @@ export class PlayAnim
         this.time = 1000.0 / this.fps;
         this.loop = loop;
         this.counter = 0;
-        this.iter = this.iteration();
-    }
-
-    // 
-    //  DESC: Iterate the logic
-    //
-    * iteration()
-    {
-        do
-        {
-            this.time -= highResTimer.elapsedTime;
-
-            if( this.time < 0 )
-            {
-                this.time = 1000.0 / this.fps;
-                this.counter++;
-                
-                if( this.counter < this.frameCount )
-                {
-                    this.sprite.setFrame( this.counter );
-                }
-                else
-                {
-                    if( this.loop )
-                    {
-                        this.counter = 0;
-                        this.sprite.setFrame( this.counter );
-                    }
-                    else
-                        break;
-                }
-            }
-
-            yield;
-        }
-        while(true)
     }
     
     // 
-    //  DESC: Execute the iteration
+    //  DESC: Play the next frame when its time is up. Returns true when a non-looping animation is done.
     //
     execute()
     {
-        return this.iter.next().done;
-    }
-}
+        if( this.counter >= this.frameCount )
+            return true;
 
-//
-//  DESC: Execute an action at a specific frame rate
-//
-export class FrameExecute
-{
-    constructor()
-    {
-        this.time = 0;
-        this.duration = 0;
-        this.durationTime = 0;
-        this.fps = 0;
-        this.iter = null;
-        this.callback = null;
-    }
-    
-    // 
-    //  DESC: Init the script for use
-    //
-    init( fps, callback, duration = 0 )
-    {
-        this.fps = fps;
-        this.time = 1000.0 / this.fps;
-        this.duration = duration;
-        if( duration > 0 )
-            this.durationTime = 1000.0 / duration;
-        this.callback = callback;
-        this.iter = this.iteration();
-    }
+        this.time -= highResTimer.elapsedTime;
 
-    // 
-    //  DESC: Iterate the logic
-    //
-    * iteration()
-    {
-        do
+        if( this.time < 0 )
         {
-            this.time -= highResTimer.elapsedTime;
+            this.time = 1000.0 / this.fps;
+            this.counter++;
 
-            if( this.time < 0 )
+            if( this.counter < this.frameCount )
             {
-                this.time = 1000.0 / this.fps;
-                this.callback();
+                this.sprite.setFrame( this.counter );
             }
-
-            // Do we specify a count
-            if( this.duration > 0 )
+            else if( this.loop )
             {
-                this.durationTime -= highResTimer.elapsedTime;
-                if( this.durationTime < 0 )
-                    break;
+                this.counter = 0;
+                this.sprite.setFrame( this.counter );
             }
-
-            yield;
+            else
+                return true;
         }
-        while( true );
-    }
-    
-    // 
-    //  DESC: Execute the iteration
-    //
-    execute()
-    {
-        return this.iter.next().done;
+
+        return false;
     }
 }
-
 
 //
 //  DESC: Script for fading in the menu

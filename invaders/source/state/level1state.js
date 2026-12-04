@@ -450,15 +450,10 @@ export class Level1State extends GameState
         // Swarm out (Level1State.handleEnemySpawn() restarts the Pest spawn timer when it's gone)
         this.swarmActive = false;
 
-        // The game start menu is up (first start and restart): the spawn timers don't run until it
+        // The game start menu is up (first start and restart): the music and spawn timers don't run until it
         // closes (resumed in the EME_MENU_TRANS_OUT handler). Disabled timers ignore pause; they're
         // enabled during gameplay.
-        this.wreck00SpawnTimer.pause();
-        this.miniBossSpawnTimer.pause();
-        this.healthSpawnTimer.pause();
-        this.wreck00MaxTimer.pause();
-        this.pestSpawnTimer.pause();
-        this.train.timer.pause();
+        this.pauseGameTimers();
     }
 
     // 
@@ -524,6 +519,7 @@ export class Level1State extends GameState
             this.moveDirX = MOVE_NULL;
             this.moveDirY = MOVE_NULL;
             this.lastMoveDirX = MOVE_NULL;
+            this.lastMoveAction = defs.EAP_IDLE;
 
             this.easingX.clear();
             this.easingY.clear();
@@ -1091,8 +1087,10 @@ export class Level1State extends GameState
     //
     handleEvent( event )
     {
-        // Have the menu manager handle events
-        menuManager.handleEvent( event );
+        // Have the menu manager handle events. Input that would open a menu waits for the game to be ready:
+        // during a rewarded ad or a restart load, Escape or Start would open the pause menu behind the fade
+        if( this.gameReady || menuManager.active || (event instanceof GenericEvent) )
+            menuManager.handleEvent( event );
         
         if( event instanceof GenericEvent )
         {

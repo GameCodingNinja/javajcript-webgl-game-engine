@@ -161,7 +161,7 @@ Enemy projectiles live in the **`_enemy_shot_` strategy** ([enemyshot.strategy](
 
 **Rotation/animation tips:**
 - `setRotXYZ(0, 0, angle, false)` takes **radians** with `false` (degrees otherwise). Z rotation is counter-clockwise with +Y up, so art that points **right (+X)** uses `Math.atan2(dy, dx)` directly as its rotation.
-- For a simple 2-frame cycle, toggle `setFrame(1 - visualComponent.frameIndex)` on a timer. `utilScripts.PlayAnim.init()` allocates a generator each call (GC on every shot).
+- For a simple 2-frame cycle, toggle `setFrame(1 - visualComponent.frameIndex)` on a timer, or use `utilScripts.PlayAnim` (a timer and a frame counter; `init()` doesn't allocate, so it's fine on every shot or explosion).
 - Homing that never lets go is undodgeable. Boss00's missile commits to a straight final run once it's close **and** lined up (`BOSS00_MISSILE_LOCK_DIST` / `LOCK_ALIGN`), which keeps it hitting a still player but dodgeable.
 
 ### Sound Fades
@@ -333,7 +333,7 @@ Touch event types are split between library (generic) and game (specific):
 - **Library** (`library/common/touchevent.js`): `TOUCH_DPAD_UP/DOWN/LEFT/RIGHT`, `TOUCH_BUTTON_DOWN/UP`
 - **Game** (`source/state/gamedefs.js`, starting at 100): `TOUCH_FIRE`, `TOUCH_PAUSE`, `TOUCH_BOOST`, `TOUCH_SHIELD`
 - Game-specific touch key codes are registered via `actionManager.registerTouchKeyCode()` in `StartUpState` before `loadFromObj()`
-- The callbacks turn gestures into touch events with `eventManager.queueTouchEvent( type, action )`, so they reach `handleEvent()` like key presses. Gameplay input (`handleEvent()`'s key, gamepad and touch events, `onLeftTouch()`) is ignored while `gameReady` is false: during a rewarded ad, and during a restart, which reloads the player ship (`playerShip` is null until it's loaded).
+- The callbacks turn gestures into touch events with `eventManager.queueTouchEvent( type, action )`, so they reach `handleEvent()` like key presses. Gameplay input (`handleEvent()`'s key, gamepad and touch events, `onLeftTouch()`) is ignored while `gameReady` is false: during a rewarded ad, and during a restart, which reloads the player ship (`playerShip` is null until it's loaded). So is menu input while no menu is open (`menuManager.handleEvent()` only gets it when `gameReady`, a menu is active or it's a `GenericEvent`), so Escape, Start or the pause swipe can't open the pause menu behind the fade. The YouTube `onPause` hook dispatches `EME_USER_FOCUS_LOST` (like the GameMonetize ad pause) for the same reason.
 - Touch callbacks are registered in `Level1State` constructor inside `isMobile()` check:
   - `eventManager.leftTouchCallback` — per-frame left-side processing (Y position tracking)
   - `eventManager.leftTouchEndCallback` — left-side touch release

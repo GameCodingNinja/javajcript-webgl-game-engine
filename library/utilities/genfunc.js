@@ -83,7 +83,17 @@ export function downloadFile( fileType, filePath )
                                     reject( Error(`XML parse error, the file isn't well-formed XML (${filePath})!`) );
                             }
                             else if( fileType === 'json' && this.responseText )
-                                resolve(JSON.parse(this.responseText));
+                            {
+                                // A throw here is outside the promise, so it would never settle
+                                try
+                                {
+                                    resolve(JSON.parse(this.responseText));
+                                }
+                                catch( error )
+                                {
+                                    reject( Error(`JSON parse error (${filePath}): ${error.message}`) );
+                                }
+                            }
 
                             else if( fileType === 'txt' && this.responseText )
                                 resolve(this.responseText);
