@@ -14,52 +14,6 @@ import { Color } from '../../../library/common/color';
 import * as stateDefs from '../state/statedefs';
 
 //
-//  DESC: Script for holding for time duration
-//
-export class Hold
-{
-    constructor()
-    {
-        this.time = 0;
-        this.iter = null;
-    }
-    
-    // 
-    //  DESC: Init the script for use
-    //
-    init( time )
-    {
-        this.time = time;
-        this.iter = this.iteration();
-    }
-
-    // 
-    //  DESC: Iterate the logic
-    //
-    * iteration()
-    {
-        do
-        {
-            this.time -= highResTimer.elapsedTime;
-
-            if( this.time < 0 )
-                break;
-
-            yield;
-        }
-        while( true );
-    }
-    
-    // 
-    //  DESC: Execute the iteration
-    //
-    execute()
-    {
-        return this.iter.next().done;
-    }
-}
-
-//
 //  DESC: Script for playing the frames of an animation. A timer and a counter, not a generator,
 //        so starting it doesn't allocate during gameplay
 //
@@ -220,6 +174,7 @@ class ScreenFade
     {
         this.floatAry = new Float32Array([0, 0, 0, 1]);
         this.fadeTo = new FadeTo();
+        this.started = false;
 
         // Continues the init
         this.recycle( current, final, time, fadeType );
@@ -230,56 +185,45 @@ class ScreenFade
     //
     recycle( current, final, time, fadeType )
     {
-        this.iter = this.iteration();
         this.fadeTo.init( current, final, time );
         this.fadeType = fadeType;
+        this.started = false;
     }
 
     // 
-    //  DESC: Iterate the logic
-    //
-    * iteration()
-    {
-        let result;
-
-        if( this.fadeTo.inc > 0 )
-            eventManager.dispatchEvent( stateDefs.ESE_FADE_IN_START, this.fadeType );
-        else
-            eventManager.dispatchEvent( stateDefs.ESE_FADE_OUT_START, this.fadeType );
-
-        do
-        {
-            result = this.fadeTo.execute();
-            
-            this.floatAry[0] = this.fadeTo.value;
-            this.floatAry[1] = this.fadeTo.value;
-            this.floatAry[2] = this.fadeTo.value;
-
-            if( result )
-            {
-                shaderManager.setAllShaderValue4fv( 'additive', this.floatAry );
-
-                if( this.fadeTo.inc > 0 )
-                    eventManager.dispatchEvent( stateDefs.ESE_FADE_IN_COMPLETE, this.fadeType );
-                else
-                    eventManager.dispatchEvent( stateDefs.ESE_FADE_OUT_COMPLETE, this.fadeType );
-
-                break;
-            }
-
-            shaderManager.setAllShaderValue4fv( 'additive', this.floatAry );
-
-            yield;
-        }
-        while( true );
-    }
-    
-    // 
-    //  DESC: Execute the iteration
+    //  DESC: Step the fade. Returns true when it's done. A flag and a timer, not a generator,
+    //        so starting a fade doesn't allocate
     //
     execute()
     {
-        return this.iter.next().done;
+        // First step: tell the game the fade started
+        if( !this.started )
+        {
+            this.started = true;
+
+            if( this.fadeTo.inc > 0 )
+                eventManager.dispatchEvent( stateDefs.ESE_FADE_IN_START, this.fadeType );
+            else
+                eventManager.dispatchEvent( stateDefs.ESE_FADE_OUT_START, this.fadeType );
+        }
+
+        let result = this.fadeTo.execute();
+
+        this.floatAry[0] = this.fadeTo.value;
+        this.floatAry[1] = this.fadeTo.value;
+        this.floatAry[2] = this.fadeTo.value;
+
+        shaderManager.setAllShaderValue4fv( 'additive', this.floatAry );
+
+        if( result )
+        {
+            if( this.fadeTo.inc > 0 )
+                eventManager.dispatchEvent( stateDefs.ESE_FADE_IN_COMPLETE, this.fadeType );
+            else
+                eventManager.dispatchEvent( stateDefs.ESE_FADE_OUT_COMPLETE, this.fadeType );
+        }
+
+        return result;
     }
 }
 

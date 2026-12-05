@@ -88,37 +88,21 @@ class Menu_TransIn
         this.menu.setVisible( true );
         this.fadeTo.init( 0, 1, 250 );
 
-        this.iter = this.iteration();
     }
 
     // 
-    //  DESC: Iterater the logic
-    //
-    * iteration()
-    {
-        do
-        {
-            if( this.fadeTo.execute() )
-            {
-                this.menu.setAlpha( this.fadeTo.value );
-                eventManager.dispatchEvent( menuDefs.EME_MENU_TRANS_IN, menuDefs.ETC_END, this.menu );
-
-                break;
-            }
-
-            this.menu.setAlpha( this.fadeTo.value );
-
-            yield;
-        }
-        while( true );
-    }
-    
-    // 
-    //  DESC: Execute the iteration
+    //  DESC: Step the fade. Returns true when it's done. A timer, not a generator, so it doesn't allocate
     //
     execute()
     {
-        return this.iter.next().done;
+        let done = this.fadeTo.execute();
+
+        this.menu.setAlpha( this.fadeTo.value );
+
+        if( done )
+            eventManager.dispatchEvent( menuDefs.EME_MENU_TRANS_IN, menuDefs.ETC_END, this.menu );
+
+        return done;
     }
 }
 
@@ -145,38 +129,21 @@ class Menu_TransOut
         this.menu.setVisible( true );
         this.fadeTo.init( this.menu.alpha, 0, 250 );
 
-        this.iter = this.iteration();
     }
 
     // 
-    //  DESC: Iterater the logic
-    //
-    * iteration()
-    {
-        do
-        {
-            if( this.fadeTo.execute() )
-            {
-                this.menu.setAlpha( this.fadeTo.value );
-
-                eventManager.dispatchEvent( menuDefs.EME_MENU_TRANS_OUT, menuDefs.ETC_END, this.menu );
-
-                break;
-            }
-
-            this.menu.setAlpha( this.fadeTo.value );
-
-            yield;
-        }
-        while( true );
-    }
-    
-    // 
-    //  DESC: Execute the iteration
+    //  DESC: Step the fade. Returns true when it's done. A timer, not a generator, so it doesn't allocate
     //
     execute()
     {
-        return this.iter.next().done;
+        let done = this.fadeTo.execute();
+
+        this.menu.setAlpha( this.fadeTo.value );
+
+        if( done )
+            eventManager.dispatchEvent( menuDefs.EME_MENU_TRANS_OUT, menuDefs.ETC_END, this.menu );
+
+        return done;
     }
 }
 
@@ -354,7 +321,6 @@ class Base_Control_Active
         this.hiColor = new Color;
         this.lowColor = new Color;
         this.colorTo = new utilScripts.ColorTo;
-        this.iter = null;
 
         this.toggle = false;
     }
@@ -375,43 +341,30 @@ class Base_Control_Active
         this.lowColor.transformHSV( 0, 1, lowHSV );
         
         this.colorTo.init( this.sprite.getColor(), this.hiColor, 500 );
-        this.iter = this.iteration();
         
         this.toggle = false;
     }
 
     // 
-    //  DESC: Iterate the logic
-    //
-    * iteration()
-    {
-        do
-        {
-            if( this.colorTo.execute() )
-            {
-                this.sprite.setColor( this.colorTo.value );
-
-                if( this.toggle )
-                    this.colorTo.init( this.sprite.getColor(), this.hiColor, 500 );
-                else
-                    this.colorTo.init( this.sprite.getColor(), this.lowColor, 500 );
-                
-                this.toggle = !this.toggle;
-            }
-
-            this.sprite.setColor( this.colorTo.value );
-
-            yield;
-        }
-        while( true );
-    }
-    
-    // 
-    //  DESC: Execute the iteration
+    //  DESC: Pulse between the hi and low colors (never done). A timer, not a generator, so it doesn't allocate
     //
     execute()
     {
-        return this.iter.next().done;
+        if( this.colorTo.execute() )
+        {
+            this.sprite.setColor( this.colorTo.value );
+
+            if( this.toggle )
+                this.colorTo.init( this.sprite.getColor(), this.hiColor, 500 );
+            else
+                this.colorTo.init( this.sprite.getColor(), this.lowColor, 500 );
+            
+            this.toggle = !this.toggle;
+        }
+
+        this.sprite.setColor( this.colorTo.value );
+
+        return false;
     }
 }
 
@@ -483,7 +436,6 @@ class Base_Control_Selected
         this.lowColor = new Color;
 
         this.colorTo = new utilScripts.ColorTo;
-        this.iter = null;
 
         this.toggle = false;
     }
@@ -504,46 +456,31 @@ class Base_Control_Selected
         this.lowColor.transformHSV( 0, 1, lowHSV );
         
         this.colorTo.init( this.hiColor, this.lowColor, 120 );
-        this.iter = this.iteration();
         
         this.toggle = false;
     }
 
     // 
-    //  DESC: Iterate the logic
-    //
-    * iteration()
-    {
-        do
-        {
-            if( this.colorTo.execute() )
-            {
-                if( this.toggle )
-                {
-                    this.sprite.setColor( this.sprite.getDefaultColor() );
-                    break;
-                }
-                else
-                {
-                    this.colorTo.init( this.sprite.getColor(), this.hiColor, 100 );
-                    
-                    this.toggle = true;
-                }
-            }
-
-            this.sprite.setColor( this.colorTo.value );
-
-            yield;
-        }
-        while( true );
-    }
-    
-    // 
-    //  DESC: Execute the iteration
+    //  DESC: Flash to the low color and back to the hi color, then the default color. Returns true when done.
+    //        A timer, not a generator, so it doesn't allocate
     //
     execute()
     {
-        return this.iter.next().done;
+        if( this.colorTo.execute() )
+        {
+            if( this.toggle )
+            {
+                this.sprite.setColor( this.sprite.getDefaultColor() );
+                return true;
+            }
+
+            this.colorTo.init( this.sprite.getColor(), this.hiColor, 100 );
+            this.toggle = true;
+        }
+
+        this.sprite.setColor( this.colorTo.value );
+
+        return false;
     }
 }
 

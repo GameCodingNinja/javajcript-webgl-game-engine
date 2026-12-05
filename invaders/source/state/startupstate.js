@@ -126,7 +126,6 @@ export class StartUpState extends GameState
 
         // Setup the script info for the global scripts so that they are recyclable
         scriptSingleton.setScriptInfo( 'screen_fade', 'ScreenFade' );
-        scriptSingleton.setScriptInfo( 'delayed_execution', 'DelayedExecution' );
 
         // Create the internal script component so that a script can be run across states
         scriptSingleton.prepare( 'screen_fade', 0, 1, 500, stateDefs.ESE_FADE_GAME_STATE_CHANGE );
