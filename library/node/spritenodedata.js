@@ -53,11 +53,12 @@ export class SpriteNodeData
         {
             this.objectName = attr;
         }
+        // Enable for debug console output
         // Indicate we are going to try to use the node name to lookup the sprite object name
-        else if( !defObjName && xmlNode.nodeName === "sprite" )
+        /*else if( !defObjName && xmlNode.nodeName === "sprite" )
         {
             console.debug(`Node name used for object data look-up (${this.group}, ${this.objectName})`);
-        }
+        }*/
 
         // Do we use the size of this sprite to calc the radius
         attr = xmlNode.getAttribute( 'useSizeForRadiusCalc' );

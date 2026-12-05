@@ -145,16 +145,17 @@ export class Strategy extends GameObject
         let data = this.dataMap.get( name );
         if( data === undefined )
         {
+            // Enable for debug console output
             // If we can't find the data and the group param is empty, see if we can find the group 
-            // in the Object Data Manager as a last attemp. 
+            // in the Object Data Manager as a last attemp.
             if( !group )
             {
                 group = objectDataManager.findGroup( name );
-                if( group )
-                    console.debug( `Simple Strategy node sprite auto generated from group search (${group}, ${name})!` );
+                /*if( group )
+                    console.debug( `Simple Strategy node sprite auto generated from group search (${group}, ${name})!` );*/
             }
-            else
-                console.debug( `Simple Strategy node sprite auto generated from group and object name (${group}, ${name})!` );
+            /*else
+                console.debug( `Simple Strategy node sprite auto generated from group and object name (${group}, ${name})!` );*/
 
             // If we found group that has an object of the same name, create the data and pass it along
             if( group )
