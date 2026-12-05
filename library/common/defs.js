@@ -164,7 +164,8 @@ export const EAIT_NULL           = 0,   // A sequence or selector composite: dec
              EAIT_ALWAYS_FAIL    = 6,
              EAIT_PARALLEL       = 7,
              EAIT_TIMEOUT        = 8,
-             EAIT_COOLDOWN       = 9;
+             EAIT_COOLDOWN       = 9,
+             EAIT_GUARD          = 10;
 
 // EAICondition
 export const EAIC_NULL           = 0,

@@ -33,13 +33,7 @@
                              of the roam), the roam or charge is cut short (checked every frame)... -->
                         <node>
 
-                            <composite condition="all_success" reactive="true"/>
-
-                            <node>
-
-                                <condition script="AI_Pest00_NotCaughtUp"/>
-
-                            </node>
+                            <decorator type="guard" check="AI_Pest00_NotCaughtUp"/>
 
                             <node>
 
@@ -98,13 +92,7 @@
 
                                 <node>
 
-                                    <composite condition="all_success" reactive="true"/>
-
-                                    <node>
-
-                                        <condition script="AI_Pest00_NotKnockedOut"/>
-
-                                    </node>
+                                    <decorator type="guard" check="AI_Pest00_NotKnockedOut"/>
 
                                     <node>
 

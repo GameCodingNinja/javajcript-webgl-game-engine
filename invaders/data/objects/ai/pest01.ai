@@ -23,13 +23,7 @@
 
                 <node>
 
-                    <composite condition="all_success" reactive="true"/>
-
-                    <node>
-
-                        <condition script="AI_Pest01_Calm"/>
-
-                    </node>
+                    <decorator type="guard" check="AI_Pest01_Calm"/>
 
                     <node>
 

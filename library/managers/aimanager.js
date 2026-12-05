@@ -31,7 +31,7 @@ class AIManager
             ( nodeData, headNode ) => { return new AIComposite( nodeData, headNode ); } );
 
         scriptManager.set( 'AI_Decorator',
-            ( nodeData, headNode ) => { return new AIDecorator( nodeData, headNode ); } );
+            ( nodeData, headNode, sprite ) => { return new AIDecorator( nodeData, headNode, sprite ); } );
 
         scriptManager.set( 'AI_Wait',
             ( nodeData, headNode ) => { return new AIWait( nodeData, headNode ); } );
@@ -116,8 +116,9 @@ class AIManager
 
         for( let i = 1; i < this._aiNodeDataAry.length; i++ )
         {
-            // The leaf and condition nodes act on the object, so they get it
-            if( this._aiNodeDataAry[i].behavior === defs.EAIB_LEAF_TASK || this._aiNodeDataAry[i].behavior === defs.EAIB_CONDITION )
+            // The leaf and condition nodes act on the object, so they get it (and decorators, for a guard's check)
+            if( this._aiNodeDataAry[i].behavior === defs.EAIB_LEAF_TASK || this._aiNodeDataAry[i].behavior === defs.EAIB_CONDITION ||
+                this._aiNodeDataAry[i].behavior === defs.EAIB_DECORATOR )
             {
                 this._node = scriptManager.get( this._aiNodeDataAry[i].scriptName )(this._aiNodeDataAry[i], this._headNode, object);
             }

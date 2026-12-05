@@ -12,7 +12,7 @@ import * as defs from '../common/defs';
 var gBehaviorAttrMap = new Map( [
     ['head',      ['script', 'group']],
     ['composite', ['script', 'condition', 'order', 'reactive', 'policy']],
-    ['decorator', ['script', 'type', 'condition', 'repeatCount', 'time', 'timeMax', 'result']],
+    ['decorator', ['script', 'type', 'condition', 'repeatCount', 'time', 'timeMax', 'result', 'check']],
     ['leaf',      ['script']],
     ['condition', ['script']],
     ['wait',      ['script', 'time', 'timeMax']] ] );
@@ -64,6 +64,9 @@ export class AINodeData
 
         // Timeout: the result when the time runs out
         this.result = defs.EAIS_FAILURE;
+
+        // Guard: the condition script it checks every frame
+        this.checkScript = null;
 
         // Head: the tree's group script (null for none)
         this.groupScript = null;
@@ -261,6 +264,9 @@ export class AINodeData
         let attr = behaviorNode.getAttribute( 'type' );
         let hasTime = behaviorNode.hasAttribute( 'time' ) || behaviorNode.hasAttribute( 'timeMax' );
 
+        if( attr !== 'guard' && behaviorNode.hasAttribute( 'check' ) )
+            throw new Error( `${desc}: check is only for a guard!` );
+
         if( attr === 'repeater' )
         {
             this.type = defs.EAIT_REPEATER;
@@ -314,8 +320,20 @@ export class AINodeData
         else if( attr === 'cooldown' )
             this.type = defs.EAIT_COOLDOWN;
 
+        else if( attr === 'guard' )
+        {
+            this.type = defs.EAIT_GUARD;
+
+            this.checkScript = behaviorNode.getAttribute( 'check' );
+            if( !this.checkScript )
+                throw new Error( `${desc} is missing its check (a condition script)!` );
+
+            if( !scriptManager.has( this.checkScript ) )
+                throw new Error( `${desc}: check script "${this.checkScript}" is not registered!` );
+        }
+
         else
-            throw new Error( `${desc} ${attr === null ? 'is missing its type' : `has type "${attr}"`} (expected repeater, inverter, always_succeed, always_fail, timeout or cooldown)!` );
+            throw new Error( `${desc} ${attr === null ? 'is missing its type' : `has type "${attr}"`} (expected repeater, inverter, always_succeed, always_fail, timeout, cooldown or guard)!` );
 
         if( behaviorNode.hasAttribute( 'condition' ) || behaviorNode.hasAttribute( 'repeatCount' ) )
             throw new Error( `${desc}: condition and repeatCount are only for a repeater!` );

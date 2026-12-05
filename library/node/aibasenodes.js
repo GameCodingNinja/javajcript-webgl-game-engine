@@ -11,6 +11,7 @@
 
 import { aiNode } from './ainode';
 import { aiManager } from '../managers/aimanager';
+import { scriptManager } from '../script/scriptmanager';
 import * as defs from '../common/defs';
 import * as genFunc from '../utilities/genfunc';
 
@@ -341,12 +342,12 @@ export class AIComposite extends aiNode
 
 //
 //  DESC: AI decorator node
-//        Has exactly one child: changes its result, repeats it, limits its time (timeout) or how often it
-//        can run (cooldown)
+//        Has exactly one child: changes its result, repeats it, limits its time (timeout), how often it
+//        can run (cooldown) or runs it only while a condition holds (guard)
 //
 export class AIDecorator extends aiNode
 {
-    constructor( nodeData, headNode )
+    constructor( nodeData, headNode, sprite )
     {
         super( nodeData );
 
@@ -354,6 +355,12 @@ export class AIDecorator extends aiNode
         this.data = headNode.data;
         this.repeatCounter = 1;
         this.state = defs.EAIS_ACTIVE;
+
+        // Guard: its condition node (checked every frame, not part of the tree)
+        this.checkNode = null;
+        this.checkScript = nodeData.checkScript;
+        if( this.type === defs.EAIT_GUARD )
+            this.checkNode = scriptManager.get( nodeData.checkScript )( nodeData, headNode, sprite );
 
         // Timeout and cooldown
         this.time = nodeData.time;
@@ -375,6 +382,9 @@ export class AIDecorator extends aiNode
         this.state = defs.EAIS_ACTIVE;
         this.repeatCounter = 1;
         this.startTime = -1;
+
+        if( this.checkNode !== null )
+            this.checkNode.reset();
     }
 
     // 
@@ -393,6 +403,21 @@ export class AIDecorator extends aiNode
         // Only allow processing of the child if this node's state is ACTIVE
         if( this.state !== defs.EAIS_ACTIVE )
             return this.state;
+
+        // Guard: the check fails, so fail, aborting the child if it's running
+        if( this.type === defs.EAIT_GUARD && this.checkNode.evaluate() === defs.EAIS_FAILURE )
+        {
+            if( this.startTime >= 0 )
+            {
+                if( aiManager.debugTarget !== null )
+                    aiManager.traceAbort( this.head, this.nodeAry[0], 'guard failed' );
+
+                this.nodeAry[0].abortTree();
+            }
+
+            this.state = defs.EAIS_FAILURE;
+            return this.state;
+        }
 
         // First frame of this run
         if( this.startTime < 0 )
@@ -477,7 +502,7 @@ export class AIDecorator extends aiNode
             this.readyTime = aiManager.time + pickTime( this.time, this.timeMax );
             this.state = childState;
         }
-        // Timeout: the child finished in time
+        // Timeout: the child finished in time. Guard: the child finished while the check held.
         else
         {
             this.state = childState;
@@ -547,6 +572,8 @@ export class AIDecorator extends aiNode
             label = 'always_fail';
         else if( this.type === defs.EAIT_TIMEOUT )
             label = `timeout(${this.duration})`;
+        else if( this.type === defs.EAIT_GUARD )
+            label = `guard(${this.checkScript})`;
         else
             label = 'cooldown';
 
