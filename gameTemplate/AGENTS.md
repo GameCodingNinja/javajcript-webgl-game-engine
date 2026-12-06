@@ -9,7 +9,7 @@ Starter project for new games on the WebGL engine in `../library/`. It wires up 
 ## Collaboration Preferences
 - Never ask to commit or push changes.
 - Never bump the version number (`bundle.js?version=` in `index.html`, `game.version` in `settings.json`) in the template. `favicon.ico?version=` in `index.html` is the icon's own version: bump it only when `favicon.ico` changes. When testing asset changes, disable the browser cache instead (DevTools `Network.setCacheDisabled`).
-- When playtesting, open a **visible** Chrome window (never headless) and play there so the user can watch. Serve this folder (`python3 -m http.server 8124 --bind 127.0.0.1`), launch `google-chrome-stable --new-window --remote-debugging-port=9334 --window-size=1300,800 --user-data-dir=/tmp/amp_chrome_gt http://127.0.0.1:8124/index.html`, and drive it over the DevTools protocol (`ws` is in the root `node_modules`) with key presses slow enough to follow. Leave the window open when done.
+- When playtesting, use a **headless** Chrome. Serve this folder (`python3 -m http.server 8124 --bind 127.0.0.1`), launch `google-chrome-stable --headless=new --remote-debugging-port=9334 --autoplay-policy=no-user-gesture-required --window-size=1300,800 --user-data-dir=/tmp/amp_chrome_gt http://127.0.0.1:8124/index.html`, and drive it over the DevTools protocol (`ws` is in the root `node_modules`), checking it with `Page.captureScreenshot` (show the user the captures that matter). Stop Chrome when done.
 
 ## Performance Goal
 **Avoid triggering garbage collection (GC) during gameplay.** Follow the library's rules: reuse pre-allocated temp objects, no allocations or closures in update/transform/render paths, pool frequently created entities.

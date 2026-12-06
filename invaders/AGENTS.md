@@ -10,7 +10,7 @@ Space invaders-style game built on the custom WebGL game engine located at `../l
 - Never ask to commit or push changes.
 - When the user asks for a commit message, they make the commit right after, so the message covers all the uncommitted changes.
 - Keep `STARTUP_ASSET_COUNT` (desktop) and `STARTUP_ASSET_COUNT_MOBILE` in `source/state/startupstate.js` equal to the number the console prints in "StartUp State load complete!: " (the start-up progress bar's max), on desktop and mobile. It grows with assets the start-up load downloads (e.g. each new sound file); check it when adding assets.
-- When playtesting, open a **visible** Chrome window and play there so the user can watch (see "Playtesting in Chrome").
+- When playtesting, use a **headless** Chrome (see "Playtesting in Chrome"), not a visible window. Show the user screenshots of what matters.
 
 ## Performance Goal
 **Avoid triggering garbage collection (GC) during gameplay.** GC pauses cause frame drops and stuttering. All runtime code should:
@@ -209,13 +209,13 @@ A single `dead_zone_slider` control (in both `settings.menu` and `settings_mobil
 - The native units are consumed unchanged by gameplay code — `stickDeadZone` in `eventmanager.handleGamepad()` (added to `ANALOG_STICK_MSG_MAX`), `touchDeadZone` (px) in `eventmanager` touch d-pad and `level1state` touch-Y. Only the slider scripts do the conversion.
 
 ## Playtesting in Chrome
-How the boss fight was bot-played so the user could watch (all temporary, clean up afterwards):
+How to bot-play the game in a headless Chrome (all temporary, clean up afterwards):
 1. Add `window.gLvl = this; // AMP-DEBUG` after `this.gameReady = true;` in the `Level1State` constructor and build (`npx webpack --mode development`). **Remove it and rebuild when done.**
 2. Serve the game: `python3 -m http.server 8123 --bind 127.0.0.1` in `invaders/`.
-3. Open a visible window: `google-chrome-stable --new-window --remote-debugging-port=9333 --autoplay-policy=no-user-gesture-required --window-size=1300,800 --user-data-dir=/tmp/amp_chrome_live http://127.0.0.1:8123/index.html`. The user may close it between tests; check `http://127.0.0.1:9333/json/list` and relaunch if needed.
+3. Start a headless Chrome: `google-chrome-stable --headless=new --remote-debugging-port=9333 --autoplay-policy=no-user-gesture-required --window-size=1300,800 --user-data-dir=/tmp/amp_chrome_live http://127.0.0.1:8123/index.html`. Check `http://127.0.0.1:9333/json/list` and relaunch if it isn't running; stop it when done.
 4. Drive it with a small Node script over the DevTools protocol (`ws` is in the root `node_modules`): `Input.dispatchKeyEvent` (`code: 'Enter'`) to start the game (also unlocks audio), `Runtime.evaluate` to read `gLvl` state and inject a bot, `Page.captureScreenshot`, `Page.reload` with `ignoreCache` after a rebuild.
 5. The bot runs **in the page** (`setInterval` ~50ms) so play is real-time: it dispatches `KeyboardEvent`s on `document` with `code` (`KeyA`/`KeyD`/`KeyW`/`KeyS`/`Space`; the game reads `event.code`), flies toward `gLvl.bossSprite` using the wrap-aware screen distance, faces it, lines up vertically and shoots. Refill health every tick (`gLvl.playerShip.progressBar.setCurrentValue(100)`), because `GOD_MODE` is a `const`. Log measurements (e.g. ship/boss screen X at each lock) to `window` variables and read them back.
-6. Clicking away from the window can open the pause menu (focus lost), so the user should just watch while the bot plays.
+6. Check the game with `Page.captureScreenshot` (view the captures, and show the user the ones that matter) and by reading state through `Runtime.evaluate`.
 
 ## Code Conventions
 
