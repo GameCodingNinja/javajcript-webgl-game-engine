@@ -9,7 +9,7 @@ Space invaders-style game built on the custom WebGL game engine located at `../l
 ## Collaboration Preferences
 - Never ask to commit or push changes.
 - When the user asks for a commit message, they make the commit right after, so the message covers all the uncommitted changes.
-- Keep `STARTUP_ASSET_COUNT` (desktop) and `STARTUP_ASSET_COUNT_MOBILE` in `source/state/startupstate.js` equal to the number the console prints in "StartUp State load complete!: " (the start-up progress bar's max), on desktop and mobile. It grows with assets the start-up load downloads (e.g. each new sound file); check it when adding assets.
+- Keep `STARTUP_ASSET_COUNT` (desktop) and `STARTUP_ASSET_COUNT_MOBILE` in `source/state/startupstate.js` equal to the number the console prints in "StartUp State load complete!: " (the start-up progress bar's max), on desktop and mobile. It grows with assets the start-up load downloads (e.g. each new sound file); check it when adding assets. The music tracks in `music.lst` are streamed (`stream="true"`, see the library's "Streamed sounds" note): still downloaded (and counted) during the start-up load, then decoded as they play; a new music track should be streamed too. `LOOP_Synthetic_Humanity` (`playOnLoad`) starts as soon as its own file arrives in the second stage, so it plays during the rest of the load.
 - When playtesting, use a **headless** Chrome (see "Playtesting in Chrome"), not a visible window. Show the user screenshots of what matters.
 
 ## Performance Goal

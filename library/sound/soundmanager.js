@@ -86,6 +86,15 @@ class SoundManager extends ManagerBase
         // Channels by name (see Channel): each holds one sound at a time and swaps by crossfading (ex: the game's "music"),
         // plus the sounds saved by name to come back to. See getChannel and playOnChannel
         this.channelMap = new Map;
+
+        // Streamed sounds (see Sound.initStream). Their elements play only while the context runs, so they
+        // stop with it (window focus lost, platform mute) and start when it starts (the first input after load)
+        this.streamAry = [];
+        this.context.onstatechange = () =>
+        {
+            for( let i = 0; i < this.streamAry.length; ++i )
+                this.streamAry[i].syncStream();
+        };
     }
 
     //
@@ -164,6 +173,20 @@ class SoundManager extends ManagerBase
             
             // Load from node
             this._snd.loadFromNode( this._loadFilesNode[i] );
+
+            // A streamed sound keeps the whole downloaded file (compressed) and its element decodes it as it plays
+            if( this._snd.stream )
+            {
+                let snd = this._snd;
+                this.streamAry.push( snd );
+
+                promiseAry.push(
+                    genFunc.downloadFile( 'binary', filePath )
+                        .then(( binary ) => snd.initStream( this.context, URL.createObjectURL( new Blob( [binary] ) ), this.categoryGainAry[snd.type] ))
+                        .catch(( error ) => { console.error(error.stack); throw error; }));
+
+                continue;
+            }
 
             // Load the sound file
             promiseAry.push( 
@@ -271,6 +294,9 @@ class SoundManager extends ManagerBase
                     // Forget the freed sound in every channel
                     for( const channel of this.channelMap.values() )
                         channel.forget( this._sound );
+
+                    if( this._sound.stream )
+                        genFunc.removeAt( this.streamAry, this.streamAry.indexOf( this._sound ) );
 
                     this._sound.dispose();
                 }

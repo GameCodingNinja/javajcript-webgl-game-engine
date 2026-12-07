@@ -68,6 +68,13 @@ export class Sound
 
         // Looping sound
         this.loop = false;
+
+        // Streamed (stream="true", ex: music): played from an <audio> element the browser decodes as it plays,
+        // instead of a fully decoded buffer. Its one voice's source is the element while it plays
+        this.stream = false;
+        this.element = null;
+        this.mediaSource = null;
+        this.onPlayRefused = null;
     }
     
     //
@@ -103,6 +110,11 @@ export class Sound
         if( this.volumeRange < 0 || this.volumeRange > 1 )
             throw new Error( `${desc}: volumeRange must be from 0 to 1!` );
 
+        // An element plays one copy at the normal pitch
+        this.stream = parseHelper.loadBool( node, 'stream', desc );
+        if( this.stream && (maxVoices !== 1 || this.pitchRange !== 0 || this.volumeRange !== 0) )
+            throw new Error( `${desc}: a streamed sound can't have maxVoices, pitchRange or volumeRange!` );
+
         for( let i = 0; i < maxVoices; ++i )
         {
             let voice = { source: null, gainNode: null, rate: 1, volume: 1, startTime: 0, offset: 0, loop: false, paused: false, onEnded: null };
@@ -135,8 +147,57 @@ export class Sound
             this.voiceAry[i].gainNode.connect( this.gainNode );
         }
 
+        if( this.element )
+            this.mediaSource.connect( this.voiceAry[0].gainNode );
+
         if( this.playOnLoad )
             this.play( this.loop );
+    }
+
+    //
+    //  DESC: Init a streamed sound: an <audio> element plays the file at url (an object URL of the downloaded file)
+    //        into the same gain chain as init()
+    //
+    initStream( context, url, output )
+    {
+        this.element = new Audio();
+        this.element.src = url;
+        this.element.onended = this.voiceAry[0].onEnded;
+        this.mediaSource = context.createMediaElementSource( this.element );
+
+        // A pause() before the play started rejects with AbortError, which is expected
+        this.onPlayRefused = ( error ) => { if( error.name !== 'AbortError' ) console.warn( `Streamed sound can't play (${url}): ${error.message}` ); };
+
+        this.init( context, null, output );
+    }
+
+    //
+    //  DESC: Play or pause a streamed sound's element to match the audio context (soundManager calls it when
+    //        the context starts or stops running). Suspending the context doesn't stop an element: it would keep
+    //        playing silently and run ahead. A voice that's playing keeps its source, so it plays again on running
+    //
+    syncStream()
+    {
+        if( this.voiceAry[0].source !== null )
+        {
+            if( this.context.state === 'running' )
+                this.element.play().catch( this.onPlayRefused );
+            else
+                this.element.pause();
+        }
+    }
+
+    //
+    //  DESC: Stop the voice's source (a buffer source or a streamed sound's element)
+    //
+    stopSource( voice )
+    {
+        if( this.element )
+            this.element.pause();
+        else
+            voice.source.stop();
+
+        voice.source = null;
     }
     
     //
@@ -177,10 +238,7 @@ export class Sound
         }
 
         if( voice.source !== null )
-        {
-            voice.source.stop();
-            voice.source = null;
-        }
+            this.stopSource( voice );
 
         if( resetVolume )
             this.setVolume( this.defaultVolume );
@@ -199,14 +257,26 @@ export class Sound
     //
     startSource( voice, loop, offset )
     {
-        voice.source = this.context.createBufferSource();
-        voice.source.buffer = this.buffer;
-        voice.source.loop = loop;
-        voice.source.playbackRate.value = voice.rate;
-        voice.source.onended = voice.onEnded;
-        voice.source.connect( voice.gainNode );
         voice.gainNode.gain.value = voice.volume;
-        voice.source.start(0, offset % this.buffer.duration);
+
+        if( this.element )
+        {
+            // The element keeps its own position. It only plays while the context runs (see syncStream)
+            voice.source = this.element;
+            this.element.loop = loop;
+            this.element.currentTime = offset;
+            this.syncStream();
+        }
+        else
+        {
+            voice.source = this.context.createBufferSource();
+            voice.source.buffer = this.buffer;
+            voice.source.loop = loop;
+            voice.source.playbackRate.value = voice.rate;
+            voice.source.onended = voice.onEnded;
+            voice.source.connect( voice.gainNode );
+            voice.source.start( 0, offset % this.buffer.duration );
+        }
 
         // The sound moves rate times faster than real time, so it started offset / rate ago
         voice.startTime = this.context.currentTime - (offset / voice.rate);
@@ -238,10 +308,7 @@ export class Sound
         for( let i = 0; i < this.voiceAry.length; ++i )
         {
             if( this.voiceAry[i].source !== null )
-            {
-                this.voiceAry[i].source.stop();
-                this.voiceAry[i].source = null;
-            }
+                this.stopSource( this.voiceAry[i] );
 
             this.voiceAry[i].paused = false;
         }
@@ -259,10 +326,13 @@ export class Sound
         {
             if( this.voiceAry[i].source !== null )
             {
-                this.voiceAry[i].offset = (this.context.currentTime - this.voiceAry[i].startTime) * this.voiceAry[i].rate;
+                if( this.element )
+                    this.voiceAry[i].offset = this.element.currentTime;
+                else
+                    this.voiceAry[i].offset = (this.context.currentTime - this.voiceAry[i].startTime) * this.voiceAry[i].rate;
+
                 this.voiceAry[i].paused = true;
-                this.voiceAry[i].source.stop();
-                this.voiceAry[i].source = null;
+                this.stopSource( this.voiceAry[i] );
             }
         }
     }
@@ -461,6 +531,18 @@ export class Sound
         if( this.gainNode )
         {
             this.gainNode.disconnect();
+        }
+
+        // Release the stream
+        if( this.element )
+        {
+            this.element.onended = null;
+            URL.revokeObjectURL( this.element.src );
+            this.element.removeAttribute( 'src' );
+            this.element.load();
+            this.mediaSource.disconnect();
+            this.element = null;
+            this.mediaSource = null;
         }
         
         this.gainNode = null;
