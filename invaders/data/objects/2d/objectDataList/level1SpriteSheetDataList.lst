@@ -335,6 +335,10 @@
                 <!--<rectList radiusFromVisual="true" rectFromVisual="true" rectAsSizeModifier="true">
                     <rect x1="-5" y1="-5" x2="-5" y2="-5"/>
                 </rectList>-->
+                <!-- The ship's collision polygon belongs to this head sprite, not to player_ship_body, which only
+                     draws the art. So its points are in the head's 45x25 space (its <size> below), not in the art's
+                     pixels: the 185x99 art (blue_1_idle.png) is drawn at 0.243 to fit it (see playerShip.strategy),
+                     so an art pixel × 0.243 is a point here. A rough outline; the lower fins don't collide. -->
                 <polygonList radiusFromVisual="true" pointsToModelView="true" optionalPointCheck="false">
                     <polygon>
                         <point x="2" y="3"/>

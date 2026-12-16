@@ -10,7 +10,7 @@ import * as menuDefs from '../gui/menudefs';
 
 export class MenuTree
 {
-    constructor( name, menuMap, rootMenu, defaultMenu, interfaceMenu = false )
+    constructor( name, menuMap, rootMenu, defaultMenu )
     {
         // Name of the tree
         this.name = name;
@@ -23,9 +23,6 @@ export class MenuTree
 
         // default menu
         this.defaultMenu = menuMap.get( defaultMenu );
-
-        // Is interface menu?
-        this.interfaceMenu = interfaceMenu;
 
         // Name of menu we are transitioning to
         this.toMenu = '';
@@ -145,67 +142,51 @@ export class MenuTree
     //
     handleEvent( event )
     {
-        // Trap only controller events to check for actions
-        if( !this.interfaceMenu )
+        if( this.menuPathAry.length )
         {
-            if( this.menuPathAry.length )
-            {
-                // Allow the menu to reject this event
-                if( !this.menuPathAry.at(-1).handleEvent( event ) )
-                    return;
-            }
-
-            if( event instanceof GenericEvent )
-            {
-                if( this.state === menuDefs.EMTS_IDLE )
-                {
-                    if( event.type === menuDefs.EME_MENU_ESCAPE_ACTION )
-                    {
-                        this.onEscape( event );
-                    }
-                    else if( event.type === menuDefs.EME_MENU_TOGGLE_ACTION )
-                    {
-                        this.onToggle( event );
-                    }
-                    else if( event.type === menuDefs.EME_MENU_BACK_ACTION )
-                    {
-                        this.onBack( event );
-                    }
-                    else if( event.type === menuDefs.EME_MENU_TO_TREE )
-                    {
-                        this.onToTree( event );
-                    }
-                    else if( event.type === menuDefs.EME_MENU_TO_MENU )
-                    {
-                        this.onToMenu( event );
-                    }
-                }
-                // Only the transitions of this tree's menu. Another tree can transition at the same time
-                // (ex: a modal menu's tree closing while the next one opens).
-                else if( this.menuPathAry.length && (event.arg[1] === this.menuPathAry.at(-1)) )
-                {
-                    if( event.type === menuDefs.EME_MENU_TRANS_IN )
-                    {
-                        this.onTransIn( event );
-                    }
-                    else if( event.type === menuDefs.EME_MENU_TRANS_OUT )
-                    {
-                        this.onTransOut( event );
-                    }
-                }
-            }
-        }
-        else
-        {
-            // Don't process menu specific messages for an interface menu. Other events, like
-            // custom game events and the action events of controls, still go to the menu.
-            if( (event instanceof GenericEvent) &&
-                (event.type >= menuDefs.EME_MENU_TRANS_IN) &&
-                (event.type <= menuDefs.EME_MENU_GAME_STATE_CHANGE) )
+            // Allow the menu to reject this event
+            if( !this.menuPathAry.at(-1).handleEvent( event ) )
                 return;
-                
-            if( this.menuPathAry.length )
-                this.menuPathAry.at(-1).handleEvent( event );
+        }
+
+        if( event instanceof GenericEvent )
+        {
+            if( this.state === menuDefs.EMTS_IDLE )
+            {
+                if( event.type === menuDefs.EME_MENU_ESCAPE_ACTION )
+                {
+                    this.onEscape( event );
+                }
+                else if( event.type === menuDefs.EME_MENU_TOGGLE_ACTION )
+                {
+                    this.onToggle( event );
+                }
+                else if( event.type === menuDefs.EME_MENU_BACK_ACTION )
+                {
+                    this.onBack( event );
+                }
+                else if( event.type === menuDefs.EME_MENU_TO_TREE )
+                {
+                    this.onToTree( event );
+                }
+                else if( event.type === menuDefs.EME_MENU_TO_MENU )
+                {
+                    this.onToMenu( event );
+                }
+            }
+            // Only the transitions of this tree's menu. Another tree can transition at the same time
+            // (ex: a modal menu's tree closing while the next one opens).
+            else if( this.menuPathAry.length && (event.arg[1] === this.menuPathAry.at(-1)) )
+            {
+                if( event.type === menuDefs.EME_MENU_TRANS_IN )
+                {
+                    this.onTransIn( event );
+                }
+                else if( event.type === menuDefs.EME_MENU_TRANS_OUT )
+                {
+                    this.onTransOut( event );
+                }
+            }
         }
     }
     

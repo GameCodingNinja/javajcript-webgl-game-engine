@@ -18,7 +18,6 @@ import { GamepadEvent } from '../common/gamepadevent';
 import * as genFunc from '../utilities/genfunc';
 import * as menuDefs from '../gui/menudefs';
 import * as defs from '../common/defs';
-import * as parseHelper from '../utilities/xmlparsehelper';
 
 class MenuManager extends ManagerBase
 {
@@ -37,9 +36,6 @@ class MenuManager extends ManagerBase
 
         // Array of active menu trees
         this.activeMenuTreeAry = [];
-
-        // Array of active interface trees
-        this.activeInterTreeAry = [];
 
         // menu manager state
         this.active = false;
@@ -242,9 +238,6 @@ class MenuManager extends ManagerBase
             // Get the default menu
             let defaultMenu = treeNode[i].getAttribute( 'default' ) || '';
 
-            // Is this menu an interface menu?
-            let interfaceMenu = parseHelper.loadBool( treeNode[i], 'interfaceMenu', `Menu tree (${name})` );
-
             // Tree names are unique across all the groups, so a tree can be found by its name alone
             for( let [treeGroup, groupMap] of this.menuTreeMapMap )
             {
@@ -253,7 +246,7 @@ class MenuManager extends ManagerBase
             }
 
             // Add the tree data to the map
-            treeGroupMap.set( name, new MenuTree( name, menuGroupMap, rootMenu, defaultMenu, interfaceMenu ) );
+            treeGroupMap.set( name, new MenuTree( name, menuGroupMap, rootMenu, defaultMenu ) );
 
             // Check that the root and default menus exist
             if( rootMenu && (menuGroupMap.get( rootMenu ) === undefined) )
@@ -454,15 +447,14 @@ class MenuManager extends ManagerBase
     }
 
     // 
-    //  DESC: Add the tree to its active tree array and init it for use
+    //  DESC: Add the tree to the active tree array and init it for use
     //
     activateMenuTree( tree )
     {
-        let activeTreeAry = this.getActiveTreeAry( tree );
-        if( activeTreeAry.indexOf( tree ) !== -1 )
+        if( this.activeMenuTreeAry.indexOf( tree ) !== -1 )
             throw new Error( `Menu tree already active (${tree.name})!` );
 
-        activeTreeAry.push( tree );
+        this.activeMenuTreeAry.push( tree );
 
         // Init the tree for use
         tree.init();
@@ -495,22 +487,13 @@ class MenuManager extends ManagerBase
     }
 
     // 
-    //  DESC: Remove the tree from its active tree array if it's there
+    //  DESC: Remove the tree from the active tree array if it's there
     //
     removeActiveTree( tree )
     {
-        let activeTreeAry = this.getActiveTreeAry( tree );
-        let index = activeTreeAry.indexOf( tree );
+        let index = this.activeMenuTreeAry.indexOf( tree );
         if( index > -1 )
-            activeTreeAry.splice( index, 1 );
-    }
-
-    // 
-    //  DESC: Get the active tree array the tree goes in (interface or menu)
-    //
-    getActiveTreeAry( tree )
-    {
-        return tree.interfaceMenu ? this.activeInterTreeAry : this.activeMenuTreeAry;
+            this.activeMenuTreeAry.splice( index, 1 );
     }
     
     // 
@@ -523,7 +506,6 @@ class MenuManager extends ManagerBase
         this.stopScrollTimer();
 
         this.activeMenuTreeAry.length = 0;
-        this.activeInterTreeAry.length = 0;
     }
     
     // 
@@ -632,63 +614,29 @@ class MenuManager extends ManagerBase
     }
     
     // 
-    //  DESC: Handle input events depending on if this is a menu or interface tree
+    //  DESC: Send input events to the active menu trees
     //
     handleEventForTrees( event )
     {
-        let menuActive = false;
-
+        // Even if a menu tree is not active, it needs to receive events to become active
         for( let i = 0; i < this.activeMenuTreeAry.length; ++i )
-        {
-            // See if there's an active tree
-            if( this.activeMenuTreeAry[i].isActive() )
-                menuActive = true;
-
-            // Even if a menu tree is not active, it needs to receive events to become active
             this.activeMenuTreeAry[i].handleEvent( event );
-        }
-
-        // Only allow event handling for interface menus when regular menus are not active
-        if( !menuActive )
-        {
-            for( let i = 0; i < this.activeInterTreeAry.length; ++i )
-            {
-                if( this.activeInterTreeAry[i].isActive() )
-                    this.activeInterTreeAry[i].handleEvent( event );
-            }
-        }
-    }
-    
-    // 
-    //  DESC: Handle input events depending on if this is a menu or interface tree
-    //
-    handleEventForScrolling( event )
-    {
-        if( this.active )
-        {
-            if( !this.handleMenuScrolling( event, this.activeMenuTreeAry ) )
-            {
-                // Only allow event handling for interface menus when regular menus are not active
-                this.handleMenuScrolling( event, this.activeInterTreeAry );
-            }
-        }
     }
     
     // 
     //  DESC: Handle input events for menu scrolling
     //
-    handleMenuScrolling( event, activeTreeAry )
+    handleEventForScrolling( event )
     {
-        let menuActive = false;
+        if( !this.active )
+            return;
 
-        for( let i = 0; i < activeTreeAry.length; ++i )
+        for( let i = 0; i < this.activeMenuTreeAry.length; ++i )
         {
             // See if there's an active menu
-            if( activeTreeAry[i].isActive() )
+            if( this.activeMenuTreeAry[i].isActive() )
             {
-                menuActive = true;
-
-                let scrollParam = activeTreeAry[i].getScrollParam( event.type );
+                let scrollParam = this.activeMenuTreeAry[i].getScrollParam( event.type );
 
                 // If scrolling is allowed, start the timer
                 if( scrollParam.canScroll( event.type ) )
@@ -708,8 +656,6 @@ class MenuManager extends ManagerBase
                 }
             }
         }
-
-        return menuActive;
     }
     
     // 
@@ -742,33 +688,16 @@ class MenuManager extends ManagerBase
     }
 
     // 
-    //  DESC: Call a function (update or transform) on the active menu trees, or on the
-    //        active interface trees when no regular menu is active
+    //  DESC: Call a function (update or transform) on the active menu trees
     //
     callActiveTrees( funcName )
     {
-        if( this.active && !this.callTrees( this.activeMenuTreeAry, funcName ) )
-            this.callTrees( this.activeInterTreeAry, funcName );
-    }
-
-    // 
-    //  DESC: Call a function on the active trees of the array. Returns true if any is active.
-    //
-    callTrees( activeTreeAry, funcName )
-    {
-        let menuActive = false;
-
-        for( let i = 0; i < activeTreeAry.length; ++i )
+        if( this.active )
         {
-            // See if there's an active menu
-            if( activeTreeAry[i].isActive() )
-            {
-                menuActive = true;
-                activeTreeAry[i][funcName]();
-            }
+            for( let i = 0; i < this.activeMenuTreeAry.length; ++i )
+                if( this.activeMenuTreeAry[i].isActive() )
+                    this.activeMenuTreeAry[i][funcName]();
         }
-
-        return menuActive;
     }
     
     // 
@@ -784,19 +713,6 @@ class MenuManager extends ManagerBase
         }
     }
 
-    // 
-    //  DESC: Render interface menus
-    //
-    renderInterface( matrix )
-    {
-        if( this.active )
-        {
-            for( let i = 0; i < this.activeInterTreeAry.length; ++i )
-                if( this.activeInterTreeAry[i].isActive() )
-                    this.activeInterTreeAry[i].render( matrix );
-        }
-    }
-    
     // 
     //  DESC: Is this standard menu system active?
     //
@@ -824,19 +740,6 @@ class MenuManager extends ManagerBase
     }
 
     // 
-    //  DESC: Is an interface item active
-    //
-    isInterfaceItemActive()
-    {
-        if( this.active )
-            for( let i = 0; i < this.activeInterTreeAry.length; ++i )
-                if( this.activeInterTreeAry[i].isActive() )
-                    return this.activeInterTreeAry[i].isMenuItemActive();
-
-        return false;
-    }
-
-    // 
     //  DESC: Set the active state
     //
     setActiveState()
@@ -849,18 +752,6 @@ class MenuManager extends ManagerBase
             {
                 this.active = true;
                 break;
-            }
-        }
-
-        if( !this.active )
-        {
-            for( let i = 0; i < this.activeInterTreeAry.length; ++i )
-            {
-                if( this.activeInterTreeAry[i].isActive() )
-                {
-                    this.active = true;
-                    break;
-                }
             }
         }
 
@@ -971,7 +862,7 @@ class MenuManager extends ManagerBase
         {
             let tree = groupMap.get( treeStr );
             if( tree !== undefined )
-                return this.getActiveTreeAry( tree ).indexOf( tree ) > -1;
+                return this.activeMenuTreeAry.indexOf( tree ) > -1;
         }
         
         return false;

@@ -331,18 +331,25 @@ export class UIScrollBox extends UISubControl
     }
 
     // 
-    //  DESC: Handle the wheel events. This control handles wheel events
+    //  DESC: Handle the wheel. It scrolls only the box under the mouse, one row per
+    //        wheel event, so the rows snap into place. A list left between rows
+    //        (ex: by a slider drag) moves to the next row in the wheel's direction.
     //
     onWheel( event )
     {
-        let scrollCurPos = this.scrollCurPos + (event.deltaY * 0.5);
+        if( (this.scrollVector !== 0) || (event.deltaY === 0) ||
+            !this.isPointInControl( event.gameAdjustedMouseX, event.gameAdjustedMouseY ) )
+            return;
 
-        // Handle bounds checking
-        if( scrollCurPos < 0 )
-            scrollCurPos = 0;
+        // +deltaY scrolls down, away from the first row
+        let scrollCurPos = this.scrollCurPos - this.getControlAlignment();
+        if( event.deltaY > 0 )
+            scrollCurPos += this.controlHeight;
+        else if( scrollCurPos === this.scrollCurPos )
+            scrollCurPos -= this.controlHeight;
 
-        else if( scrollCurPos > this.maxMoveAmount )
-            scrollCurPos = this.maxMoveAmount;
+        // Handle bounds checking. The low cap is last: the high cap is negative when every row is in view.
+        scrollCurPos = Math.max( Math.min( scrollCurPos, this.maxMoveAmount ), 0 );
 
         if( scrollCurPos === this.scrollCurPos )
             return;

@@ -367,6 +367,11 @@ class EventManager
     //
     onWheel( event )
     {
+        // The game position of the mouse, so a scroll box only scrolls with the mouse over it.
+        // Only over the canvas: offsetX/Y are relative to the element under the mouse.
+        if( event.target === this.canvas )
+            this.filterMousePos( event );
+
         // Add to the event queue
         this.queue.push( event );
     }

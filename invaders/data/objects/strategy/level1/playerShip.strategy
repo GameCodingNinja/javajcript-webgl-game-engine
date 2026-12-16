@@ -8,7 +8,7 @@
     <node name="player_shot" id="1">
 
         <sprite>
-            <position x="50" y="-3" z="0"/>
+            <position x="53" y="-3" z="0"/>
             <scriptList>
                 <script shoot="PlayerShip_ShootLazer"/>
             </scriptList>
@@ -91,7 +91,7 @@
             <node name="player_fire_tail">
 
                 <sprite visible="false" useSizeForRadiusCalc="false">
-                    <position x="-60" y="0" z="0"/>
+                    <position x="-60" y="-0" z="0"/>
                     <scriptList>
                         <script fireTailAnim="PlayerShip_FireTailAnim"/>
                     </scriptList>
@@ -101,7 +101,9 @@
 
             <node name="player_ship_body">
 
+                <!-- The 185x99 art at the old 45x25 ship's size (45 / 185), on top of the head's 2x -->
                 <sprite useSizeForRadiusCalc="false">
+                    <scale x="0.243" y="0.243"/>
                 </sprite>
 
             </node>

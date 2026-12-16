@@ -21,6 +21,7 @@
             <!-- stencil mask -->
             <stencilMask objectName="" spriteIndex="1" />
         </uiProgressBar>
+        
     </node>
 
 </strategy>
