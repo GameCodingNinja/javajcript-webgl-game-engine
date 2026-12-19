@@ -2,6 +2,7 @@
     "version": 3,
     "keyboardMapping": {
         "playerHidden": [
+                { "action": "menu_escape", "componetId": "ESCAPE" },
                 { "action": "menu_up", "componetId": "W" },
                 { "action": "menu_down", "componetId": "S" },
                 { "action": "menu_left", "componetId": "A" },
