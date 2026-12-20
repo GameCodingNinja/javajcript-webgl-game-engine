@@ -40,10 +40,10 @@
             <uiProgressBar defaultState="inactive" useSizeForRadiusCalc="false">
                 <position x="0" y="25" z="0"/>
                 <scale x="0.35" y="0.5"/>
-                <spriteLst>
+                <spriteList>
                     <sprite objectName="progress_frame"/>
                     <sprite objectName="shield_solid"/>
-                </spriteLst>
+                </spriteList>
                 
                 <!-- stencil mask -->
                 <stencilMask objectName="" spriteIndex="1" />
@@ -56,10 +56,10 @@
             <uiProgressBar defaultState="inactive" useSizeForRadiusCalc="false">
                 <position x="0" y="20" z="0"/>
                 <scale x="0.35" y="0.5"/>
-                <spriteLst>
+                <spriteList>
                     <sprite objectName="progress_frame"/>
                     <sprite objectName="boost_solid"/>
-                </spriteLst>
+                </spriteList>
                 
                 <!-- stencil mask -->
                 <stencilMask objectName="" spriteIndex="1" />
@@ -72,10 +72,10 @@
             <uiProgressBar defaultState="inactive" useSizeForRadiusCalc="false">
                 <position x="0" y="15" z="0"/>
                 <scale x="0.35" y="0.5"/>
-                <spriteLst>
+                <spriteList>
                     <sprite objectName="progress_frame"/>
                     <sprite objectName="progress_solid"/>
-                </spriteLst>
+                </spriteList>
                 
                 <!-- stencil mask -->
                 <stencilMask objectName="" spriteIndex="1" />

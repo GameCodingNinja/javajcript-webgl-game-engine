@@ -12,10 +12,10 @@
         
         <uiProgressBar defaultState="inactive">
             <position x="0" y="-270" z="0"/>
-            <spriteLst>
+            <spriteList>
                 <sprite objectName="progress_frame"/>
                 <sprite objectName="progress_solid"/>
-            </spriteLst>
+            </spriteList>
             
             <!-- stencil mask -->
             <stencilMask objectName="" spriteIndex="1" />

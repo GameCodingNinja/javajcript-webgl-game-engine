@@ -117,10 +117,10 @@
             <uiProgressBar defaultState="inactive" useSizeForRadiusCalc="false">
                 <position x="0" y="220" z="0"/>
                 <scale x="1" y="1" z="1"/>
-                <spriteLst>
+                <spriteList>
                     <sprite objectName="boss00_health_frame"/>
                     <sprite objectName="boss00_health_solid"/>
-                </spriteLst>
+                </spriteList>
 
                 <!-- stencil mask -->
                 <stencilMask objectName="" spriteIndex="1" />
@@ -133,10 +133,10 @@
             <uiProgressBar defaultState="inactive" useSizeForRadiusCalc="false">
                 <position x="0" y="205" z="0"/>
                 <scale x="1" y="1" z="1"/>
-                <spriteLst>
+                <spriteList>
                     <sprite objectName="boss00_hit_frame"/>
                     <sprite objectName="boss00_hit_solid"/>
-                </spriteLst>
+                </spriteList>
 
                 <!-- stencil mask -->
                 <stencilMask objectName="" spriteIndex="1" />

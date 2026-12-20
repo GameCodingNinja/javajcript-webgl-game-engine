@@ -88,7 +88,7 @@ export class ControlBase extends GameObject
             this.loadControlFromNode( assetHolder.get( this.group, controlFilePath ) );
         }
         // A control written inline: load from the node if it has sprites or sub controls
-        else if( xmlNode.querySelector( ':scope > spriteLst, :scope > spriteList, :scope > subControlList' ) )
+        else if( xmlNode.querySelector( ':scope > spriteList, :scope > subControlList' ) )
         {
             this.loadControlFromNode( xmlNode );
         }

@@ -130,8 +130,8 @@ export class UIControl extends ControlBase
     loadControlFromNode( xmlNode )
     {
         // Get the list of object data associated with this control. Only the control's own sprites,
-        // not those of its sub controls. A .ctrl file uses <spriteList>, an inline control <spriteLst>.
-        let spriteNode = xmlNode.querySelectorAll( ':scope > spriteList > sprite, :scope > spriteLst > sprite' );
+        // not those of its sub controls.
+        let spriteNode = xmlNode.querySelectorAll( ':scope > spriteList > sprite' );
 
         // Index of the next control string to give to a font sprite
         let stringIndex = 0;
