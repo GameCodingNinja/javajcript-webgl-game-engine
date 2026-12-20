@@ -9,6 +9,16 @@
 	],
 	"settings": {
 		"liveServer.settings.multiRootWorkspaceName": "invaders",
-		"liveServer.settings.port": 5502
+		"liveServer.settings.port": 5502,
+		"files.associations": {
+			"*.lst": "xml",
+			"*.loader": "xml",
+			"*.strategy": "xml",
+			"*.ctrl": "xml",
+			"*.menu": "xml",
+			"*.cfg": "xml",
+			"*.2dm": "xml",
+			"*.stage": "xml"
+		}
 	}
 }

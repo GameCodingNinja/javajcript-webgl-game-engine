@@ -1,4 +1,3 @@
-<?xml version="1.0"?>
 <loader>
 
     <!-- Needs to be loaded before the enemys because the enemies will refer to the player ship during the load -->

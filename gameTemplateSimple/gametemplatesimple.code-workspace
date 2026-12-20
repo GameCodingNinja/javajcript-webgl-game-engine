@@ -9,6 +9,16 @@
 	],
 	"settings": {
 		"liveServer.settings.multiRootWorkspaceName": "gameTemplateSimple",
-		"liveServer.settings.port": 5504
+		"liveServer.settings.port": 5504,
+		"files.associations": {
+			"*.lst": "xml",
+			"*.loader": "xml",
+			"*.strategy": "xml",
+			"*.ctrl": "xml",
+			"*.menu": "xml",
+			"*.cfg": "xml",
+			"*.2dm": "xml",
+			"*.stage": "xml"
+		}
 	}
 }

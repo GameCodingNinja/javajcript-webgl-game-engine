@@ -8,6 +8,7 @@ These rules come first and apply to all work in the library and in every
 project that uses it. Follow them before any other guidance.
 
 - **New collaboration rules go in this file only**, not in a game's AGENTS.md.
+- **Only load the template game AGENTS.md files (gameTemplate, gameTemplateSimple) on request.** Don't load them automatically when working in another project.
 - **Don't edit code until the user says go.** Investigate and propose a plan first, then wait for the go-ahead.
 - **Never stage, commit or push.** Leave all changes uncommitted. Only Howard commits.
 - **Never delete without asking.** Ask Howard before deleting any file,

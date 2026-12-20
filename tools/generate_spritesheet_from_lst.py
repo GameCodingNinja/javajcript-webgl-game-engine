@@ -333,7 +333,6 @@ def write_sheet_png(out_png_path, out_width, out_height, placed, target_colorspa
 def write_sheet_xml(out_xml_path, out_width, out_height, placed):
     out_xml_path.parent.mkdir(parents=True, exist_ok=True)
     lines = [
-        '<?xml version="1.0"?>',
         f'<spriteSheet width="{out_width}" height="{out_height}">',
         "",
     ]
@@ -417,7 +416,6 @@ def build_generated_object_data_list(
     out_xml_rel = rel_or_abs(out_xml_path, project_root)
 
     lines = []
-    lines.append('<?xml version="1.0"?>')
     lines.append("<objectDataList2D>")
     lines.append("")
     lines.append("    <!-- DEFAULT DEFAULT DEFAULT DEFAULT DEFAULT DEFAULT DEFAULT DEFAULT -->")
