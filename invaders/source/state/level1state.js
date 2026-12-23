@@ -51,8 +51,11 @@ const MOVE_NULL = -1,
       MOVE_UP = 2,
       MOVE_DOWN = 3,
       CAMERA_EASING_SPEED = 10,
-      CAMERA_EASING_DIVISOR = 4,
       CAMERA_EASING_OFFSET = 350,
+      CAMERA_EASING_SOFT_LIMIT = 400,   // px from the screen center. The brake brings the camera easing to a stop there
+      CAMERA_EASING_BRAKE_DIST = 120,   // px. Braking distance at the normal easing speed (the old fixed ease-out's distance)
+      CAMERA_EASING_BRAKE_ACCEL = (CAMERA_EASING_SPEED * CAMERA_EASING_SPEED) / (2 * CAMERA_EASING_BRAKE_DIST),
+      PLAYER_SCREEN_EDGE = 90,          // px. The player ship always stays this far from the screen sides (hard stop at 550)
       PLAYER_SHIP_TOP_SPEED = 12,
       PLAYER_SHIP_BOOST_TOP_SPEED = 16,
       MAX_CLOUDS = 8,
@@ -2189,6 +2192,32 @@ export class Level1State extends GameState
             // don't cause visible speed-ups / slow-downs (especially on mobile touch)
             easingVal *= highResTimer.timeScale;
 
+            // Smooth edge brake: the camera easing is what slides the ship on the screen (the ship's
+            // on-screen speed is -cameraEasingX), so don't let it push the ship past the soft limit.
+            // Its move is capped to a braking curve, |v| = sqrt( 2 * a * d ), which decelerates smoothly
+            // and reaches 0 exactly at the limit instead of overshooting and being pulled back.
+            // The camera easing itself is left alone (a key repeat re-energizes it), and it watches the
+            // edge it pushes toward whatever key is held: after a direction change the easing still
+            // points at the old edge for a moment.
+            let camEase = this.cameraEasingX.getValue();
+            if( camEase !== 0 )
+            {
+                // Ship X on the screen (a camera's pos is its negated world position)
+                let shipScreenX = this.playerShip.sprite.pos.x + this.levelCamera.pos.x;
+
+                // Distance left to the soft limit on the side the easing pushes the ship toward
+                let distLeft = (camEase > 0) ? (CAMERA_EASING_SOFT_LIMIT + shipScreenX)
+                                             : (CAMERA_EASING_SOFT_LIMIT - shipScreenX);
+
+                // Cap the speed to the braking curve (no cap while it's still far from the limit)
+                let absEase = Math.abs( camEase );
+                if( distLeft < (absEase * absEase) / (2 * CAMERA_EASING_BRAKE_ACCEL) )
+                {
+                    let brakeEase = Math.sqrt( 2 * CAMERA_EASING_BRAKE_ACCEL * Math.max( distLeft, 0 ) );
+                    easingVal += (((camEase > 0) ? brakeEase : -brakeEase) - camEase) * highResTimer.timeScale;
+                }
+            }
+
             // Boss battle: lock the screen while the boss is in view (only the player ship moves)
             if( this.handleBossScreenLock() )
                 easingVal = 0;
@@ -2328,46 +2357,19 @@ export class Level1State extends GameState
                 this.easingY.init( 0, 0, 0, easing.getLinear(), true );
             }
 
-            // Handle camera easing when at the other end of the screen, based on which way the player ship is facing.
-            // The camera easing positions the player ship at then end of the screen facing inwards
-            if( this.moveDirX > MOVE_NULL )
-            {
-                // Ship distance from the screen center in the direction it's moving (positive toward the edge it faces)
-                let dir = (-this.levelCamera.transPos.x - this.playerShip.sprite.transPos.x) * ((this.moveDirX === MOVE_LEFT) ? -1 : 1);
-
-                if( dir > (settings.deviceRes_half.w - CAMERA_EASING_OFFSET) )
-                {
-                    this.moveDirX = MOVE_NULL;
-                    let time = CAMERA_EASING_DIVISOR / Math.abs(this.cameraEasingX.getValue());
-
-                    // Don't allow any more camera easing, in this direction, after a certain point
-                    // We enter this if when the player holds down thrust
-                    if( time < CAMERA_EASING_DIVISOR && dir < CAMERA_EASING_OFFSET )
-                    {
-                        this.cameraEasingX.init( this.cameraEasingX.getValue(), 0, time, easing.getLinear() );
-                    }
-                    // Bring the camera easing to a stop once we've reached our limit
-                    // We enter this eles if the player is constantly thrusting
-                    else
-                    {
-                        this.cameraEasingX.init( this.cameraEasingX.getValue(), 0, 0.25, easing.getLinear() );
-                    }
-                }
-            }
-
             this.playerShip.sprite.incPosXYZ( this.easingX.getValue() * highResTimer.timeScale, this.easingY.getValue() * highResTimer.timeScale );
 
-            // Screen locked for the boss: keep the ship on the screen
-            if( this.bossScreenLock )
-            {
-                let shipScreenX = this.playerShip.sprite.pos.x + this.levelCamera.pos.x;
-                let shipLimitX = settings.deviceRes_half.w - gameDefs.BOSS00_SCREEN_LOCK_EDGE;
+            // Keep the ship on the screen, in X. Tighter while the boss screen is locked (the fight
+            // needs the ship in view); otherwise it's a safety net: the camera easing brake stops
+            // the ship well inside the soft limit, so this only catches anything else (a boss lock
+            // ending far out, a future speed change).
+            let shipScreenX = this.playerShip.sprite.pos.x + this.levelCamera.pos.x;
+            let shipLimitX = settings.deviceRes_half.w - (this.bossScreenLock ? gameDefs.BOSS00_SCREEN_LOCK_EDGE : PLAYER_SCREEN_EDGE);
 
-                if( shipScreenX > shipLimitX )
-                    this.playerShip.sprite.incPosXYZ( shipLimitX - shipScreenX );
-                else if( shipScreenX < -shipLimitX )
-                    this.playerShip.sprite.incPosXYZ( -shipLimitX - shipScreenX );
-            }
+            if( shipScreenX > shipLimitX )
+                this.playerShip.sprite.incPosXYZ( shipLimitX - shipScreenX );
+            else if( shipScreenX < -shipLimitX )
+                this.playerShip.sprite.incPosXYZ( -shipLimitX - shipScreenX );
 
             // Loop the player strategy and camera
             if( this.playerShip.sprite.pos.x < -gameDefs.GAMEPLAY_LOOPING_WRAP_DIST )

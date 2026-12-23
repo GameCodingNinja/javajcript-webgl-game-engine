@@ -1,0 +1,56 @@
+Player ship going off the screen edge - summary
+===============================================
+
+A player reported that when you change flying direction, the ship slides off the
+edge of the screen for a moment before coming back.
+
+What is happening: while you fly, the camera is nudged so the ship sits toward the
+back of the screen. The code that is supposed to stop that nudge at the edge only
+watches the side you are facing, and it switches itself off as soon as it has acted.
+So when you turn around, the old nudge keeps pushing the ship toward the old edge
+while nothing is watching that side. In a boss battle the nudge is 2.5x stronger,
+and there the ship really does go past the edge (measured: 44 frames fully off
+screen). In normal play it gets about three quarters of the way to the edge and
+hangs there for a moment.
+
+Can the stop be smooth (no "hit a wall" look)? Yes. The nudge is a speed the game
+controls, so instead of letting it run and then cutting it to zero, it can brake
+based on how far the ship still is from the limit: the closer it gets, the smaller
+the push, until it arrives at zero. It is smooth by construction, and if the player
+turns around mid-brake it just pushes the other way.
+
+Phases
+------
+
+Phase 1 - Smooth edge brake
+  Brake on the remaining distance instead of a fixed time, watch the edge the
+  nudge is actually pushing toward, and re-apply the brake every frame so a held
+  key or a re-press can't override it. The normal flying feel stays the same.
+
+Phase 2 - Hard safety clamp
+  Keep a last-resort clamp so the ship can never leave the screen in X even in a
+  boss battle or at the wrap point. With the brake working it should never be
+  reached. Optionally the same for Y, where holding a finger (or a key repeat) can
+  slowly creep the ship past the existing limits.
+
+Phase 3 - Tuning (optional)
+  Small choices: how fast the ship settles after a release, whether the boss
+  battle really needs the stronger nudge all the time, and which limit the brake
+  should land on.
+
+Each phase ends with playtesting in headless Chrome and Howard's review.
+
+Open questions
+--------------
+
+1. Was the player in a boss battle or on mobile when it happened?
+2. Which limit should the smooth brake land on? Today the ship rests about
+   400 px from center (240 px from the edge). Options: keep that cruise stop and
+   brake only at the screen edge, brake at the current soft limit (rest at 290),
+   or brake at the screen edge (rest near the edge).
+3. Should the boss battle's fast camera easing apply all the time, or only when
+   the boss is near the view?
+4. ~~Should the hard clamp cover Y too, or X only?~~ - decided: X only.
+5. Is "moveDirX" still needed after Phase 1, or should it be removed?
+
+Nothing has been changed yet - waiting for the go-ahead.
